@@ -50,6 +50,15 @@
       $('notaTorneo').textContent = 'El torneo no está disponible en este momento. Vuelve más tarde.';
       return;
     }
+    // Duelos cerrados (configuracion "arena" → duelos: false): sin duelo por fichas ni rápido, con aviso
+    if (config.duelos === false) {
+      ['btnFichas', 'btnRapido'].forEach((id) => { const s = $(id).closest('section'); if (s) s.hidden = true; });
+      const aviso = el('section', 'tarjeta');
+      aviso.append(el('h2', '', 'Arena cerrada por ahora'), el('p', 'nota', 'Los duelos están en pausa. Tus fichas siguen guardadas y puedes usarlas en el minijuego. Te avisamos cuando vuelva.'));
+      const ancla = $('btnFichas').closest('section');
+      if (ancla) ancla.before(aviso);
+      return;
+    }
     if (!config.activo) return;                    // torneo con Bs apagado (admin.html → Arena): no se muestra
     $('bloqueTorneo').hidden = false;
     if (conSesion()) prepararAvisos();

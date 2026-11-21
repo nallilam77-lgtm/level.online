@@ -44,7 +44,8 @@ const dia = (iso) => {
 async function configuracion() {
   const filas = await leer('configuracion', { clave: 'arena' }, 'valor');
   const v = (filas && filas[0] && filas[0].valor) || {};
-  return { activo: v.activo !== false, paquetes: v.paquetes || {} };
+  // duelos: false (configuracion "arena") cierra los duelos de la Arena (por fichas y rápido); activo es el torneo con Bs
+  return { activo: v.activo !== false, duelos: v.duelos !== false, paquetes: v.paquetes || {} };
 }
 
 // ------------------------------------------------------------------ página
@@ -62,7 +63,7 @@ export async function config(req, res) {
         const p = await paqueteDe(juego, paquete).catch(() => null);
         if (p && p.precio && p.activo) juegos.push({ juego, nombre: datos.nombre, paquete, precio: p.precio, zona: !!datos.zona });
       }
-      copiaConfig = { momento: Date.now(), valor: { activo: c.activo && juegos.length > 0, juegos, push: await llavePublicaPush().catch(() => '') } };
+      copiaConfig = { momento: Date.now(), valor: { activo: c.activo && c.duelos && juegos.length > 0, duelos: c.duelos, juegos, push: await llavePublicaPush().catch(() => '') } };
     }
     return res.status(200).json({ status: 'success', ...copiaConfig.valor });
   } catch (error) {
@@ -230,6 +231,8 @@ export async function evento(req, res) {
     }
     if (b.tipo === 'fichas_cobrar' && SALA.test(String(b.sala)) && ['persona', 'bot'].includes(b.modo)
       && Array.isArray(b.jugadores) && b.jugadores.length >= 1 && b.jugadores.length <= 4 && b.jugadores.every((j) => UUID.test(String(j && j.usuario)))) {
+      // Duelos cerrados: no se cobra (el Worker le dice al jugador que no se pudo y no le descuenta nada)
+      if (!(await configuracion()).duelos) return res.status(503).json({ status: 'error', message: 'La Arena está cerrada por ahora.' });
       const r = await rpc('arena_fichas_cobrar', {
         p_sala: b.sala, p_tipo: b.modo, p_usuarios: b.jugadores.map((j) => j.usuario),
         p_nombres: b.jugadores.map((j) => limpiarNombre(j.nombre) || 'Jugador'), p_costo: COSTO_DUELO,
