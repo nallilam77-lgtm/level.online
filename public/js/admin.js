@@ -3062,6 +3062,22 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     notaOpciones: $('rapidaNotaOpciones'), lista: $('listaRapidaOpciones'), recargar: $('btnRapidaRecargar'),
   };
   const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
+  // El catálogo manda los precios como TEXTO formateado ("1.144,40", como los ve el cliente): se leen igual
+  // que limpiarMontoVES del servidor (api/_lib/recarga-comun.js)
+  const precioRapida = (valor) => {
+    if (typeof valor === 'number') return Number.isFinite(valor) ? valor : 0;
+    let m = String(valor ?? '').trim().replace(/[^0-9.,-]/g, '');
+    if (!m) return 0;
+    const coma = m.lastIndexOf(','), punto = m.lastIndexOf('.');
+    if (coma > punto) m = m.replace(/\./g, '').replace(',', '.');
+    else if (coma !== -1 && punto === -1) m = m.replace(',', '.');
+    else if (punto !== -1 && coma === -1) {
+      const partes = m.split('.');
+      if (partes.length > 2 || (partes[1] || '').length === 3) m = m.replace(/\./g, '');
+    }
+    const n = parseFloat(m);
+    return Number.isFinite(n) ? n : 0;
+  };
 
   function reiniciarRapida(aviso = '') {
     rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null; rapidaVerificado = null;
@@ -3210,14 +3226,16 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     RAPIDA.lista.textContent = '';
     if (!listo) return;
     const monto = Number(rapidaPago.monto) || 0;
-    const conPrecio = rapidaCatalogo.filter((p) => Number(p.precio) > 0).sort((a, z) => Number(a.precio) - Number(z.precio));
+    // Los precios llegan como texto ("1.144,40"): se normalizan UNA vez y de ahí en adelante son números
+    const conPrecio = rapidaCatalogo.map((p) => ({ ...p, precio: precioRapida(p.precio) }))
+      .filter((p) => p.precio > 0).sort((a, z) => a.precio - z.precio);
     RAPIDA.notaOpciones.textContent = conPrecio.length
       ? `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`
       : 'No se pudo leer el catálogo de precios. Toca "Buscar pago" otra vez o revisa Precios en el panel.';
     for (const p of conPrecio) {
       const nombre = String(p.diamantes || p.paquete || '').trim();
       if (!nombre) continue;
-      const precio = Number(p.precio);
+      const precio = p.precio;                          // ya viene normalizado arriba
       const cabe = precio <= monto + 1;                 // ±1 Bs: la misma regla de la tienda
       const b = el('button', 'opcion-recarga');
       b.type = 'button';
