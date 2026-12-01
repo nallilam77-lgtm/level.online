@@ -3198,7 +3198,9 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     }
   });
 
-  // Paso 3: qué le puede dar con lo que pagó (±1 Bs, la misma regla de la tienda). Solo con el ID VERIFICADO
+  // Paso 3: TODOS los paquetes de la página (los mismos que ve la tienda), del más barato al más caro.
+  // Solo con el ID VERIFICADO. Cada uno dice lo que sobra del pago o lo que falta; el que cueste más de lo
+  // pagado se avisa al tocarlo (el servidor lo rechazaría: no se puede enviar).
   function pintarRapidaOpciones() {
     if (!rapidaPago) return;
     const listo = !!rapidaVerificado;                 // la puerta: sin verificar no hay opciones ni recarga
@@ -3208,24 +3210,33 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     RAPIDA.lista.textContent = '';
     if (!listo) return;
     const monto = Number(rapidaPago.monto) || 0;
-    const conPrecio = rapidaCatalogo.filter((p) => Number(p.precio) > 0);
-    const caben = conPrecio.filter((p) => Number(p.precio) <= monto + 1).sort((a, z) => Number(a.precio) - Number(z.precio));
-    const cercanos = caben.length ? [] : conPrecio.sort((a, z) => Number(a.precio) - Number(z.precio)).slice(0, 3);
-    const lista = caben.length ? caben : cercanos;
-    RAPIDA.notaOpciones.textContent = caben.length
-      ? `Con ${bs(monto)} Bs puedes darle:` 
-      : `Ningún paquete calza con ${bs(monto)} Bs (todos cuestan más). Los más baratos: cobra la diferencia o no le des nada.`;
-    for (const p of lista) {
+    const conPrecio = rapidaCatalogo.filter((p) => Number(p.precio) > 0).sort((a, z) => Number(a.precio) - Number(z.precio));
+    RAPIDA.notaOpciones.textContent = conPrecio.length
+      ? `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`
+      : 'No se pudo leer el catálogo de precios. Toca "Buscar pago" otra vez o revisa Precios en el panel.';
+    for (const p of conPrecio) {
       const nombre = String(p.diamantes || p.paquete || '').trim();
       if (!nombre) continue;
       const precio = Number(p.precio);
+      const cabe = precio <= monto + 1;                 // ±1 Bs: la misma regla de la tienda
       const b = el('button', 'opcion-recarga');
       b.type = 'button';
       b.setAttribute('aria-pressed', 'false');
-      b.append(el('strong', '', nombre), el('small', '', `${bs(precio)} Bs${precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`));
+      b.setAttribute('aria-disabled', String(!cabe));
+      b.append(el('strong', '', nombre), el('small', '', cabe
+        ? `${bs(precio)} Bs${precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`
+        : `${bs(precio)} Bs · faltan ${bs(precio - monto)} Bs`));
       b.addEventListener('click', () => {
+        if (!cabe) {
+          rapidaOpcion = null;
+          RAPIDA.recargar.hidden = true;
+          [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', 'false'));
+          RAPIDA.notaOpciones.textContent = `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(precio - monto)} Bs. Con ese pago no se puede enviar — cobra la diferencia o elige otro.`;
+          return;
+        }
         rapidaOpcion = { nombre, precio };
         [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        RAPIDA.notaOpciones.textContent = `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`;
         RAPIDA.recargar.hidden = false;
       });
       RAPIDA.lista.append(b);

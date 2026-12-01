@@ -271,4 +271,5 @@ a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; ju
 }
 .opcion-recarga:hover { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
 .opcion-recarga[aria-pressed="true"] { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
+.opcion-recarga[aria-disabled="true"] { opacity: 0.55; }
 .opcion-recarga small { color: var(--text-muted); white-space: nowrap; }
