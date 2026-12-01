@@ -16,7 +16,7 @@ import { formatearVES } from '../recarga-comun.js';
 import { datosParaPedido, crearPedidoCentralOne, esperarCodigo } from '../centralone.js';
 import { supabaseActivo, rpc } from '../supabase.js';
 import { notaParaHistorial, pedidoDeEntrega } from '../historial.js';
-import { MARGEN_BS, motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago } from '../motor-pagos.js';
+import { motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 
 const MENSAJE_SIN_CONFIGURAR = 'La tienda de Roblox no está disponible en este momento. Intenta más tarde.';
 // Con esta cantidad de códigos o menos, el paquete se muestra como "¡Últimos!"
@@ -298,7 +298,8 @@ async function completarCompra(req, res, inicio) {
 async function compraConSupabase({ idPedido, referencia, usuario, paquete, precio, claveHash, codigoDescuento, telefono, respaldo, inicio }) {
   const pago = await tomarPago(referencia, idPedido, 'roblox', precio);
   if (!pago.encontrado) return { status: 'error', message: pago.message };
-  if (pago.monto < precio - MARGEN_BS) {
+  // margenActual(): ±1 Bs como siempre; hasta 50 Bs de menos SOLO en la recarga rápida del panel
+  if (pago.monto < precio - margenActual()) {
     let g;
     try {
       g = await guardarPorCompletar({ idPedido, referencia: pago.referencia, claveHash, precio, pagado: pago.monto, juego: 'roblox',

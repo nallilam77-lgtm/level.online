@@ -3085,6 +3085,9 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     telefono: $('rapidaTelefono'),
   };
   const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
+  // Hasta 50 Bs de MENOS se acepta en esta herramienta (el dueño asume la diferencia). La tienda de la página
+  // sigue con su margen de ±1 Bs (el servidor lo decide; esto es solo para mostrarlo igual aquí).
+  const RANGO_RAPIDA_BS = 50;
   // El catálogo manda los precios como TEXTO formateado ("1.144,40", como los ve el cliente): se leen igual
   // que limpiarMontoVES del servidor (api/_lib/recarga-comun.js)
   const precioRapida = (valor) => {
@@ -3285,7 +3288,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       if (!nombre) continue;
       const precio = p.precio;                          // ya viene normalizado arriba
       const agotado = RAPIDA.juego.value === 'roblox' && p.stock === 'agotado';
-      const cabe = precio <= monto + 1 && !agotado;     // ±1 Bs: la misma regla de la tienda
+      const cabe = precio <= monto + RANGO_RAPIDA_BS && !agotado;   // hasta 50 Bs de menos se acepta
+      const falta = Math.max(0, precio - monto);
       const b = el('button', 'opcion-recarga');
       b.type = 'button';
       b.setAttribute('aria-pressed', 'false');
@@ -3293,8 +3297,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       b.append(el('strong', '', nombre), el('small', '', agotado
         ? `${bs(precio)} Bs · agotado (sin códigos)`
         : cabe
-          ? `${bs(precio)} Bs${precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`
-          : `${bs(precio)} Bs · faltan ${bs(precio - monto)} Bs`));
+          ? `${bs(precio)} Bs${falta > 0 ? ` · faltan ${bs(falta)} Bs (tú pones la diferencia)` : precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`
+          : `${bs(precio)} Bs · faltan ${bs(falta)} Bs (más de ${RANGO_RAPIDA_BS})`));
       b.addEventListener('click', () => {
         if (!cabe) {
           rapidaOpcion = null;
@@ -3302,12 +3306,14 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
           [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', 'false'));
           RAPIDA.notaOpciones.textContent = agotado
             ? `⚠️ ${nombre} está agotado (sin códigos): carga códigos en Panel → Roblox o elige otro.`
-            : `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(precio - monto)} Bs. Con ese pago no se puede enviar — cobra la diferencia o elige otro.`;
+            : `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(falta)} Bs (más de ${RANGO_RAPIDA_BS}). Con ese pago no se puede enviar — cobra la diferencia o elige otro.`;
           return;
         }
         rapidaOpcion = { nombre, precio };
         [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        RAPIDA.notaOpciones.textContent = `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`;
+        RAPIDA.notaOpciones.textContent = falta > 0
+          ? `⚠️ El pago es de ${bs(monto)} Bs y ${nombre} cuesta ${bs(precio)}: TÚ asumes la diferencia de ${bs(falta)} Bs.`
+          : `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`;
         RAPIDA.recargar.hidden = false;
       });
       RAPIDA.lista.append(b);
@@ -3339,8 +3345,12 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     }
     const monto = Number(rapidaPago.monto) || 0;
     const sobra = monto - rapidaOpcion.precio;
+    const falta = Math.max(0, rapidaOpcion.precio - monto);
     const porCiento = monto > 0 ? Math.round((sobra / monto) * 100) : 0;
     const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\n${juego === 'roblox' ? `Usuario: ${id}\n(El código te llega a ti para que se lo mandes)` : `Jugador: ID ${id}${zona ? ` (${zona})` : ''}`}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
+      + (falta > 0 && falta <= RANGO_RAPIDA_BS
+        ? `\n\n⚠️ El pago no alcanza por ${bs(falta)} Bs: TÚ asumes la diferencia. ¿Seguro?`
+        : '')
       + (sobra > 0 && sobra > monto * 0.10
         ? `\n\n⚠️ OJO: el pago fue ${bs(monto)} Bs y este paquete cuesta ${bs(rapidaOpcion.precio)}: SOBRA ${bs(sobra)} Bs (${porCiento} % del pago). ¿Seguro que le das este paquete y no uno más caro?`
         : '');

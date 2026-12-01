@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { supabaseActivo, leer, leerDonde, esAdminToken } from './supabase.js';
 import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
-import { MARGEN_BS, cambiarPago } from './motor-pagos.js';
+import { MARGEN_RAPIDA_BS, deficitTolerado, cambiarPago } from './motor-pagos.js';
 
 const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
 const DIAS = 3;
@@ -167,8 +167,10 @@ async function recargar(res, b) {
     precio = limpiarMontoVES(item.precio);
   }
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no tiene precio: revísalo en Precios del panel.' });
-  if (Number(elegido.monto) < precio - MARGEN_BS) {
-    return res.status(409).json({ status: 'error', message: `El pago (${formatearVES(Number(elegido.monto))} Bs) no alcanza para ${paquete} (${formatearVES(precio)} Bs): elige un paquete de su monto.` });
+  // Hasta MARGEN_RAPIDA_BS (50 Bs) de menos se acepta: el dueño asume la diferencia (así lo pidió). Más que
+  // eso no: elige un paquete de su monto o cobra la diferencia. La tienda de la página sigue con ±1 Bs.
+  if (Number(elegido.monto) < precio - MARGEN_RAPIDA_BS) {
+    return res.status(409).json({ status: 'error', message: `El pago (${formatearVES(Number(elegido.monto))} Bs) no alcanza para ${paquete} (${formatearVES(precio)} Bs): faltan más de ${MARGEN_RAPIDA_BS} Bs. Elige un paquete de su monto o cobra la diferencia.` });
   }
 
   // Se aparta el pago ELEGIDO para este pedido ANTES de correr la recarga (solo si sigue libre): así, si hay
@@ -194,10 +196,12 @@ async function recargar(res, b) {
   const { sinLimites } = await import('./limitador.js');
   let fallo = null;
   try {
-    await sinLimites.run(true, () => conHistorial(req2, salida, juego, () => {
+    // deficitTolerado: las tiendas aceptan hasta 50 Bs de menos SOLO dentro de esta recarga (el navegador
+    // nunca corre aquí: la página y "Revisar pagos" siguen con su margen de ±1 Bs de siempre)
+    await deficitTolerado.run(MARGEN_RAPIDA_BS, () => sinLimites.run(true, () => conHistorial(req2, salida, juego, () => {
       notaParaHistorial(`⚡ Venta rápida por WhatsApp${telefonoOk ? ` · ${telefonoOk}` : ''}`);
       return modulo.recargar(req2, salida);
-    }));
+    })));
   } catch (error) {
     fallo = error.message;
     console.error('🚨 recarga rápida: falló la recarga:', error.message);

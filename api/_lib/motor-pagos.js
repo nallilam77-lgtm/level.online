@@ -6,10 +6,18 @@
 // llamarScript (_lib/externo.js) pregunta primero aquí (pagoEnSupabase). Roblox y las tiendas manuales usan
 // tomarPago / cambiarPago directamente.
 import { supabaseActivo, rpc } from './supabase.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const ACCIONES = new Set(['verificar_pago', 'marcar_usado', 'bloquear_pedido', 'pago_por_completar', 'usar_complemento']);
 // Se acepta hasta 1 Bs de menos (céntimos/redondeos del cliente) sin pedir completar (desde 2026-11-15; antes 0,50)
 export const MARGEN_BS = 1;
+// RECARGA RÁPIDA (desde 2026-12-01): hasta esta cantidad de Bs de MENOS se acepta en las ventas por WhatsApp
+// del panel (_lib/recarga-rapida.js): el dueño decide asumir la diferencia. Va por un contexto AsyncLocalStorage
+// en el que SOLO corre la recarga rápida del panel: el navegador nunca entra, así que la tienda de la página
+// (y aprobar en "Revisar pagos") sigue con su margen de siempre (MARGEN_BS).
+export const MARGEN_RAPIDA_BS = 50;
+export const deficitTolerado = new AsyncLocalStorage();
+export const margenActual = () => deficitTolerado.getStore() || MARGEN_BS;
 
 // Los mismos mensajes que las hojas
 export const MENSAJES_PAGO = {
@@ -113,7 +121,7 @@ export async function pagoEnSupabase(url, cuerpo) {
       if (!p.encontrado) return { status: 'success', encontrado: false, message: p.message };
       const precio = Number(cuerpo.monto) || 0;
       return { status: 'success', encontrado: true, referencia: p.referencia, montoPagado: p.monto, telefono: '',
-        insuficiente: p.monto < precio - MARGEN_BS, repetido: p.repetido };
+        insuficiente: p.monto < precio - margenActual(), repetido: p.repetido };
     }
     case 'marcar_usado':
       return { status: 'success', cambiado: await cambiarPago(cuerpo.referencia, 'usado', { idPedido: idPedido || null }) };
