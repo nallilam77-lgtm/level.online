@@ -122,9 +122,89 @@
     if (b.dataset.seccion === 'revision') { cargarRevision(); cargarRuleta().catch(() => {}); }
     if (b.dataset.seccion === 'pagos') cargarPagos();
     if (b.dataset.seccion === 'revisarpagos') cargarPorAprobar().catch(() => {});
+    // Recarga rápida: se limpia al abrirla (cada venta empieza de cero)
+    if (b.dataset.seccion === 'rapida') reiniciarRapida();
     // Ajustes: cuentas de Pago Móvil, modo de Free Fire y Google Sheets (tabla configuracion)
     if (b.dataset.seccion === 'ajustes') { cargarMantenimiento().catch(() => {}); cargarPagosManual().catch(() => {}); cargarAvisos().catch(() => {}); cargarCuentasPm(); cargarModoFF().catch(() => {}); cargarHojas().catch(() => {}); }
   }));
+
+  // ---------------------------------------------------------------- categorías y tarjetas plegables
+  // Arriba, una fila de CATEGORÍAS (los .grupo-pestanas de admin.html); solo se ven las subpestañas de la elegida.
+  // Cada categoría suma los contadores de sus subpestañas. Al volver a una categoría se abre su última subpestaña.
+  (function categorias() {
+    const nav = document.querySelector('.pestanas');
+    const grupos = [...nav.querySelectorAll('.grupo-pestanas')];
+    if (!grupos.length) return;
+    nav.classList.add('con-categorias');
+    const fila = el('div', 'categorias');
+    fila.setAttribute('role', 'tablist');
+    fila.setAttribute('aria-label', 'Categorías del panel');
+    const ultima = new Map();
+    const botones = grupos.map((g) => {
+      const b = el('button', '');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      const contador = el('span', 'contador-pestana');
+      contador.hidden = true;
+      b.append(el('span', '', g.getAttribute('aria-label') || ''), contador);
+      b.addEventListener('click', () => {
+        const destino = ultima.get(g) || g.querySelector('[data-seccion]');
+        if (destino) destino.click();
+      });
+      fila.append(b);
+      return { g, b, contador };
+    });
+    nav.prepend(fila);
+    const elegir = (g) => botones.forEach((x) => { x.g.hidden = x.g !== g; x.b.setAttribute('aria-selected', String(x.g === g)); });
+    nav.querySelectorAll('[data-seccion]').forEach((s) => s.addEventListener('click', () => {
+      const g = s.closest('.grupo-pestanas');
+      ultima.set(g, s);
+      elegir(g);
+    }));
+    const sumar = () => botones.forEach(({ g, contador }) => {
+      const total = [...g.querySelectorAll('.contador-pestana')].filter((c) => !c.hidden).reduce((n, c) => n + (parseInt(c.textContent, 10) || 0), 0);
+      contador.hidden = !total;
+      contador.textContent = total ? String(total) : '';
+    });
+    grupos.forEach((g) => new MutationObserver(sumar).observe(g, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] }));
+    const activa = nav.querySelector('.grupo-pestanas [aria-selected="true"]');
+    elegir(activa ? activa.closest('.grupo-pestanas') : grupos[0]);
+    sumar();
+  })();
+
+  // Tarjetas plegables: dentro de cada sección solo la primera viene abierta; las demás muestran su título y se
+  // abren al tocarlo. Lo que el administrador abre o cierra se recuerda en este equipo. Las alarmas nunca se pliegan.
+  // Además de la primera, estas vienen abiertas de entrada (por el comienzo de su título)
+  const ABIERTAS = {
+    'seccion-resumen': ['Ventas'], 'seccion-precios': ['Pedidos esperando stock', 'Paquetes'],
+    'seccion-roblox': ['Códigos sin entregar'], 'seccion-creadores': ['Códigos', 'Inscripciones'],
+    'seccion-arena': ['Duelos por fichas'], 'seccion-juego': ['Ranking del minijuego'],
+  };
+  document.querySelectorAll('.seccion').forEach((sec) => {
+    [...sec.children].filter((t) => t.classList.contains('tarjeta') && t.getAttribute('role') !== 'alert').forEach((t, i) => {
+      const cabeza = [...t.children].find((c) => c.tagName === 'H2' || (c.classList.contains('fila-titulo') && c.querySelector('h2')));
+      if (!cabeza) return;
+      const h2 = cabeza.tagName === 'H2' ? cabeza : cabeza.querySelector('h2');
+      const clave = `plegada:${sec.id}:${((h2.firstChild && h2.firstChild.textContent) || String(i)).trim().slice(0, 40)}`;
+      let guardado = null;
+      try { guardado = localStorage.getItem(clave); } catch (e) { /* sin almacenamiento */ }
+      t.classList.add('plegable');
+      cabeza.classList.add('cabeza-plegable');
+      h2.tabIndex = 0;
+      h2.setAttribute('role', 'button');
+      const poner = (plegada) => { t.classList.toggle('plegada', plegada); h2.setAttribute('aria-expanded', String(!plegada)); };
+      const titulo = ((h2.firstChild && h2.firstChild.textContent) || '').trim();
+      const abiertaDeEntrada = i === 0 || (ABIERTAS[sec.id] || []).some((a) => titulo.startsWith(a));
+      poner(guardado === null ? !abiertaDeEntrada : guardado === '1');
+      const alternar = () => {
+        const plegada = !t.classList.contains('plegada');
+        poner(plegada);
+        try { localStorage.setItem(clave, plegada ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+      };
+      h2.addEventListener('click', alternar);
+      h2.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+    });
+  });
 
   // ---------------------------------------------------------------- resumen
   let ultimoResumen = [];
@@ -2932,6 +3012,170 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const r = await llamarAdmin('pagos_limpiar');
     alert(r.status === 'success' ? `Listo: ${r.usados_borrados} usados borrados, ${r.vencidos} pasaron a vencido, ${r.vencidos_borrados} vencidos borrados.` : (r.message || 'No se pudo limpiar.'));
     cargarPagos();
+  });
+
+  // ---------------------------------------------------------------- recarga rápida (ventas por WhatsApp)
+  // 1) Buscar el pago por su referencia (el servidor mira pagos + pagos_usados + "Revisar pagos" + recargas:
+  //    las 4 revisiones de COMMON_MISTAKES #20). 2) Juego e ID (verificado con la acción de la tienda).
+  // 3) Opciones de paquete con el monto del pago (±1 Bs). La recarga la hace el SERVIDOR por el camino normal
+  //    (paso "recargar"): la tienda toma el pago con pagos_tomar, así que el mismo pago solo puede gastarse una
+  //    vez, venga de la página o de aquí.
+  let rapidaPago = null;        // el pago libre que devolvió el buscar ({ referencia, monto, remitente, recibido })
+  let rapidaCatalogo = [];      // el catálogo del juego elegido (el mismo que ve la tienda, con precios)
+  let rapidaOpcion = null;      // el paquete elegido ({ nombre, precio })
+  const RAPIDA = {
+    referencia: $('rapidaReferencia'), juego: $('rapidaJuego'), buscar: $('btnRapidaBuscar'), estado: $('rapidaEstado'),
+    pago: $('rapidaPago'), cuenta: $('rapidaCuenta'), id: $('rapidaId'), zona: $('rapidaZona'), campoZona: $('campoRapidaZona'),
+    verificar: $('btnRapidaVerificar'), jugador: $('rapidaJugador'), opciones: $('rapidaOpciones'),
+    notaOpciones: $('rapidaNotaOpciones'), lista: $('listaRapidaOpciones'), recargar: $('btnRapidaRecargar'),
+  };
+  const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
+
+  function reiniciarRapida(aviso = '') {
+    rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null;
+    RAPIDA.referencia.value = ''; RAPIDA.id.value = ''; RAPIDA.zona.value = '';
+    RAPIDA.pago.textContent = '';
+    RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true;
+    RAPIDA.lista.textContent = ''; RAPIDA.notaOpciones.textContent = '';
+    RAPIDA.recargar.hidden = true; RAPIDA.jugador.textContent = '';
+    RAPIDA.estado.textContent = aviso;
+    RAPIDA.buscar.disabled = false;
+  }
+
+  // Paso 1: buscar el pago
+  RAPIDA.buscar.addEventListener('click', async () => {
+    const referencia = RAPIDA.referencia.value.replace(/\D/g, '');
+    if (referencia.length < 5) { RAPIDA.estado.textContent = 'Escribe los últimos 5 dígitos de la referencia (o la completa).'; return; }
+    RAPIDA.buscar.disabled = true;
+    RAPIDA.estado.textContent = 'Buscando el pago…';
+    try {
+      const r = await llamarAdmin('recarga_rapida', { paso: 'buscar', referencia }, '/api/recargar');
+      if (r.status !== 'success') { RAPIDA.estado.textContent = r.message || 'No se pudo buscar. Intenta de nuevo.'; return; }
+      // Lo primero: si el cliente ya tiene un pedido esperando en "Revisar pagos", ahí se resuelve (no aquí)
+      if (r.pendiente) {
+        RAPIDA.estado.textContent = `⏳ Esa referencia ya está esperando en "Revisar pagos" (paquete ${r.pendiente.paquete || '?'} · ${NOMBRE_RAPIDA[r.pendiente.juego] || r.pendiente.juego || '?'}). Apruébala ahí: el cliente ya tiene su pedido abierto.`;
+        return;
+      }
+      if (!r.libre) {
+        const usado = (r.pagos || []).find((p) => p.estado === 'usado') || (r.usados || [])[0];
+        const hecha = (r.hechas || [])[0];
+        RAPIDA.estado.textContent = usado
+          ? `❌ Ese pago ya se usó el ${fecha(usado.usado)}${usado.referencia && usado.referencia !== referencia ? ` (pago ${usado.referencia})` : ''}: no se puede usar otra vez.${hecha ? ` Le diste: ${hecha.paquete} (${hecha.cuenta}).` : ''}`
+          : hecha
+            ? `❌ Ya hay una recarga con esa referencia (${hecha.paquete}, ${hecha.cuenta}, ${fecha(hecha.creado)}).`
+            : '🔍 No hay ningún pago con esos dígitos. Si el banco no manda notificación, agrégalo a mano en "Pagos recibidos".';
+        return;
+      }
+      // Hay pago libre: se muestra y se abre el paso 2
+      rapidaPago = r.libre;
+      RAPIDA.estado.textContent = '';
+      const distinta = referencia.length >= 6 && r.libre.referencia !== referencia;
+      RAPIDA.pago.textContent = `💚 Pago libre: ${r.libre.referencia} · ${bs(r.libre.monto)} Bs${r.libre.remitente ? ` · ${r.libre.remitente}` : ''} · llegó ${fecha(r.libre.recibido)}${distinta ? ' — ⚠️ es distinta de la que escribiste (otro formato del banco): se usará esta, que es la que tiene el sistema' : ''}`;
+      RAPIDA.cuenta.hidden = false;
+      rapidaCargarCatalogo();
+    } catch (e) {
+      RAPIDA.estado.textContent = 'No se pudo conectar. Intenta de nuevo.';
+    } finally {
+      RAPIDA.buscar.disabled = false;
+    }
+  });
+
+  // Paso 2: el catálogo del juego elegido (público, el mismo que ve la tienda)
+  async function rapidaCargarCatalogo() {
+    const juego = RAPIDA.juego.value;
+    RAPIDA.campoZona.hidden = juego !== 'mobilelegends';
+    RAPIDA.opciones.hidden = true;
+    RAPIDA.recargar.hidden = true;
+    rapidaOpcion = null; rapidaCatalogo = [];
+    try {
+      const r = await (await fetch(`/api/juego?juego=${juego}&accion=precios`, { cache: 'no-store' })).json();
+      rapidaCatalogo = Array.isArray(r.catalogo) ? r.catalogo : [];
+    } catch (e) { /* al pintar avisa si está vacío */ }
+    pintarRapidaOpciones();
+  }
+  RAPIDA.juego.addEventListener('change', () => { RAPIDA.jugador.textContent = ''; rapidaCargarCatalogo(); });
+  [RAPIDA.id, RAPIDA.zona].forEach((c) => c.addEventListener('input', pintarRapidaOpciones));
+
+  // Verificar el ID con la misma acción que usan las tiendas (solo avisa: el servidor no exige pasar por aquí)
+  RAPIDA.verificar.addEventListener('click', async () => {
+    const juego = RAPIDA.juego.value;
+    const id = RAPIDA.id.value.replace(/\D/g, '');
+    const zona = RAPIDA.zona.value.replace(/\D/g, '');
+    if (id.length < 5 || (juego === 'mobilelegends' && !zona)) {
+      RAPIDA.jugador.textContent = `Escribe el ID del jugador${juego === 'mobilelegends' ? ' y su Zona ID' : ''}.`;
+      return;
+    }
+    RAPIDA.jugador.textContent = 'Verificando…';
+    RAPIDA.verificar.disabled = true;
+    try {
+      const r = await (await fetch(`/api/juego?juego=${juego}&accion=verificar`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(juego === 'mobilelegends' ? { id, zona } : { id }),
+      })).json();
+      RAPIDA.jugador.textContent = r.player_name ? `✅ ${r.player_name} (ID ${id})` : r.valid ? '✅ ID válido.' : (r.message || '⚠️ No se pudo comprobar el ID (puedes seguir igual).');
+    } catch (e) {
+      RAPIDA.jugador.textContent = '⚠️ No se pudo comprobar el ID (puedes seguir igual).';
+    } finally {
+      RAPIDA.verificar.disabled = false;
+    }
+  });
+
+  // Paso 3: qué le puede dar con lo que pagó (±1 Bs, la misma regla de la tienda)
+  function pintarRapidaOpciones() {
+    if (!rapidaPago) return;
+    const idOk = RAPIDA.id.value.replace(/\D/g, '').length >= 5
+      && (RAPIDA.juego.value !== 'mobilelegends' || RAPIDA.zona.value.replace(/\D/g, '').length >= 1);
+    RAPIDA.opciones.hidden = !idOk;
+    RAPIDA.recargar.hidden = true;
+    rapidaOpcion = null;
+    RAPIDA.lista.textContent = '';
+    if (!idOk) return;
+    const monto = Number(rapidaPago.monto) || 0;
+    const conPrecio = rapidaCatalogo.filter((p) => Number(p.precio) > 0);
+    const caben = conPrecio.filter((p) => Number(p.precio) <= monto + 1).sort((a, z) => Number(a.precio) - Number(z.precio));
+    const cercanos = caben.length ? [] : conPrecio.sort((a, z) => Number(a.precio) - Number(z.precio)).slice(0, 3);
+    const lista = caben.length ? caben : cercanos;
+    RAPIDA.notaOpciones.textContent = caben.length
+      ? `Con ${bs(monto)} Bs puedes darle:` 
+      : `Ningún paquete calza con ${bs(monto)} Bs (todos cuestan más). Los más baratos: cobra la diferencia o no le des nada.`;
+    for (const p of lista) {
+      const nombre = String(p.diamantes || p.paquete || '').trim();
+      if (!nombre) continue;
+      const precio = Number(p.precio);
+      const b = el('button', 'opcion-recarga');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.append(el('strong', '', nombre), el('small', '', `${bs(precio)} Bs${precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`));
+      b.addEventListener('click', () => {
+        rapidaOpcion = { nombre, precio };
+        [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        RAPIDA.recargar.hidden = false;
+      });
+      RAPIDA.lista.append(b);
+    }
+  }
+
+  // Hacer la recarga (el servidor repite todo el flujo de la tienda)
+  RAPIDA.recargar.addEventListener('click', async () => {
+    if (!rapidaPago || !rapidaOpcion) return;
+    const juego = RAPIDA.juego.value;
+    const id = RAPIDA.id.value.replace(/\D/g, '');
+    const zona = RAPIDA.zona.value.replace(/\D/g, '');
+    if (id.length < 5 || (juego === 'mobilelegends' && !zona)) { RAPIDA.estado.textContent = 'Escribe el ID del jugador' + (juego === 'mobilelegends' ? ' y su Zona ID' : '') + '.'; return; }
+    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(rapidaPago.monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\nJugador: ID ${id}${zona ? ` (${zona})` : ''}`;
+    if (!confirm(resumen)) return;
+    RAPIDA.recargar.disabled = true;
+    RAPIDA.estado.textContent = 'Haciendo la recarga… (puede tardar hasta un minuto)';
+    try {
+      const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquete: rapidaOpcion.nombre }, '/api/recargar');
+      const aviso = r.recarga || r.message || 'No se pudo. Intenta de nuevo.';
+      if (r.status === 'success' && r.ok === true) reiniciarRapida(aviso);
+      else RAPIDA.estado.textContent = aviso;
+    } catch (e) {
+      RAPIDA.estado.textContent = 'No se pudo conectar. Revisa si la recarga salió (Pedidos) antes de repetirla.';
+    } finally {
+      RAPIDA.recargar.disabled = false;
+    }
   });
 
   // "Entrar con Google": si había otra cuenta (no administradora), primero se cierra

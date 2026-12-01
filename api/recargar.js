@@ -12,6 +12,8 @@ export default async function handler(req, res) {
     if (req.query.accion === 'solicitud_resolver') return (await import('./_lib/pagos-manual.js')).solicitudResolver(req, res);
     // El pago de alguien que esperaba en "Revisar pagos" llegó por la macro: se suelta solo (llamada interna)
     if (req.query.accion === 'solicitud_auto') return (await import('./_lib/pagos-manual.js')).solicitudAuto(req, res);
+    // Recarga rápida (ventas por WhatsApp): el administrador usa un pago libre desde el panel (necesita los 180 s)
+    if (req.query.accion === 'recarga_rapida') return (await import('./_lib/recarga-rapida.js')).recargaRapida(req, res);
     // COMPATIBILIDAD TEMPORAL: la página anterior de Free Fire llamaba a /api/recargar sin ?juego.
     // Quitar este valor por defecto junto con las redirecciones de vercel.json.
     const juego = await cargarJuego(req.query.juego ?? 'freefire');

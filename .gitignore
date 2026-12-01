@@ -20,3 +20,8 @@ privado/
 
 # Paquetes de arte completos (Kenney): el juego usa solo lo copiado a public/juego/img y public/juego/sonidos
 recursos-juego/
+
+# Secretos sueltos, binarios ajenos y sesiones: nunca subir
+clave.txt
+*.exe
+.claude/sessions/

@@ -15,12 +15,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/sesion.css?v=1">
-  <link rel="stylesheet" href="css/admin.css?v=25">
+  <link rel="stylesheet" href="css/admin.css?v=27">
   <!-- Panel en Supabase (desde 2026-11-13; el de Firebase se quitó): entra con Google y solo si la cuenta
        está en la tabla "administradores" (supabase/tienda.sql). Todo lo protege la base (RLS), no esta página.
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
-  <script src="/js/admin.js?v=62" defer></script>
+  <script src="/js/admin.js?v=64" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -51,6 +51,7 @@
             <button type="button" role="tab" data-seccion="manuales" aria-selected="false">Manuales <span class="contador-pestana" id="contadorManuales" hidden></span></button>
             <button type="button" role="tab" data-seccion="revisarpagos" aria-selected="false">Revisar pagos <span class="contador-pestana" id="contadorPagos" hidden></span></button>
             <button type="button" role="tab" data-seccion="pagos" aria-selected="false">Pagos recibidos</button>
+            <button type="button" role="tab" data-seccion="rapida" aria-selected="false">⚡ Recarga rápida</button>
           </div>
         </div>
         <div class="grupo-pestanas" role="group" aria-label="Tienda">
@@ -299,6 +300,45 @@
             <button type="submit" class="btn btn--chico" id="btnPagoManual">Agregar pago</button>
             <p class="mensaje-form" id="mensajePagoManual" role="status"></p>
           </form>
+        </div>
+      </section>
+
+      <!-- RECARGA RÁPIDA (api/_lib/recarga-rapida.js): ventas por WhatsApp (o teléfono) con los MISMOS pagos
+           que cobra la página. El pago solo puede gastarse una vez: lo toma la tienda (página o aquí) con
+           pagos_tomar (skip locked). Fase 1: Free Fire, Blood Strike y Mobile Legends. -->
+      <section class="seccion" id="seccion-rapida" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Recarga rápida</h2>
+          </div>
+          <p class="nota">Para los pagos que te mandan por WhatsApp. <strong>1)</strong> Busca el pago por su referencia. <strong>2)</strong> El juego y el ID del jugador. <strong>3)</strong> Elige qué darle con lo que pagó. El pago queda usado: la página no puede cobrarlo otra vez.</p>
+          <div class="dos-campos">
+            <label class="campo">Referencia del pago<input type="text" id="rapidaReferencia" inputmode="numeric" maxlength="30" placeholder="Últimos 5 dígitos o completa" autocomplete="off"></label>
+            <label class="campo">Juego
+              <select id="rapidaJuego" aria-label="Juego de la recarga rápida">
+                <option value="freefire">Free Fire</option>
+                <option value="bloodstrike">Blood Strike</option>
+                <option value="mobilelegends">Mobile Legends</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" class="btn btn--chico" id="btnRapidaBuscar">Buscar pago</button>
+          <p class="mensaje-form" id="rapidaEstado" role="status"></p>
+          <div id="rapidaPago" role="status"></div>
+          <div id="rapidaCuenta" hidden>
+            <div class="dos-campos">
+              <label class="campo">ID del jugador<input type="text" id="rapidaId" inputmode="numeric" maxlength="20" placeholder="Ej. 8081285854" autocomplete="off"></label>
+              <label class="campo" id="campoRapidaZona" hidden>Zona ID<input type="text" id="rapidaZona" inputmode="numeric" maxlength="6" placeholder="Ej. 2437" autocomplete="off"></label>
+            </div>
+            <button type="button" class="btn btn--chico" id="btnRapidaVerificar">Verificar ID</button>
+            <p class="nota" id="rapidaJugador" role="status"></p>
+          </div>
+          <div id="rapidaOpciones" hidden>
+            <h2>¿Qué le damos?</h2>
+            <p class="nota" id="rapidaNotaOpciones"></p>
+            <div class="lista-opciones" id="listaRapidaOpciones"></div>
+          </div>
+          <button type="button" class="btn btn--chico" id="btnRapidaRecargar" hidden>Hacer la recarga</button>
         </div>
       </section>
 

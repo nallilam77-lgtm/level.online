@@ -234,3 +234,41 @@ select:focus-visible, input:focus-visible, .btn:focus-visible, .pestanas button:
 
 /* Enlaces con aspecto de botón (p. ej. "Mandar por WhatsApp" en Minijuego → Último en Pie) */
 a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Categorías → subcategorías (admin.js → categorias): una fila de categorías y debajo solo las subpestañas de la elegida */
+.categorias { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 640px) { .categorias { grid-template-columns: repeat(4, 1fr); } }
+.pestanas .categorias button {
+  min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border-glass); background: var(--surface); color: var(--text-main); font-size: 12px; font-weight: 900; letter-spacing: 0.5px;
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.pestanas .categorias button:hover { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
+.pestanas .categorias button[aria-selected="true"] { background: var(--cta-gradient); color: var(--on-cta); border-color: transparent; }
+.con-categorias .grupo-pestanas,
+.con-categorias .grupo-pestanas + .grupo-pestanas { grid-template-columns: 1fr; padding-top: 12px; border-top: 1px solid var(--border-glass); }
+.con-categorias .grupo-nombre { display: none; }
+.grupo-pestanas[hidden] { display: none; }
+
+/* Tarjetas plegables (admin.js): el título abre y cierra; plegada solo se ve la cabecera */
+.plegable .cabeza-plegable h2 { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 10px; }
+.plegable .cabeza-plegable h2::before {
+  content: ''; flex: none; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform 200ms ease;
+}
+.plegable.plegada .cabeza-plegable h2::before { transform: rotate(-45deg); }
+.plegable .cabeza-plegable h2:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 4px; border-radius: 8px; }
+.tarjeta.plegada { gap: 0; }
+.tarjeta.plegada > :not(.cabeza-plegable) { display: none !important; }
+
+/* Recarga rápida: opciones de paquete (una por línea; la elegida se marca con el acento) */
+.lista-opciones { display: grid; gap: 8px; margin: 12px 0 4px; }
+.opcion-recarga {
+  min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 14px; border: 1px solid var(--border-glass); border-radius: 12px;
+  background: var(--surface); color: var(--text-main); cursor: pointer; text-align: left; font: inherit;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.opcion-recarga:hover { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
+.opcion-recarga[aria-pressed="true"] { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
+.opcion-recarga small { color: var(--text-muted); white-space: nowrap; }
