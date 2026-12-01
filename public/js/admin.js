@@ -3177,8 +3177,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   }));
 
   // Verificar el ID con la misma acción que usan las tiendas: OBLIGATORIO (sin verificar no hay recarga).
-  // valid: true y verificado ≠ false = existe (con su nombre); valid: false + verificado = NO existe;
-  // verificado: false = el verificador no respondió (tampoco cuenta: hay que reintentar).
+  // Formatos de respuesta: FF = { valid, player_name } (valid: false sin mensaje = no existe); BS/ML =
+  // { valid, verificado, player_name } (verificado: false = no se pudo comprobar, hay que reintentar).
   RAPIDA.verificar.addEventListener('click', async () => {
     const juego = RAPIDA.juego.value;
     const id = RAPIDA.id.value.replace(/\D/g, '');
@@ -3194,14 +3194,21 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(juego === 'mobilelegends' ? { id, zona } : { id }),
       })).json();
+      // Cada juego responde distinto: FF manda { valid, player_name } (sin "verificado"; valid: false sin
+      // mensaje = el ID no existe), BS y ML mandan "verificado" (false = no se pudo comprobar, reintenta)
       if (r.valid === true && r.verificado !== false) {
         rapidaVerificado = { nombre: String(r.player_name || '').slice(0, 60) };
         RAPIDA.jugador.textContent = rapidaVerificado.nombre
           ? `✅ ${rapidaVerificado.nombre} (ID ${id}${zona ? ` · Zona ${zona}` : ''})`
           : `✅ ID ${id} verificado.`;
-      } else if (r.valid === false && r.verificado === true) {
+      } else if (r.valid === false && r.verificado !== false && !r.message) {
+        // FF: valid: false sin "verificado" y sin mensaje = lo comprobó y NO existe
         rapidaVerificado = null;
-        RAPIDA.jugador.textContent = `❌ Ese ID${zona ? ' con esa Zona' : ''} no existe en ${NOMBRE_RAPIDA[juego]}. Revísalo con el cliente: sin verificar no se hace la recarga.`;
+        RAPIDA.jugador.textContent = `❌ Ese ID no existe en ${NOMBRE_RAPIDA[juego]}. Revísalo con el cliente: sin verificar no se hace la recarga.`;
+      } else if (r.message) {
+        // El mensaje del servidor (BS/ML "no existe", "demasiadas verificaciones", "verificador lento"…)
+        rapidaVerificado = null;
+        RAPIDA.jugador.textContent = `⚠️ ${r.message} Corrígelo o toca "Verificar ID" otra vez: sin verificar no se hace la recarga.`;
       } else {
         rapidaVerificado = null;
         RAPIDA.jugador.textContent = '⚠️ El verificador no respondió. Espera un momento y toca "Verificar ID" otra vez: sin verificar no se hace la recarga.';
