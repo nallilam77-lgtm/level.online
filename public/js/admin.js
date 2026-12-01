@@ -3060,6 +3060,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     pago: $('rapidaPago'), cuenta: $('rapidaCuenta'), id: $('rapidaId'), zona: $('rapidaZona'), campoZona: $('campoRapidaZona'),
     verificar: $('btnRapidaVerificar'), jugador: $('rapidaJugador'), opciones: $('rapidaOpciones'),
     notaOpciones: $('rapidaNotaOpciones'), lista: $('listaRapidaOpciones'), recargar: $('btnRapidaRecargar'),
+    telefono: $('rapidaTelefono'),
   };
   const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
   // El catálogo manda los precios como TEXTO formateado ("1.144,40", como los ve el cliente): se leen igual
@@ -3081,7 +3082,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
 
   function reiniciarRapida(aviso = '') {
     rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null; rapidaVerificado = null;
-    RAPIDA.referencia.value = ''; RAPIDA.id.value = ''; RAPIDA.zona.value = '';
+    RAPIDA.referencia.value = ''; RAPIDA.id.value = ''; RAPIDA.zona.value = ''; RAPIDA.telefono.value = '';
     RAPIDA.pago.textContent = '';
     RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true;
     RAPIDA.lista.textContent = ''; RAPIDA.notaOpciones.textContent = '';
@@ -3269,10 +3270,19 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const zona = RAPIDA.zona.value.replace(/\D/g, '');
     if (!rapidaVerificado) { RAPIDA.estado.textContent = 'Verifica el ID del jugador antes: sin verificar no se hace la recarga.'; return; }
     if (id.length < 5 || (juego === 'mobilelegends' && !zona)) { RAPIDA.estado.textContent = 'Escribe el ID del jugador' + (juego === 'mobilelegends' ? ' y su Zona ID' : '') + '.'; return; }
+    // WhatsApp del cliente (opcional): se valida aquí y otra vez en el servidor
+    const telCrudo = RAPIDA.telefono.value.replace(/\D/g, '');
+    let telefonoOk = '';
+    if (telCrudo) {
+      let t = telCrudo.startsWith('58') ? telCrudo.slice(2) : telCrudo;
+      if (t.startsWith('0')) t = t.slice(1);
+      if (/^4(12|14|16|22|24|26)\d{7}$/.test(t)) telefonoOk = `+58${t}`;
+      else { RAPIDA.estado.textContent = 'El WhatsApp no parece un celular venezolano (ej. 0414-1234567). Corrígelo o déjalo vacío.'; return; }
+    }
     const monto = Number(rapidaPago.monto) || 0;
     const sobra = monto - rapidaOpcion.precio;
     const porCiento = monto > 0 ? Math.round((sobra / monto) * 100) : 0;
-    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\nJugador: ID ${id}${zona ? ` (${zona})` : ''}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}`
+    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\nJugador: ID ${id}${zona ? ` (${zona})` : ''}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
       + (sobra > 0 && sobra > monto * 0.10
         ? `\n\n⚠️ OJO: el pago fue ${bs(monto)} Bs y este paquete cuesta ${bs(rapidaOpcion.precio)}: SOBRA ${bs(sobra)} Bs (${porCiento} % del pago). ¿Seguro que le das este paquete y no uno más caro?`
         : '');
@@ -3280,10 +3290,16 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     RAPIDA.recargar.disabled = true;
     RAPIDA.estado.textContent = 'Haciendo la recarga… (puede tardar hasta un minuto)';
     try {
-      const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquete: rapidaOpcion.nombre }, '/api/recargar');
+      const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquete: rapidaOpcion.nombre, ...(telefonoOk && { telefono: telefonoOk }) }, '/api/recargar');
       const aviso = r.recarga || r.message || 'No se pudo. Intenta de nuevo.';
-      if (r.status === 'success' && r.ok === true) reiniciarRapida(aviso);
-      else RAPIDA.estado.textContent = aviso;
+      if (r.status === 'success' && r.ok === true) {
+        const paqueteOk = rapidaOpcion.nombre;
+        reiniciarRapida(aviso);
+        // Botón directo para avisarle al cliente que ya está lista
+        if (telefonoOk) RAPIDA.estado.append(' ', enlaceWhatsapp(telefonoOk, `¡Listo! Tu recarga de ${NOMBRE_RAPIDA[juego]} (${paqueteOk}) ya está en camino 🎮 Gracias por comprar en Level Up`));
+      } else {
+        RAPIDA.estado.textContent = aviso;
+      }
     } catch (e) {
       RAPIDA.estado.textContent = 'No se pudo conectar. Revisa si la recarga salió (Pedidos) antes de repetirla.';
     } finally {

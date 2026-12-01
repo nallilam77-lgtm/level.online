@@ -16,7 +16,7 @@
 // Fase 1: Free Fire, Blood Strike y Mobile Legends (las automáticas de Central One). Roblox y las manuales no.
 import { randomUUID } from 'node:crypto';
 import { supabaseActivo, leer, leerDonde, esAdminToken } from './supabase.js';
-import { tokenDe, conHistorial } from './historial.js';
+import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { MARGEN_BS, cambiarPago } from './motor-pagos.js';
 
@@ -79,6 +79,16 @@ async function recargar(res, b) {
   if (!paquete) return res.status(400).json({ status: 'error', message: 'Elige el paquete de la lista.' });
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
   if (!/^\d{5,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'Falta la referencia del pago.' });
+  // WhatsApp del cliente (opcional): queda en la nota del pedido y en el registro de la tienda. Solo
+  // celulares venezolanos (0412/0414/0416/0422/0424/0426), como telefonoCliente de _lib/validacion.js
+  let telefonoOk = '';
+  if (b.telefono !== undefined && b.telefono !== null && String(b.telefono).trim() !== '') {
+    let tel = String(b.telefono).replace(/\D/g, '');
+    if (tel.startsWith('58')) tel = tel.slice(2);
+    if (tel.startsWith('0')) tel = tel.slice(1);
+    if (!/^4(12|14|16|22|24|26)\d{7}$/.test(tel)) return res.status(400).json({ status: 'error', message: 'El WhatsApp no parece un celular venezolano (ej. 0414-1234567). Corrígelo o déjalo vacío.' });
+    telefonoOk = `+58${tel}`;
+  }
   const cinco = escrita.slice(-5);
   const dias = desde();
 
@@ -149,14 +159,20 @@ async function recargar(res, b) {
 
   // La recarga, por el camino normal: idPedido nuevo, sin sesión (venta por WhatsApp), con límites fuera
   // (el administrador ya comprobó el pago) y dentro de conHistorial (la fila de "recargas" se guarda sola).
-  const body = { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete, referencia: cinco };
+  // La MARCA de la venta ("⚡ Venta rápida por WhatsApp" + el teléfono del cliente) va en la nota del pedido
+  // (nota_admin): en Pedidos se ve 📝 al abrir la fila, y si la tienda escribe su propia nota (bloqueo, espera
+  // de stock), esa manda — la marca ya quedó en el log de arriba.
+  const body = { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) };
   const req2 = { method: 'POST', query: { juego }, headers: {}, body, socket: {},
     idPedidoForzado: idPedido, usuarioForzado: null, ipForzada: 'venta-ws' };
   const salida = respuestaFalsa();
   const { sinLimites } = await import('./limitador.js');
   let fallo = null;
   try {
-    await sinLimites.run(true, () => conHistorial(req2, salida, juego, () => modulo.recargar(req2, salida)));
+    await sinLimites.run(true, () => conHistorial(req2, salida, juego, () => {
+      notaParaHistorial(`⚡ Venta rápida por WhatsApp${telefonoOk ? ` · ${telefonoOk}` : ''}`);
+      return modulo.recargar(req2, salida);
+    }));
   } catch (error) {
     fallo = error.message;
     console.error('🚨 recarga rápida: falló la recarga:', error.message);

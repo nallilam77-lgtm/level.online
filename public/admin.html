@@ -20,7 +20,7 @@
        está en la tabla "administradores" (supabase/tienda.sql). Todo lo protege la base (RLS), no esta página.
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
-  <script src="/js/admin.js?v=71" defer></script>
+  <script src="/js/admin.js?v=72" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -330,6 +330,7 @@
               <label class="campo">ID del jugador<input type="text" id="rapidaId" inputmode="numeric" maxlength="20" placeholder="Ej. 8081285854" autocomplete="off"></label>
               <label class="campo" id="campoRapidaZona" hidden>Zona ID<input type="text" id="rapidaZona" inputmode="numeric" maxlength="6" placeholder="Ej. 2437" autocomplete="off"></label>
             </div>
+            <label class="campo">WhatsApp del cliente (opcional)<input type="text" id="rapidaTelefono" inputmode="tel" maxlength="20" placeholder="Ej. 0414-1234567" autocomplete="off"></label>
             <button type="button" class="btn btn--chico" id="btnRapidaVerificar">Verificar ID</button>
             <p class="nota" id="rapidaJugador" role="status"></p>
           </div>
