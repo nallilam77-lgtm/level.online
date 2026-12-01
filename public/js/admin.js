@@ -2649,7 +2649,7 @@
   let rechazados = [];
   async function cargarRechazados() {
     const desde = new Date(Date.now() - 7 * 864e5).toISOString();
-    const { data, error } = await cliente.from('pagos_solicitudes').select('id,ultimos5,juego,paquete,id_jugador,telefono,monto,nota,resuelto')
+    const { data, error } = await cliente.from('pagos_solicitudes').select('id,ultimos5,juego,paquete,id_jugador,telefono,monto,nota,resuelto,usuario')
       .eq('estado', 'rechazado').gt('resuelto', desde).order('resuelto', { ascending: false }).limit(300);
     if (error) { $('listaRechazados').replaceChildren(el('li', 'vacio', 'No se pudieron cargar los rechazados.')); return; }
     rechazados = data || [];
@@ -2667,6 +2667,28 @@
       return todo.includes(texto) || (digitos.length >= 5 && s.ultimos5 === digitos.slice(-5));
     });
     $('cuentaRechazados').textContent = texto ? `${filas.length} de ${rechazados.length}` : `${rechazados.length} rechazados`;
+    // Resumen de repetidos: cuentas e IDs con demasiados rechazos (2 o más esta semana). Si ya visitaste la
+    // pestaña Cuentas en esta sesión, la cuenta sale con su nombre o correo; si no, con su identificador.
+    {
+      const resumen = $('resumenRechazados');
+      const porId = new Map(), porCuenta = new Map();
+      for (const s of rechazados) {
+        const id = String(s.id_jugador || '').trim().toLowerCase();
+        if (id) porId.set(id, (porId.get(id) || 0) + 1);
+        if (s.usuario) porCuenta.set(String(s.usuario), (porCuenta.get(String(s.usuario)) || 0) + 1);
+      }
+      const nombreDe = (uuid) => {
+        const c = cuentas.find((x) => String(x.id) === uuid);
+        return c && (c.nombre || c.correo) ? (c.nombre || c.correo) : `cuenta …${uuid.slice(0, 8)}`;
+      };
+      const ids = [...porId.entries()].filter(([, n]) => n >= 2).sort((a, z) => z[1] - a[1]);
+      const repetidas = [...porCuenta.entries()].filter(([, n]) => n >= 2).sort((a, z) => z[1] - a[1]);
+      resumen.textContent = !ids.length && !repetidas.length
+        ? 'Nadie repetido: cada rechazo de esta semana fue de una cuenta o ID distinto.'
+        : [repetidas.length ? `👥 Cuentas con 2 o más rechazos: ${repetidas.map(([u, n]) => `${nombreDe(u)} (${n})`).join(', ')}` : '',
+           ids.length ? `🎮 IDs con 2 o más rechazos: ${ids.map(([i, n]) => `${i} (${n})`).join(', ')}` : '']
+          .filter(Boolean).join(' · ');
+    }
     lista.replaceChildren();
     if (!filas.length) { lista.append(el('li', 'vacio', texto ? 'Ninguno coincide con la búsqueda.' : 'No has rechazado ninguno estos días.')); return; }
     filas.forEach((s) => {
