@@ -3266,8 +3266,9 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   });
 
   // Paso 3: TODOS los paquetes de la página (los mismos que ve la tienda), del más barato al más caro.
-  // Solo con el ID VERIFICADO. Se pueden elegir VARIOS (combo): el total no puede pasarse del pago (con
-  // hasta 50 Bs de menos, que los asume el dueño). En Roblox va uno por pago (los códigos van separados).
+  // Solo con el ID VERIFICADO. Se pueden elegir VARIOS (combo): al elegir, los que YA NO CABEN en lo que
+  // queda del pago (máximo 50 Bs de menos) se bloquean AL INSTANTE y solo quedan tocables los que sí suman.
+  // En Roblox va uno por pago (los códigos van separados).
   function pintarRapidaOpciones() {
     if (!rapidaPago) return;
     const listo = !!rapidaVerificado;                 // la puerta: sin verificar no hay opciones ni recarga
@@ -3288,56 +3289,77 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       if (!nombre) continue;
       const precio = p.precio;                          // ya viene normalizado arriba
       const agotado = RAPIDA.juego.value === 'roblox' && p.stock === 'agotado';
-      const cabe = precio <= monto + RANGO_RAPIDA_BS && !agotado;   // hasta 50 Bs de menos se acepta
       const b = el('button', 'opcion-recarga');
       b.type = 'button';
       b.dataset.nombre = nombre;
       b.dataset.precio = String(precio);
-      b.setAttribute('aria-pressed', 'false');
-      b.setAttribute('aria-disabled', String(!cabe));
-      b.append(el('strong', '', nombre), el('small', '', agotado
+      if (agotado) b.dataset.agotado = '1';
+      b.dataset.base = agotado
         ? `${bs(precio)} Bs · agotado (sin códigos)`
-        : cabe
-          ? `${bs(precio)} Bs${precio > monto ? ` · faltan ${bs(precio - monto)} Bs (tú pones la diferencia)` : ''}`
-          : `${bs(precio)} Bs · faltan ${bs(precio - monto)} Bs (más de ${RANGO_RAPIDA_BS})`));
+        : precio > monto
+          ? `${bs(precio)} Bs · faltan ${bs(precio - monto)} Bs (tú pones la diferencia)`
+          : `${bs(precio)} Bs${monto - precio > 0 ? ` · sobra ${bs(monto - precio)} Bs` : ''}`;
+      b.setAttribute('aria-pressed', 'false');
+      b.append(el('strong', '', nombre), el('small', '', b.dataset.base));
       b.addEventListener('click', () => {
-        if (!cabe) {
-          RAPIDA.recargar.hidden = true;
-          RAPIDA.notaOpciones.textContent = agotado
-            ? `⚠️ ${nombre} está agotado (sin códigos): carga códigos en Panel → Roblox o elige otro.`
-            : `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(precio - monto)} Bs (más de ${RANGO_RAPIDA_BS}). Con ese pago no entra ni en el combo — cobra la diferencia o elige otros.`;
+        if (agotado) {
+          RAPIDA.notaOpciones.textContent = `⚠️ ${nombre} está agotado (sin códigos): carga códigos en Panel → Roblox o elige otro.`;
           return;
         }
-        if (RAPIDA.juego.value === 'roblox') {
-          rapidaOpciones = [{ nombre, precio }];
-        } else {
-          const i = rapidaOpciones.findIndex((o) => o.nombre === nombre && o.precio === precio);
-          if (i >= 0) rapidaOpciones.splice(i, 1);
-          else rapidaOpciones.push({ nombre, precio });
-          if (rapidaOpciones.length > 5) { rapidaOpciones.pop(); RAPIDA.notaOpciones.textContent = 'Máximo 5 paquetes por venta.'; pintarRapidaSeleccion(monto); return; }
+        // ¿Ya está elegido? Un toque lo quita (y libera presupuesto para los demás)
+        const i = rapidaOpciones.findIndex((o) => o.nombre === nombre && o.precio === precio);
+        if (i >= 0) {
+          rapidaOpciones.splice(i, 1);
+          pintarRapidaSeleccion(monto);
+          return;
+        }
+        const total = Math.round(rapidaOpciones.reduce((s, o) => s + o.precio, 0) * 100) / 100;
+        // No cabe ni solo (más de 50 Bs de menos)
+        if (precio > monto + RANGO_RAPIDA_BS) {
+          RAPIDA.notaOpciones.textContent = `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(precio - monto)} Bs (más de ${RANGO_RAPIDA_BS}). No entra ni en el combo — cobra la diferencia o elige otros.`;
+          return;
+        }
+        // No cabe CON LO QUE YA LLEVAS: aquí es donde se frena el exceso
+        if (total + precio > monto + RANGO_RAPIDA_BS) {
+          RAPIDA.notaOpciones.textContent = `⚠️ ${nombre} (${bs(precio)} Bs) no cabe con lo que llevas (${bs(total)} Bs): te pasarías por ${bs(total + precio - monto)} Bs. Quita un paquete o elige uno más chico.`;
+          return;
+        }
+        if (RAPIDA.juego.value === 'roblox') rapidaOpciones = [{ nombre, precio }];
+        else rapidaOpciones.push({ nombre, precio });
+        if (rapidaOpciones.length > 5) {
+          rapidaOpciones.pop();
+          RAPIDA.notaOpciones.textContent = 'Máximo 5 paquetes por venta.';
         }
         pintarRapidaSeleccion(monto);
       });
       RAPIDA.lista.append(b);
     }
+    pintarRapidaSeleccion(monto);                       // estado inicial (nada elegido)
   }
 
-  // Resumen de la selección: marca los elegidos y vigila que la SUMA no se pase del pago (+50 de menos)
+  // Estado de la selección: marca los elegidos y BLOQUEA AL INSTANTE los que ya no caben en lo que queda
+  // del presupuesto (pago + 50). El servidor lo revisa otra vez al enviar: esto es solo para que no te pases.
   function pintarRapidaSeleccion(monto) {
+    const presupuesto = monto + RANGO_RAPIDA_BS;
+    const total = Math.round(rapidaOpciones.reduce((s, o) => s + o.precio, 0) * 100) / 100;
     [...RAPIDA.lista.children].forEach((b) => {
+      const precio = Number(b.dataset.precio) || 0;
       const marcado = rapidaOpciones.some((o) => o.nombre === b.dataset.nombre && String(o.precio) === b.dataset.precio);
       b.setAttribute('aria-pressed', String(marcado));
+      // El elegido queda tocable (para quitarlo); los demás solo si caben en lo que queda
+      const cabe = marcado || (b.dataset.agotado !== '1' && total + precio <= presupuesto);
+      b.setAttribute('aria-disabled', String(!cabe));
+      const small = b.querySelector('small');
+      if (small) small.textContent = !cabe && b.dataset.agotado !== '1'
+        ? `${bs(precio)} Bs · no cabe con lo que llevas`
+        : b.dataset.base;
     });
-    const total = Math.round(rapidaOpciones.reduce((s, o) => s + o.precio, 0) * 100) / 100;
+    if (!rapidaOpciones.length) { RAPIDA.recargar.hidden = true; return; }
     const falta = Math.max(0, total - monto);
-    if (!rapidaOpciones.length) {
-      RAPIDA.recargar.hidden = true;
-      return;
-    }
     RAPIDA.notaOpciones.textContent = falta > 0
-      ? `⚠️ Llevas ${bs(total)} Bs y el pago es de ${bs(monto)}: te PASASTE por ${bs(falta)} Bs (máximo ${RANGO_RAPIDA_BS} de menos). Quita un paquete.`
-      : `Llevas ${rapidaOpciones.length} ${rapidaOpciones.length === 1 ? 'paquete' : 'paquetes'}: ${bs(total)} Bs de un pago de ${bs(monto)}${total <= monto ? ` · sobra ${bs(monto - total)} Bs` : ` · TÚ pones la diferencia de ${bs(total - monto)} Bs`}.`;
-    RAPIDA.recargar.hidden = falta > 0;
+      ? `Llevas ${rapidaOpciones.length} ${rapidaOpciones.length === 1 ? 'paquete' : 'paquetes'}: ${bs(total)} Bs de un pago de ${bs(monto)} · TÚ pones la diferencia de ${bs(falta)} Bs.`
+      : `Llevas ${rapidaOpciones.length} ${rapidaOpciones.length === 1 ? 'paquete' : 'paquetes'}: ${bs(total)} Bs de un pago de ${bs(monto)} · sobra ${bs(monto - total)} Bs. Los que no caben quedaron apagados.`;
+    RAPIDA.recargar.hidden = false;
   }
 
   // Hacer la recarga (el servidor repite todo el flujo de la tienda). Varios paquetes valen: el servidor
