@@ -1172,41 +1172,30 @@
       : `Esa semana ya se había revisado (${String(d.semana || '').split('-').reverse().join('/')}).`));
   });
   // "🗑️ Borrar los dados de baja": elimina los códigos desactivados por NO cumplir las reglas (baja
-  // 'ventas_semana', la limpieza semanal) CON SU SALDO PENDIENTE si la baja es de los últimos 7 días (se
-  // pulsa los lunes, justo después de la limpieza). Dos pasos: primero la función solo CUENTA lo que haría
-  // (p_ejecutar false), el panel pide confirmar mostrando el total que se deja de deber, y recién entonces
-  // borra (p_ejecutar true). Los desactivados a mano (baja 'admin'), los de baja con MÁS de 7 días que
-  // tengan dinero pendiente, auth.users y las recargas no se tocan: la base los deja fuera.
+  // 'ventas_semana', la limpieza semanal) CON SU SALDO PENDIENTE (el dueño decide no pagarles: el confirm
+  // lo dice código por código y con el total). Dos pasos: primero la función solo CUENTA lo que haría
+  // (p_ejecutar false), el panel pide confirmar y recién entonces borra (p_ejecutar true). Los desactivados
+  // a mano (baja 'admin'), auth.users y las recargas no se tocan: la base los deja fuera.
   $('btnBorrarBajas').addEventListener('click', async (ev) => {
     const msg = $('mensajeInscripcion');
     const boton = ev.currentTarget;
     boton.disabled = true;
-    let borrados = [];
-    let omitidos = [];
     let saldos = [];
     try {
       const { data: previa, error: e1 } = await cliente.rpc('admin_creadores_borrar_bajas', { p_ejecutar: false });
       if (e1 || !previa) { msg.textContent = textoError(e1, 'No se pudo revisar. Intenta de nuevo.'); return; }
-      borrados = Array.isArray(previa.borrados) ? previa.borrados : [];
-      omitidos = Array.isArray(previa.omitidos) ? previa.omitidos : [];
+      const borrados = Array.isArray(previa.borrados) ? previa.borrados : [];
       saldos = Array.isArray(previa.saldos) ? previa.saldos : [];
       const total = Number(previa.total_usd) || 0;
-      if (!borrados.length) {
-        msg.textContent = omitidos.length
-          ? `⚠️ Ninguno se puede borrar: ${omitidos.map((o) => `${o.codigo} tiene $${o.pendiente} pendiente y su baja tiene más de 7 días`).join(', ')}. Págales primero con "Ya le pagué".`
-          : 'No hay nadie desactivado por ventas: no hay nada que borrar.';
-        return;
-      }
+      if (!borrados.length) { msg.textContent = 'No hay nadie desactivado por ventas: no hay nada que borrar.'; return; }
       const lista = borrados.length > 10 ? borrados.slice(0, 10).join(', ') + ` … y ${borrados.length - 10} más` : borrados.join(', ');
-      const aviso = `¿BORRAR ${borrados.length} código(s) de creador?\n\nSe van: ${lista}\n\nSon los desactivados por no llegar al mínimo de ventas. Pierden su código y sus datos de inscripción (pueden volver a inscribirse si abres cupos). Su historial de ventas y lo ya pagado no se toca.`
-        + (saldos.length ? `\n\n⚠️ SE BORRA TAMBIÉN SU SALDO PENDIENTE: $${total} en total (${saldos.map((o) => `${o.codigo} $${o.pendiente}`).join(', ')}). Ese dinero ya NO se les pagará.` : '')
-        + (omitidos.length ? `\n\n⚠️ NO se borran ${omitidos.length} con dinero pendiente (bajas de hace más de 7 días): ${omitidos.map((o) => `${o.codigo} ($${o.pendiente})`).join(', ')}. Págales primero con "Ya le pagué".` : '');
+      const aviso = `¿BORRAR ${borrados.length} código(s) de creador?\n\nSe van: ${lista}\n\nSon los desactivados por no llegar al mínimo de ventas. Pierden su código y sus datos de inscripción (pueden volver a inscribirse si abres cupos). Su historial de ventas y lo ya pagado a los demás no se toca.`
+        + (saldos.length ? `\n\n⚠️ SE BORRA TAMBIÉN SU SALDO PENDIENTE: $${total} en total (${saldos.map((o) => `${o.codigo} $${o.pendiente}`).join(', ')}). Ese dinero ya NO se les pagará.` : '');
       if (!confirm(aviso)) return;
       const { data, error } = await cliente.rpc('admin_creadores_borrar_bajas', { p_ejecutar: true });
       if (error) { msg.textContent = textoError(error, 'No se pudo borrar. Intenta de nuevo.'); return; }
       msg.textContent = `🗑️ Borrados ${(data.borrados || []).length} código(s)${Number(data.perfiles) ? ` y ${data.perfiles} perfil(es) de datos personales` : ''}${Number(data.pagos) ? `, y con ellos el registro de ${data.pagos} pago(s) ya hecho(s) a esos códigos` : ''}.`
-        + (saldos.length ? ` Se dejó de deber $${Number(data.total_usd) || 0} (su saldo pendiente se fue con el código).` : '')
-        + (omitidos.length ? ` Los pendientes de bajas viejas siguen ahí: págales con "Ya le pagué".` : '');
+        + (saldos.length ? ` Se dejó de deber $${Number(data.total_usd) || 0} (su saldo pendiente se fue con el código).` : '');
     } finally {
       boton.disabled = false;
       cargarInscripciones();

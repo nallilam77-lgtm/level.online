@@ -428,10 +428,9 @@ revoke execute on function public.codigos_panel_de(text) from public, anon, auth
 -- =====================================================================
 -- BORRAR LOS DADOS DE BAJA (desde 2026-12-01; Panel → Creadores → Inscripciones → "🗑️ Borrar los dados de baja")
 -- Elimina los códigos de creador desactivados por NO CUMPLIR LAS REGLAS (baja = 'ventas_semana', la limpieza
--- semanal). El SALDO PENDIENTE (pendiente_usd) de los dados de baja en los ÚLTIMOS 7 DÍAS se borra CON el
--- código (el dueño decidió no pagarles: el confirm del panel lo dice claro y con el total). NUNCA toca:
+-- semanal). El SALDO PENDIENTE (pendiente_usd) de TODOS ellos se borra CON el código (el dueño decide no
+-- pagarles: el confirm del panel lo dice claro, código por código y con el total). NUNCA toca:
 --   · los desactivados A MANO (baja = 'admin': se desactivaron por otra razón),
---   · ni un código de una baja de hace MÁS de 7 días con pendiente_usd > 0 (a ese se le debe: "Ya le pagué"),
 --   · ni auth.users ni las recargas (el historial de ventas y la comisión ya pagada quedan igual).
 -- De paso borra la fila de creadores_perfil (datos personales: edad, WhatsApp, Pago Móvil) de las cuentas que
 -- quedan sin NINGÚN código de creador. p_ejecutar = false (por defecto) SOLO cuenta: el panel muestra lo que
@@ -444,9 +443,7 @@ set search_path = public
 as $$
 declare
   r record;
-  v_limite   timestamptz := now() - interval '7 days';   -- "la semana anterior": bajas de los últimos 7 días
   v_borrados jsonb := '[]'::jsonb;
-  v_omitidos jsonb := '[]'::jsonb;
   v_saldos   jsonb := '[]'::jsonb;                        -- pendientes que se borran con su código
   v_total    numeric(12, 2) := 0;                         -- USD que se deja de deber
   v_correos  text[] := '{}';
@@ -456,30 +453,25 @@ declare
 begin
   perform admin_revisar();
   for r in
-    select k.codigo, k.correo, round(k.pendiente_usd, 2) as pendiente, k.baja_fecha
+    select k.codigo, k.correo, round(k.pendiente_usd, 2) as pendiente
       from codigos k
      where k.creador is not null and not k.activo and k.baja = 'ventas_semana'
      order by k.codigo
   loop
-    if r.pendiente > 0 and (r.baja_fecha is null or r.baja_fecha < v_limite) then
-      -- Baja vieja (más de 7 días) con dinero pendiente: NO se borra, se le debe ("Ya le pagué")
-      v_omitidos := v_omitidos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
-    else
-      -- codigos_pagos tiene llave foránea a codigos: su historial de pagos se borra con el código
-      select count(*) into v_pagos_del from codigos_pagos where codigo = r.codigo;
-      if p_ejecutar then
-        delete from codigos_pagos where codigo = r.codigo;
-        delete from codigos where codigo = r.codigo and not activo and baja = 'ventas_semana';
-      end if;
-      v_borrados := v_borrados || to_jsonb(r.codigo);
-      v_total_pagos := v_total_pagos + v_pagos_del;
-      if r.pendiente > 0 then
-        -- Su pendiente se va con la fila (codigos_solo_suben no aplica: es DELETE, no UPDATE)
-        v_saldos := v_saldos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
-        v_total := v_total + r.pendiente;
-      end if;
-      if r.correo is not null then v_correos := array_append(v_correos, r.correo); end if;
+    -- codigos_pagos tiene llave foránea a codigos: su historial de pagos se borra con el código
+    select count(*) into v_pagos_del from codigos_pagos where codigo = r.codigo;
+    if p_ejecutar then
+      delete from codigos_pagos where codigo = r.codigo;
+      delete from codigos where codigo = r.codigo and not activo and baja = 'ventas_semana';
     end if;
+    v_borrados := v_borrados || to_jsonb(r.codigo);
+    v_total_pagos := v_total_pagos + v_pagos_del;
+    if r.pendiente > 0 then
+      -- Su pendiente se va con la fila (codigos_solo_suben no aplica: es DELETE, no UPDATE)
+      v_saldos := v_saldos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
+      v_total := v_total + r.pendiente;
+    end if;
+    if r.correo is not null then v_correos := array_append(v_correos, r.correo); end if;
   end loop;
   if p_ejecutar and array_length(v_correos, 1) > 0 then
     with fuera as (
@@ -490,7 +482,7 @@ begin
     )
     select count(*)::int into v_perfiles from fuera;
   end if;
-  return jsonb_build_object('ejecutado', p_ejecutar, 'borrados', v_borrados, 'omitidos', v_omitidos,
+  return jsonb_build_object('ejecutado', p_ejecutar, 'borrados', v_borrados,
     'saldos', v_saldos, 'total_usd', round(v_total, 2), 'pagos', v_total_pagos, 'perfiles', v_perfiles);
 end;
 $$;
