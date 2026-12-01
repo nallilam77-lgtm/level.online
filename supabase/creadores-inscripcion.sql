@@ -424,3 +424,58 @@ begin
 end;
 $$;
 revoke execute on function public.codigos_panel_de(text) from public, anon, authenticated;
+
+-- =====================================================================
+-- BORRAR LOS DADOS DE BAJA (desde 2026-12-01; Panel → Creadores → Inscripciones → "🗑️ Borrar los dados de baja")
+-- Elimina los códigos de creador desactivados por NO CUMPLIR LAS REGLAS (baja = 'ventas_semana', la limpieza
+-- semanal). NUNCA toca:
+--   · los desactivados A MANO (baja = 'admin': se desactivaron por otra razón),
+--   · ni un código con pendiente_usd > 0 (a ese se le debe dinero: págale primero con "Ya le pagué"),
+--   · ni auth.users ni las recargas (el historial de ventas y la comisión ya pagada quedan igual).
+-- De paso borra la fila de creadores_perfil (datos personales: edad, WhatsApp, Pago Móvil) de las cuentas que
+-- quedan sin NINGÚN código de creador. p_ejecutar = false (por defecto) SOLO cuenta: el panel muestra lo que
+-- haría y pide confirmar antes de la segunda llamada.
+create or replace function public.admin_creadores_borrar_bajas(p_ejecutar boolean default false)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r record;
+  v_borrados jsonb := '[]'::jsonb;
+  v_omitidos jsonb := '[]'::jsonb;
+  v_correos  text[] := '{}';
+  v_perfiles integer := 0;
+begin
+  perform admin_revisar();
+  for r in
+    select k.codigo, k.correo, round(k.pendiente_usd, 2) as pendiente
+      from codigos k
+     where k.creador is not null and not k.activo and k.baja = 'ventas_semana'
+     order by k.codigo
+  loop
+    if r.pendiente > 0 then
+      v_omitidos := v_omitidos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
+    else
+      if p_ejecutar then
+        delete from codigos where codigo = r.codigo and not activo and baja = 'ventas_semana';
+      end if;
+      v_borrados := v_borrados || to_jsonb(r.codigo);
+      if r.correo is not null then v_correos := array_append(v_correos, r.correo); end if;
+    end if;
+  end loop;
+  if p_ejecutar and array_length(v_correos, 1) > 0 then
+    with fuera as (
+      delete from creadores_perfil f
+       where f.correo = any(v_correos)
+         and not exists (select 1 from codigos k where k.correo = f.correo and k.creador is not null)
+      returning 1
+    )
+    select count(*)::int into v_perfiles from fuera;
+  end if;
+  return jsonb_build_object('ejecutado', p_ejecutar, 'borrados', v_borrados, 'omitidos', v_omitidos, 'perfiles', v_perfiles);
+end;
+$$;
+revoke execute on function public.admin_creadores_borrar_bajas(boolean) from public, anon;
+grant execute on function public.admin_creadores_borrar_bajas(boolean) to authenticated, service_role;

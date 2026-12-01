@@ -1171,6 +1171,41 @@
       ? `✅ Semana revisada: ${(d.bajas || []).length} desactivado(s).`
       : `Esa semana ya se había revisado (${String(d.semana || '').split('-').reverse().join('/')}).`));
   });
+  // "🗑️ Borrar los dados de baja": elimina los códigos desactivados por NO cumplir las reglas (baja
+  // 'ventas_semana', la limpieza semanal). Dos pasos: primero la función solo CUENTA lo que haría (p_ejecutar
+  // false), el panel pide confirmar y recién entonces borra (p_ejecutar true). Los desactivados a mano (baja
+  // 'admin') y los que tienen dinero pendiente no se tocan: la base los deja fuera y el panel lo explica.
+  $('btnBorrarBajas').addEventListener('click', async (ev) => {
+    const msg = $('mensajeInscripcion');
+    const boton = ev.currentTarget;
+    boton.disabled = true;
+    let borrados = [];
+    let omitidos = [];
+    try {
+      const { data: previa, error: e1 } = await cliente.rpc('admin_creadores_borrar_bajas', { p_ejecutar: false });
+      if (e1 || !previa) { msg.textContent = textoError(e1, 'No se pudo revisar. Intenta de nuevo.'); return; }
+      borrados = Array.isArray(previa.borrados) ? previa.borrados : [];
+      omitidos = Array.isArray(previa.omitidos) ? previa.omitidos : [];
+      if (!borrados.length) {
+        msg.textContent = omitidos.length
+          ? `⚠️ Ninguno se puede borrar: ${omitidos.map((o) => `${o.codigo} tiene $${o.pendiente} pendiente`).join(', ')}. Págales primero con "Ya le pagué".`
+          : 'No hay nadie desactivado por ventas: no hay nada que borrar.';
+        return;
+      }
+      const lista = borrados.length > 10 ? borrados.slice(0, 10).join(', ') + ` … y ${borrados.length - 10} más` : borrados.join(', ');
+      const aviso = `¿BORRAR ${borrados.length} código(s) de creador?\n\nSe van: ${lista}\n\nSon los desactivados por no llegar al mínimo de ventas. Pierden su código y sus datos de inscripción (pueden volver a inscribirse si abres cupos). Su historial de ventas y lo ya pagado no se toca.`
+        + (omitidos.length ? `\n\n⚠️ NO se borran ${omitidos.length} con dinero pendiente: ${omitidos.map((o) => `${o.codigo} ($${o.pendiente})`).join(', ')}. Págales primero con "Ya le pagué".` : '');
+      if (!confirm(aviso)) return;
+      const { data, error } = await cliente.rpc('admin_creadores_borrar_bajas', { p_ejecutar: true });
+      if (error) { msg.textContent = textoError(error, 'No se pudo borrar. Intenta de nuevo.'); return; }
+      msg.textContent = `🗑️ Borrados ${(data.borrados || []).length} código(s)${Number(data.perfiles) ? ` y ${data.perfiles} perfil(es) de datos personales` : ''}.`
+        + (omitidos.length ? ` Los que tienen dinero pendiente siguen ahí: págales con "Ya le pagué".` : '');
+    } finally {
+      boton.disabled = false;
+      cargarInscripciones();
+      cargarCodigos();
+    }
+  });
 
   // ---------------------------------------------------------------- precios (supabase/precios.sql)
   // Precio de un paquete: el manual o costo de Central One × cantidad × dólar × (1 + ganancia %). La base
