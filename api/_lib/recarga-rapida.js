@@ -13,14 +13,17 @@
 //                    con los mismos 5 dígitos, la tienda no se lleva el más reciente sin querer (lo encuentra
 //                    por su idPedido, el mismo camino de repetirRecarga). Si algo falla, queda en Revisión como
 //                    cualquier recarga: nunca se pierde ni se repite.
-// Fase 1: Free Fire, Blood Strike y Mobile Legends (las automáticas de Central One). Roblox y las manuales no.
+// Fase 1: Free Fire, Blood Strike y Mobile Legends. Fase 2 (desde 2026-12-01): Roblox — el CÓDIGO se le
+// entrega al administrador en la respuesta ("codigo") para que lo mande por WhatsApp; si tarda (Central One),
+// la tienda responde 202 con el pago usado y el código llega por el aviso (queda en el pedido). Las 202 de
+// FF/BS/ML (incierto o fallo técnico) también dejan el pago usado y el pedido en Revisión: nada que repetir.
 import { randomUUID } from 'node:crypto';
 import { supabaseActivo, leer, leerDonde, esAdminToken } from './supabase.js';
 import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { MARGEN_BS, cambiarPago } from './motor-pagos.js';
 
-const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
+const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
 const DIAS = 3;
 const desde = () => new Date(Date.now() - DIAS * 864e5).toISOString();
 
@@ -70,11 +73,18 @@ async function buscar(res, b) {
 /** Paso 2: la recarga, por el camino normal de la tienda (que toma el pago). */
 async function recargar(res, b) {
   const juego = String(b.juego || '');
-  if (!JUEGOS[juego]) return res.status(400).json({ status: 'error', message: 'Elige Free Fire, Blood Strike o Mobile Legends.' });
-  const id = String(b.id ?? '').replace(/\D/g, '');
+  if (!JUEGOS[juego]) return res.status(400).json({ status: 'error', message: 'Elige un juego de la lista.' });
+  // Roblox: el "ID" es el USUARIO de Roblox (letras, números y _). Las demás: ID numérico (+ Zona en ML)
+  const id = juego === 'roblox'
+    ? String(b.id ?? '').trim()
+    : String(b.id ?? '').replace(/\D/g, '');
   const zona = String(b.zona ?? '').replace(/\D/g, '');
-  if (!/^\d{5,15}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Escribe el ID del jugador (solo números).' });
-  if (juego === 'mobilelegends' && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Escribe la Zona ID del jugador (el número entre paréntesis).' });
+  if (juego === 'roblox') {
+    if (!/^[A-Za-z0-9_]{2,30}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Escribe el usuario de Roblox del cliente (letras, números y _).' });
+  } else {
+    if (!/^\d{5,15}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Escribe el ID del jugador (solo números).' });
+    if (juego === 'mobilelegends' && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Escribe la Zona ID del jugador (el número entre paréntesis).' });
+  }
   const paquete = String(b.paquete ?? '').trim().slice(0, 100);
   if (!paquete) return res.status(400).json({ status: 'error', message: 'Elige el paquete de la lista.' });
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
@@ -134,16 +144,28 @@ async function recargar(res, b) {
   }
 
   // Precio del paquete: el MISMO catálogo que ve la tienda (precios de Supabase). Nunca un precio del panel.
+  // Roblox responde en otro formato ({ precios, stock }, sin "catalogo") y sus paquetes agotados no se venden.
   const { cargarJuego } = await import('./juegos/index.js');
   const modulo = await cargarJuego(juego);
   if (!modulo) return res.status(400).json({ status: 'error', message: 'Juego no válido.' });
   const precios = respuestaFalsa();
   await modulo.acciones.precios({ method: 'GET', query: { juego }, headers: {}, body: {}, socket: {} }, precios);
-  const catalogo = precios.cuerpo?.catalogo || [];
-  if (!catalogo.length) return res.status(503).json({ status: 'error', message: 'No se pudo leer el catálogo de precios. Intenta de nuevo.' });
-  const item = catalogo.find((p) => String(p.diamantes || p.paquete || '').trim() === paquete);
-  if (!item) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está en el catálogo: elige otra vez de la lista.' });
-  const precio = limpiarMontoVES(item.precio);
+  const cuerpoPrecios = precios.cuerpo || {};
+  let precio = 0;
+  if (juego === 'roblox') {
+    const lista = cuerpoPrecios.precios || {};
+    const stock = cuerpoPrecios.stock || {};
+    if (!Object.keys(lista).length) return res.status(503).json({ status: 'error', message: 'No se pudo leer el catálogo de precios. Intenta de nuevo.' });
+    if (!(paquete in lista)) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está en el catálogo: elige otra vez de la lista.' });
+    if (stock[paquete] === 'agotado') return res.status(409).json({ status: 'error', message: `"${paquete}" está agotado (sin códigos): elige otro o carga códigos en el panel.` });
+    precio = limpiarMontoVES(lista[paquete]);
+  } else {
+    const catalogo = cuerpoPrecios.catalogo || [];
+    if (!catalogo.length) return res.status(503).json({ status: 'error', message: 'No se pudo leer el catálogo de precios. Intenta de nuevo.' });
+    const item = catalogo.find((p) => String(p.diamantes || p.paquete || '').trim() === paquete);
+    if (!item) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está en el catálogo: elige otra vez de la lista.' });
+    precio = limpiarMontoVES(item.precio);
+  }
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no tiene precio: revísalo en Precios del panel.' });
   if (Number(elegido.monto) < precio - MARGEN_BS) {
     return res.status(409).json({ status: 'error', message: `El pago (${formatearVES(Number(elegido.monto))} Bs) no alcanza para ${paquete} (${formatearVES(precio)} Bs): elige un paquete de su monto.` });
@@ -161,8 +183,11 @@ async function recargar(res, b) {
   // (el administrador ya comprobó el pago) y dentro de conHistorial (la fila de "recargas" se guarda sola).
   // La MARCA de la venta ("⚡ Venta rápida por WhatsApp" + el teléfono del cliente) va en la nota del pedido
   // (nota_admin): en Pedidos se ve 📝 al abrir la fila, y si la tienda escribe su propia nota (bloqueo, espera
-  // de stock), esa manda — la marca ya quedó en el log de arriba.
-  const body = { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) };
+  // de stock, Roblox pendiente con "ENVIARLO POR WHATSAPP"), esa manda — la marca ya quedó en el log de arriba.
+  // Roblox espera { user, producto, referencia }; las demás { id, zona?, paquete, referencia }.
+  const body = juego === 'roblox'
+    ? { user: id, producto: paquete, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) }
+    : { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) };
   const req2 = { method: 'POST', query: { juego }, headers: {}, body, socket: {},
     idPedidoForzado: idPedido, usuarioForzado: null, ipForzada: 'venta-ws' };
   const salida = respuestaFalsa();
@@ -179,16 +204,32 @@ async function recargar(res, b) {
   }
   const cuerpo = salida.cuerpo || {};
   const exito = !fallo && cuerpo.status === 'success';
+  // 202 = la tienda dejó el pago USADO y el pedido en Revisión (Roblox: el código tarda y llega por el
+  // aviso; FF/BS/ML: incierto o fallo técnico). Nada que repetir: el pago ya no está libre.
+  const enRevision = !fallo && !exito && salida.statusCode === 202;
   // Cómo quedó el pago: la tienda lo tomó (usado / por completar / en espera) o quedó apartado para este
   // pedido si la recarga ni siquiera arrancó (Revisión lo muestra; nunca se libera solo, como siempre).
   const estadoFinal = ((await leer('pagos', { referencia: elegido.referencia }, 'estado').catch(() => [])) || [])[0]?.estado;
-  const texto = fallo
-    ? `⚠️ La recarga dio un error inesperado. El pago quedó "${estadoFinal}" para este pedido: revisa el pedido en Revisión antes de repetir.`
-    : cuerpo.status === 'success'
-      ? (cuerpo.entrega === 'en_camino' ? '✅ Recarga pedida a Central One: va en camino y se confirma sola en unos minutos.' : '✅ Recarga hecha.')
-      : cuerpo.insuficiente
-        ? '⚠️ El pago no alcanzó (el precio cambió de justo): el pago quedó "Por completar". Cobra la diferencia y usa "Completar pago" del cliente, o revisa el pedido.'
-        : `⚠️ La recarga no salió: ${String(cuerpo.message || 'sin detalle').slice(0, 200)}${estadoFinal === 'en_proceso' ? ' El pago quedó apartado para este pedido: revisa el pedido en Revisión.' : ' Revisa el pedido en Revisión.'}`;
-  console.info(`⚡ recarga rápida: ${JUEGOS[juego]} · ${paquete} · ID ${id} con ${elegido.referencia} → ${exito ? 'ok' : `no salió (${fallo || cuerpo.message || cuerpo.status || '?'})`}`);
-  return res.status(200).json({ status: 'success', recarga: texto, ok: exito });
+  let texto;
+  if (fallo) {
+    texto = `⚠️ La recarga dio un error inesperado. El pago quedó "${estadoFinal}" para este pedido: revisa el pedido en Revisión antes de repetir.`;
+  } else if (exito) {
+    texto = juego === 'roblox'
+      ? (cuerpo.code ? '✅ Compra hecha: el código está aquí abajo — cópialo y mándaselo al cliente.' : '✅ Compra hecha.')
+      : (cuerpo.entrega === 'en_camino' ? '✅ Recarga pedida a Central One: va en camino y se confirma sola en unos minutos.' : '✅ Recarga hecha.');
+  } else if (enRevision) {
+    texto = juego === 'roblox'
+      ? '⏳ El código va en camino: Central One lo manda solo y queda en el pedido (Panel → Roblox → entregados). El pago ya quedó usado: no hay que repetir nada.'
+      : '⏳ El pago quedó usado y la recarga quedó en Revisión (sin confirmación del proveedor o fallo técnico). No la repitas: está en Panel → Revisión.';
+  } else if (cuerpo.agotado) {
+    texto = '⚠️ El paquete se acaba de agotar y el pago quedó LIBRE: elige otro paquete y vuelve a intentar.';
+  } else if (cuerpo.insuficiente) {
+    texto = '⚠️ El pago no alcanzó (el precio cambió de justo): el pago quedó "Por completar". Cobra la diferencia y usa "Completar pago" del cliente, o revisa el pedido.';
+  } else {
+    texto = `⚠️ La recarga no salió: ${String(cuerpo.message || 'sin detalle').slice(0, 200)}${estadoFinal === 'en_proceso' ? ' El pago quedó apartado para este pedido: revisa el pedido en Revisión.' : ' Revisa el pedido en Revisión.'}`;
+  }
+  console.info(`⚡ recarga rápida: ${JUEGOS[juego]} · ${paquete} · ID ${id} con ${elegido.referencia} → ${exito ? 'ok' : enRevision ? 'en revisión' : `no salió (${fallo || cuerpo.message || cuerpo.status || '?'})`}`);
+  // Roblox entregado: el código es la recarga — se le da al administrador para que lo mande por WhatsApp
+  const codigo = juego === 'roblox' && exito && cuerpo.code ? String(cuerpo.code).slice(0, 120) : '';
+  return res.status(200).json({ status: 'success', recarga: texto, ok: exito || enRevision, ...(codigo && { codigo }) });
 }
