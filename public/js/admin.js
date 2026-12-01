@@ -3075,7 +3075,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   //    normal (paso "recargar"): aparta el pago ELEGIDO, así el mismo pago solo puede gastarse una vez.
   let rapidaPago = null;        // el pago libre elegido ({ referencia, monto, remitente, recibido }): si hay varios, se toca uno de la lista
   let rapidaCatalogo = [];      // el catálogo del juego elegido (el mismo que ve la tienda, con precios)
-  let rapidaOpcion = null;      // el paquete elegido ({ nombre, precio })
+  let rapidaOpciones = [];      // los paquetes ELEGIDOS (varios valen: el total no puede pasarse del pago + 50)
   let rapidaVerificado = null;  // { nombre } del ID verificado con el botón: sin verificar no hay recarga
   const RAPIDA = {
     referencia: $('rapidaReferencia'), juego: $('rapidaJuego'), buscar: $('btnRapidaBuscar'), estado: $('rapidaEstado'),
@@ -3106,7 +3106,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   };
 
   function reiniciarRapida(aviso = '') {
-    rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null; rapidaVerificado = null;
+    rapidaPago = null; rapidaCatalogo = []; rapidaOpciones = []; rapidaVerificado = null;
     RAPIDA.referencia.value = ''; RAPIDA.id.value = ''; RAPIDA.zona.value = ''; RAPIDA.telefono.value = '';
     RAPIDA.pago.textContent = '';
     RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true;
@@ -3266,14 +3266,14 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   });
 
   // Paso 3: TODOS los paquetes de la página (los mismos que ve la tienda), del más barato al más caro.
-  // Solo con el ID VERIFICADO. Cada uno dice lo que sobra del pago o lo que falta; el que cueste más de lo
-  // pagado se avisa al tocarlo (el servidor lo rechazaría: no se puede enviar).
+  // Solo con el ID VERIFICADO. Se pueden elegir VARIOS (combo): el total no puede pasarse del pago (con
+  // hasta 50 Bs de menos, que los asume el dueño). En Roblox va uno por pago (los códigos van separados).
   function pintarRapidaOpciones() {
     if (!rapidaPago) return;
     const listo = !!rapidaVerificado;                 // la puerta: sin verificar no hay opciones ni recarga
     RAPIDA.opciones.hidden = !listo;
     RAPIDA.recargar.hidden = true;
-    rapidaOpcion = null;
+    rapidaOpciones = [];
     RAPIDA.lista.textContent = '';
     if (!listo) return;
     const monto = Number(rapidaPago.monto) || 0;
@@ -3281,7 +3281,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const conPrecio = rapidaCatalogo.map((p) => ({ ...p, precio: precioRapida(p.precio) }))
       .filter((p) => p.precio > 0).sort((a, z) => a.precio - z.precio);
     RAPIDA.notaOpciones.textContent = conPrecio.length
-      ? `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`
+      ? `El pago es de ${bs(monto)} Bs. Toca los paquetes que pidió el cliente (pueden ser varios; el total no puede pasarse de ${bs(monto + RANGO_RAPIDA_BS)} Bs):`
       : 'No se pudo leer el catálogo de precios. Toca "Buscar pago" otra vez o revisa Precios en el panel.';
     for (const p of conPrecio) {
       const nombre = String(p.diamantes || p.paquete || '').trim();
@@ -3289,41 +3289,62 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       const precio = p.precio;                          // ya viene normalizado arriba
       const agotado = RAPIDA.juego.value === 'roblox' && p.stock === 'agotado';
       const cabe = precio <= monto + RANGO_RAPIDA_BS && !agotado;   // hasta 50 Bs de menos se acepta
-      const falta = Math.max(0, precio - monto);
       const b = el('button', 'opcion-recarga');
       b.type = 'button';
+      b.dataset.nombre = nombre;
+      b.dataset.precio = String(precio);
       b.setAttribute('aria-pressed', 'false');
       b.setAttribute('aria-disabled', String(!cabe));
       b.append(el('strong', '', nombre), el('small', '', agotado
         ? `${bs(precio)} Bs · agotado (sin códigos)`
         : cabe
-          ? `${bs(precio)} Bs${falta > 0 ? ` · faltan ${bs(falta)} Bs (tú pones la diferencia)` : precio <= monto ? ` · sobra ${bs(monto - precio)} Bs` : ''}`
-          : `${bs(precio)} Bs · faltan ${bs(falta)} Bs (más de ${RANGO_RAPIDA_BS})`));
+          ? `${bs(precio)} Bs${precio > monto ? ` · faltan ${bs(precio - monto)} Bs (tú pones la diferencia)` : ''}`
+          : `${bs(precio)} Bs · faltan ${bs(precio - monto)} Bs (más de ${RANGO_RAPIDA_BS})`));
       b.addEventListener('click', () => {
         if (!cabe) {
-          rapidaOpcion = null;
           RAPIDA.recargar.hidden = true;
-          [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', 'false'));
           RAPIDA.notaOpciones.textContent = agotado
             ? `⚠️ ${nombre} está agotado (sin códigos): carga códigos en Panel → Roblox o elige otro.`
-            : `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(falta)} Bs (más de ${RANGO_RAPIDA_BS}). Con ese pago no se puede enviar — cobra la diferencia o elige otro.`;
+            : `⚠️ ${nombre} cuesta ${bs(precio)} Bs y el pago es de ${bs(monto)}: FALTAN ${bs(precio - monto)} Bs (más de ${RANGO_RAPIDA_BS}). Con ese pago no entra ni en el combo — cobra la diferencia o elige otros.`;
           return;
         }
-        rapidaOpcion = { nombre, precio };
-        [...RAPIDA.lista.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        RAPIDA.notaOpciones.textContent = falta > 0
-          ? `⚠️ El pago es de ${bs(monto)} Bs y ${nombre} cuesta ${bs(precio)}: TÚ asumes la diferencia de ${bs(falta)} Bs.`
-          : `El pago es de ${bs(monto)} Bs. Toca el paquete que pidió el cliente:`;
-        RAPIDA.recargar.hidden = false;
+        if (RAPIDA.juego.value === 'roblox') {
+          rapidaOpciones = [{ nombre, precio }];
+        } else {
+          const i = rapidaOpciones.findIndex((o) => o.nombre === nombre && o.precio === precio);
+          if (i >= 0) rapidaOpciones.splice(i, 1);
+          else rapidaOpciones.push({ nombre, precio });
+          if (rapidaOpciones.length > 5) { rapidaOpciones.pop(); RAPIDA.notaOpciones.textContent = 'Máximo 5 paquetes por venta.'; pintarRapidaSeleccion(monto); return; }
+        }
+        pintarRapidaSeleccion(monto);
       });
       RAPIDA.lista.append(b);
     }
   }
 
-  // Hacer la recarga (el servidor repite todo el flujo de la tienda). En Roblox el "ID" es el usuario
-  // (texto) y la entrega es un CÓDIGO que el servidor le devuelve aquí para que lo mande por WhatsApp.
+  // Resumen de la selección: marca los elegidos y vigila que la SUMA no se pase del pago (+50 de menos)
+  function pintarRapidaSeleccion(monto) {
+    [...RAPIDA.lista.children].forEach((b) => {
+      const marcado = rapidaOpciones.some((o) => o.nombre === b.dataset.nombre && String(o.precio) === b.dataset.precio);
+      b.setAttribute('aria-pressed', String(marcado));
+    });
+    const total = Math.round(rapidaOpciones.reduce((s, o) => s + o.precio, 0) * 100) / 100;
+    const falta = Math.max(0, total - monto);
+    if (!rapidaOpciones.length) {
+      RAPIDA.recargar.hidden = true;
+      return;
+    }
+    RAPIDA.notaOpciones.textContent = falta > 0
+      ? `⚠️ Llevas ${bs(total)} Bs y el pago es de ${bs(monto)}: te PASASTE por ${bs(falta)} Bs (máximo ${RANGO_RAPIDA_BS} de menos). Quita un paquete.`
+      : `Llevas ${rapidaOpciones.length} ${rapidaOpciones.length === 1 ? 'paquete' : 'paquetes'}: ${bs(total)} Bs de un pago de ${bs(monto)}${total <= monto ? ` · sobra ${bs(monto - total)} Bs` : ` · TÚ pones la diferencia de ${bs(total - monto)} Bs`}.`;
+    RAPIDA.recargar.hidden = falta > 0;
+  }
+
+  // Hacer la recarga (el servidor repite todo el flujo de la tienda). Varios paquetes valen: el servidor
+  // revisa que la SUMA no se pase del pago. En Roblox el "ID" es el usuario (texto) y la entrega es un
+  // CÓDIGO que el servidor le devuelve aquí para que lo mande por WhatsApp.
   RAPIDA.recargar.addEventListener('click', async () => {
-    if (!rapidaPago || !rapidaOpcion) return;
+    if (!rapidaPago || !rapidaOpciones.length) return;
     const juego = RAPIDA.juego.value;
     const id = juego === 'roblox' ? RAPIDA.id.value.trim() : RAPIDA.id.value.replace(/\D/g, '');
     const zona = RAPIDA.zona.value.replace(/\D/g, '');
@@ -3344,24 +3365,26 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       else { RAPIDA.estado.textContent = 'El WhatsApp no parece un celular venezolano (ej. 0414-1234567). Corrígelo o déjalo vacío.'; return; }
     }
     const monto = Number(rapidaPago.monto) || 0;
-    const sobra = monto - rapidaOpcion.precio;
-    const falta = Math.max(0, rapidaOpcion.precio - monto);
+    const total = Math.round(rapidaOpciones.reduce((s, o) => s + o.precio, 0) * 100) / 100;
+    const sobra = monto - total;
+    const falta = Math.max(0, total - monto);
     const porCiento = monto > 0 ? Math.round((sobra / monto) * 100) : 0;
-    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\n${juego === 'roblox' ? `Usuario: ${id}\n(El código te llega a ti para que se lo mandes)` : `Jugador: ID ${id}${zona ? ` (${zona})` : ''}`}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
+    const paquetesTexto = rapidaOpciones.map((o) => `• ${o.nombre} — ${bs(o.precio)} Bs`).join('\n');
+    const resumen = `¿Hacer ${rapidaOpciones.length > 1 ? `la venta de ${rapidaOpciones.length} paquetes` : 'la recarga'}?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}:\n${paquetesTexto}\nTotal: ${bs(total)} Bs\n${juego === 'roblox' ? `Usuario: ${id}\n(El código te llega a ti para que se lo mandes)` : `Jugador: ID ${id}${zona ? ` (${zona})` : ''}`}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
       + (falta > 0 && falta <= RANGO_RAPIDA_BS
         ? `\n\n⚠️ El pago no alcanza por ${bs(falta)} Bs: TÚ asumes la diferencia. ¿Seguro?`
         : '')
       + (sobra > 0 && sobra > monto * 0.10
-        ? `\n\n⚠️ OJO: el pago fue ${bs(monto)} Bs y este paquete cuesta ${bs(rapidaOpcion.precio)}: SOBRA ${bs(sobra)} Bs (${porCiento} % del pago). ¿Seguro que le das este paquete y no uno más caro?`
+        ? `\n\n⚠️ OJO: el pago fue ${bs(monto)} Bs y queda SOBRANDO ${bs(sobra)} Bs (${porCiento} % del pago). ¿Seguro que no le das otro paquete?`
         : '');
     if (!confirm(resumen)) return;
     RAPIDA.recargar.disabled = true;
-    RAPIDA.estado.textContent = juego === 'roblox' ? 'Comprando el código… (si se compra en Central One puede tardar hasta 2 minutos)' : 'Haciendo la recarga… (puede tardar hasta un minuto)';
+    RAPIDA.estado.textContent = juego === 'roblox' ? 'Comprando el código… (si se compra en Central One puede tardar hasta 2 minutos)' : `Haciendo la venta${rapidaOpciones.length > 1 ? ` de ${rapidaOpciones.length} paquetes` : ''}… (puede tardar hasta un minuto por paquete)`;
     try {
-      const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquete: rapidaOpcion.nombre, ...(telefonoOk && { telefono: telefonoOk }) }, '/api/recargar');
+      const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquetes: rapidaOpciones.map((o) => o.nombre), ...(telefonoOk && { telefono: telefonoOk }) }, '/api/recargar');
       const aviso = r.recarga || r.message || 'No se pudo. Intenta de nuevo.';
       if (r.status === 'success' && r.ok === true) {
-        const paqueteOk = rapidaOpcion.nombre;
+        const paqueteOk = rapidaOpciones.map((o) => o.nombre).join(' + ');
         reiniciarRapida(aviso);
         // Roblox: el código ES la recarga — se muestra aquí, se copia al tocarlo
         if (r.codigo) {
