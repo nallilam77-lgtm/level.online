@@ -3047,13 +3047,14 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
 
   // ---------------------------------------------------------------- recarga rápida (ventas por WhatsApp)
   // 1) Buscar el pago por su referencia (el servidor mira pagos + pagos_usados + "Revisar pagos" + recargas:
-  //    las 4 revisiones de COMMON_MISTAKES #20). 2) Juego e ID (verificado con la acción de la tienda).
-  // 3) Opciones de paquete con el monto del pago (±1 Bs). La recarga la hace el SERVIDOR por el camino normal
-  //    (paso "recargar"): la tienda toma el pago con pagos_tomar, así que el mismo pago solo puede gastarse una
-  //    vez, venga de la página o de aquí.
-  let rapidaPago = null;        // el pago libre que devolvió el buscar ({ referencia, monto, remitente, recibido })
+  //    las 4 revisiones de COMMON_MISTAKES #20). Si hay VARIOS pagos libres con esos dígitos, se elige cuál.
+  // 2) Juego e ID: el ID se VERIFICA con la acción de la tienda y no se puede recargar sin verificarlo.
+  // 3) Opciones de paquete con el monto del pago (±1 Bs). La recarga la hace el SERVIDOR por el camino
+  //    normal (paso "recargar"): aparta el pago ELEGIDO, así el mismo pago solo puede gastarse una vez.
+  let rapidaPago = null;        // el pago libre elegido ({ referencia, monto, remitente, recibido }): si hay varios, se toca uno de la lista
   let rapidaCatalogo = [];      // el catálogo del juego elegido (el mismo que ve la tienda, con precios)
   let rapidaOpcion = null;      // el paquete elegido ({ nombre, precio })
+  let rapidaVerificado = null;  // { nombre } del ID verificado con el botón: sin verificar no hay recarga
   const RAPIDA = {
     referencia: $('rapidaReferencia'), juego: $('rapidaJuego'), buscar: $('btnRapidaBuscar'), estado: $('rapidaEstado'),
     pago: $('rapidaPago'), cuenta: $('rapidaCuenta'), id: $('rapidaId'), zona: $('rapidaZona'), campoZona: $('campoRapidaZona'),
@@ -3063,7 +3064,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
 
   function reiniciarRapida(aviso = '') {
-    rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null;
+    rapidaPago = null; rapidaCatalogo = []; rapidaOpcion = null; rapidaVerificado = null;
     RAPIDA.referencia.value = ''; RAPIDA.id.value = ''; RAPIDA.zona.value = '';
     RAPIDA.pago.textContent = '';
     RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true;
@@ -3077,8 +3078,13 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   RAPIDA.buscar.addEventListener('click', async () => {
     const referencia = RAPIDA.referencia.value.replace(/\D/g, '');
     if (referencia.length < 5) { RAPIDA.estado.textContent = 'Escribe los últimos 5 dígitos de la referencia (o la completa).'; return; }
+    // Cada búsqueda empieza de cero: si esta falla, no queda nada del pago anterior por detrás
+    rapidaPago = null; rapidaVerificado = null; rapidaOpcion = null;
+    RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true; RAPIDA.recargar.hidden = true;
+    RAPIDA.lista.textContent = ''; RAPIDA.jugador.textContent = '';
     RAPIDA.buscar.disabled = true;
     RAPIDA.estado.textContent = 'Buscando el pago…';
+    RAPIDA.pago.textContent = '';
     try {
       const r = await llamarAdmin('recarga_rapida', { paso: 'buscar', referencia }, '/api/recargar');
       if (r.status !== 'success') { RAPIDA.estado.textContent = r.message || 'No se pudo buscar. Intenta de nuevo.'; return; }
@@ -3097,11 +3103,33 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
             : '🔍 No hay ningún pago con esos dígitos. Si el banco no manda notificación, agrégalo a mano en "Pagos recibidos".';
         return;
       }
-      // Hay pago libre: se muestra y se abre el paso 2
-      rapidaPago = r.libre;
+      // Hay pago(s) libre(s). Si hay varios con esos dígitos, el administrador elige cuál es el del cliente
       RAPIDA.estado.textContent = '';
-      const distinta = referencia.length >= 6 && r.libre.referencia !== referencia;
-      RAPIDA.pago.textContent = `💚 Pago libre: ${r.libre.referencia} · ${bs(r.libre.monto)} Bs${r.libre.remitente ? ` · ${r.libre.remitente}` : ''} · llegó ${fecha(r.libre.recibido)}${distinta ? ' — ⚠️ es distinta de la que escribiste (otro formato del banco): se usará esta, que es la que tiene el sistema' : ''}`;
+      const libres = (r.pagos || []).filter((p) => p.estado === 'verificado');
+      const distinta = referencia.length >= 6 && libres.length === 1 && libres[0].referencia !== referencia;
+      if (libres.length > 1) {
+        rapidaPago = null;
+        RAPIDA.cuenta.hidden = true;                       // hasta elegir no se sigue
+        RAPIDA.pago.append(`⚠️ Hay ${libres.length} pagos libres que terminan en esos dígitos: toca el del cliente (se usará ESE, no el más reciente).`);
+        const caja = el('div', 'lista-opciones');
+        for (const p of libres) {
+          const b = el('button', 'opcion-recarga');
+          b.type = 'button';
+          b.setAttribute('aria-pressed', 'false');
+          b.append(el('strong', '', p.referencia), el('small', '', `${bs(p.monto)} Bs${p.remitente ? ' · ' + p.remitente : ''} · llegó ${fecha(p.recibido)}`));
+          b.addEventListener('click', () => {
+            rapidaPago = p;
+            [...caja.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+            RAPIDA.cuenta.hidden = false;
+            rapidaCargarCatalogo();
+          });
+          caja.append(b);
+        }
+        RAPIDA.pago.append(caja);
+        return;
+      }
+      rapidaPago = libres[0] || r.libre;
+      RAPIDA.pago.textContent = `💚 Pago libre: ${rapidaPago.referencia} · ${bs(rapidaPago.monto)} Bs${rapidaPago.remitente ? ` · ${rapidaPago.remitente}` : ''} · llegó ${fecha(rapidaPago.recibido)}${distinta ? ' — ⚠️ es distinta de la que escribiste (otro formato del banco): se usará esta, que es la que tiene el sistema' : ''}`;
       RAPIDA.cuenta.hidden = false;
       rapidaCargarCatalogo();
     } catch (e) {
@@ -3124,10 +3152,16 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     } catch (e) { /* al pintar avisa si está vacío */ }
     pintarRapidaOpciones();
   }
-  RAPIDA.juego.addEventListener('change', () => { RAPIDA.jugador.textContent = ''; rapidaCargarCatalogo(); });
-  [RAPIDA.id, RAPIDA.zona].forEach((c) => c.addEventListener('input', pintarRapidaOpciones));
+  // Cambiar el juego o el ID invalida la verificación: hay que verificar otra vez
+  RAPIDA.juego.addEventListener('change', () => { rapidaVerificado = null; RAPIDA.jugador.textContent = ''; rapidaCargarCatalogo(); });
+  [RAPIDA.id, RAPIDA.zona].forEach((c) => c.addEventListener('input', () => {
+    if (rapidaVerificado) { rapidaVerificado = null; RAPIDA.jugador.textContent = 'Cambiaste el ID: verifícalo otra vez.'; }
+    pintarRapidaOpciones();
+  }));
 
-  // Verificar el ID con la misma acción que usan las tiendas (solo avisa: el servidor no exige pasar por aquí)
+  // Verificar el ID con la misma acción que usan las tiendas: OBLIGATORIO (sin verificar no hay recarga).
+  // valid: true y verificado ≠ false = existe (con su nombre); valid: false + verificado = NO existe;
+  // verificado: false = el verificador no respondió (tampoco cuenta: hay que reintentar).
   RAPIDA.verificar.addEventListener('click', async () => {
     const juego = RAPIDA.juego.value;
     const id = RAPIDA.id.value.replace(/\D/g, '');
@@ -3143,24 +3177,36 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(juego === 'mobilelegends' ? { id, zona } : { id }),
       })).json();
-      RAPIDA.jugador.textContent = r.player_name ? `✅ ${r.player_name} (ID ${id})` : r.valid ? '✅ ID válido.' : (r.message || '⚠️ No se pudo comprobar el ID (puedes seguir igual).');
+      if (r.valid === true && r.verificado !== false) {
+        rapidaVerificado = { nombre: String(r.player_name || '').slice(0, 60) };
+        RAPIDA.jugador.textContent = rapidaVerificado.nombre
+          ? `✅ ${rapidaVerificado.nombre} (ID ${id}${zona ? ` · Zona ${zona}` : ''})`
+          : `✅ ID ${id} verificado.`;
+      } else if (r.valid === false && r.verificado === true) {
+        rapidaVerificado = null;
+        RAPIDA.jugador.textContent = `❌ Ese ID${zona ? ' con esa Zona' : ''} no existe en ${NOMBRE_RAPIDA[juego]}. Revísalo con el cliente: sin verificar no se hace la recarga.`;
+      } else {
+        rapidaVerificado = null;
+        RAPIDA.jugador.textContent = '⚠️ El verificador no respondió. Espera un momento y toca "Verificar ID" otra vez: sin verificar no se hace la recarga.';
+      }
     } catch (e) {
-      RAPIDA.jugador.textContent = '⚠️ No se pudo comprobar el ID (puedes seguir igual).';
+      rapidaVerificado = null;
+      RAPIDA.jugador.textContent = '⚠️ No se pudo comprobar el ID. Toca "Verificar ID" otra vez: sin verificar no se hace la recarga.';
     } finally {
       RAPIDA.verificar.disabled = false;
+      pintarRapidaOpciones();
     }
   });
 
-  // Paso 3: qué le puede dar con lo que pagó (±1 Bs, la misma regla de la tienda)
+  // Paso 3: qué le puede dar con lo que pagó (±1 Bs, la misma regla de la tienda). Solo con el ID VERIFICADO
   function pintarRapidaOpciones() {
     if (!rapidaPago) return;
-    const idOk = RAPIDA.id.value.replace(/\D/g, '').length >= 5
-      && (RAPIDA.juego.value !== 'mobilelegends' || RAPIDA.zona.value.replace(/\D/g, '').length >= 1);
-    RAPIDA.opciones.hidden = !idOk;
+    const listo = !!rapidaVerificado;                 // la puerta: sin verificar no hay opciones ni recarga
+    RAPIDA.opciones.hidden = !listo;
     RAPIDA.recargar.hidden = true;
     rapidaOpcion = null;
     RAPIDA.lista.textContent = '';
-    if (!idOk) return;
+    if (!listo) return;
     const monto = Number(rapidaPago.monto) || 0;
     const conPrecio = rapidaCatalogo.filter((p) => Number(p.precio) > 0);
     const caben = conPrecio.filter((p) => Number(p.precio) <= monto + 1).sort((a, z) => Number(a.precio) - Number(z.precio));
@@ -3192,8 +3238,15 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const juego = RAPIDA.juego.value;
     const id = RAPIDA.id.value.replace(/\D/g, '');
     const zona = RAPIDA.zona.value.replace(/\D/g, '');
+    if (!rapidaVerificado) { RAPIDA.estado.textContent = 'Verifica el ID del jugador antes: sin verificar no se hace la recarga.'; return; }
     if (id.length < 5 || (juego === 'mobilelegends' && !zona)) { RAPIDA.estado.textContent = 'Escribe el ID del jugador' + (juego === 'mobilelegends' ? ' y su Zona ID' : '') + '.'; return; }
-    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(rapidaPago.monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\nJugador: ID ${id}${zona ? ` (${zona})` : ''}`;
+    const monto = Number(rapidaPago.monto) || 0;
+    const sobra = monto - rapidaOpcion.precio;
+    const porCiento = monto > 0 ? Math.round((sobra / monto) * 100) : 0;
+    const resumen = `¿Hacer la recarga?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}: ${rapidaOpcion.nombre} (${bs(rapidaOpcion.precio)} Bs)\nJugador: ID ${id}${zona ? ` (${zona})` : ''}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}`
+      + (sobra > 0 && sobra > monto * 0.10
+        ? `\n\n⚠️ OJO: el pago fue ${bs(monto)} Bs y este paquete cuesta ${bs(rapidaOpcion.precio)}: SOBRA ${bs(sobra)} Bs (${porCiento} % del pago). ¿Seguro que le das este paquete y no uno más caro?`
+        : '');
     if (!confirm(resumen)) return;
     RAPIDA.recargar.disabled = true;
     RAPIDA.estado.textContent = 'Haciendo la recarga… (puede tardar hasta un minuto)';

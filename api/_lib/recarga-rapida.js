@@ -7,16 +7,18 @@
 //                    COMMON_MISTAKES #20). No cambia nada: solo informa.
 //   paso "recargar": { referencia, juego, id, zona?, paquete } → vuelve a comprobar TODO en el servidor y repite
 //                    la recarga por el camino normal (conHistorial + juego.recargar, idPedido nuevo): la tienda
-//                    toma el pago con pagos_tomar (skip locked: si la página se lo lleva en el mismo instante,
-//                    solo una de las dos lo consigue), valida el ID, compra en Central One y guarda el pedido
+//                    toma el pago con pagos_tomar, valida el ID, compra en Central One y guarda el pedido
 //                    (en "recargas", sin sesión: el cliente lo ve en "Consulta tus últimas recargas" con su ID).
-//                    Si algo falla, queda en Revisión como cualquier recarga: nunca se pierde ni se repite.
+//                    El pago ELEGIDO se aparta ANTES con pagos_cambiar (solo si sigue libre): si hay otro libre
+//                    con los mismos 5 dígitos, la tienda no se lleva el más reciente sin querer (lo encuentra
+//                    por su idPedido, el mismo camino de repetirRecarga). Si algo falla, queda en Revisión como
+//                    cualquier recarga: nunca se pierde ni se repite.
 // Fase 1: Free Fire, Blood Strike y Mobile Legends (las automáticas de Central One). Roblox y las manuales no.
 import { randomUUID } from 'node:crypto';
 import { supabaseActivo, leer, leerDonde, esAdminToken } from './supabase.js';
 import { tokenDe, conHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
-import { MARGEN_BS } from './motor-pagos.js';
+import { MARGEN_BS, cambiarPago } from './motor-pagos.js';
 
 const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends' };
 const DIAS = 3;
@@ -80,21 +82,46 @@ async function recargar(res, b) {
   const cinco = escrita.slice(-5);
   const dias = desde();
 
-  // Las 4 revisiones de COMMON_MISTAKES #20, otra vez EN EL SERVIDOR (en el panel se mostraron, pero el
-  // tiempo pasó: el pago pudo usarse entre el buscar y este paso)
+  // Las revisiones de siempre (COMMON_MISTAKES #20), otra vez EN EL SERVIDOR: en el panel se mostraron,
+  // pero el tiempo pasó y el pago pudo usarse entre el buscar y este paso
   const [pendiente] = (await leerDonde('pagos_solicitudes', `ultimos5=eq.${cinco}&estado=eq.pendiente&limit=1`, 'id,paquete').catch(() => [])) || [];
   if (pendiente) return res.status(409).json({ status: 'error', message: `Esa referencia está esperando en "Revisar pagos" (${pendiente.paquete || 'pedido pendiente'}): apruébala ahí, no la recargues por aquí.` });
-  const [llego] = (await leerDonde('pagos', `referencia=like.*${cinco}&recibido=gt.${dias}&order=recibido.desc`, 'referencia,estado,monto').catch(() => [])) || [];
-  if (!llego) return res.status(409).json({ status: 'error', message: 'Ese pago ya no está (se borra al día siguiente de usarse). Vuelve a buscarlo.' });
-  if (llego.estado !== 'verificado') return res.status(409).json({ status: 'error', message: `El pago ${llego.referencia} ya no está libre (está "${llego.estado}"): no se puede usar otra vez.` });
-  // Si el administrador escribió la referencia completa, tiene que ser exactamente ese pago
-  if (escrita.length >= 6 && llego.referencia !== escrita) {
-    return res.status(409).json({ status: 'error', message: `Con esos dígitos está libre el pago ${llego.referencia} (${formatearVES(Number(llego.monto))} Bs). Si es el mismo, búscalo por su referencia completa y vuelve a intentar; si es otro, revisa los dígitos.` });
-  }
   const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&usado=gt.${dias}`, 'referencia').catch(() => [])) || [];
   if (usado) return res.status(409).json({ status: 'error', message: `En los últimos 3 días ya se usó un pago que termina en ${cinco} (${usado.referencia}): casi seguro el cliente ya recargó con él.` });
   const [hecha] = (await leerDonde('recargas', `referencia=eq.${cinco}&estado=in.(completado,en_proceso)&creado=gt.${dias}`, 'cuenta,paquete').catch(() => [])) || [];
   if (hecha) return res.status(409).json({ status: 'error', message: `Ya hay una recarga con esa referencia (${hecha.paquete}, ${hecha.cuenta}): si es el mismo pago, ya se entregó.` });
+
+  // El pago ELEGIDO: si vino la referencia completa (el de la lista del paso 1), EXACTAMENTE ese; con 5
+  // dígitos, el más reciente libre. Si hay VARIOS libres con esos dígitos no se elige solo: el paso 1 los
+  // hace elegir y este paso lo exige (nadie se queda con el pago de otro sin querer).
+  const columnasPago = 'referencia,estado,monto,recibido';
+  const libres = async () => (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gt.${dias}&order=recibido.desc`, columnasPago).catch(() => [])) || [];
+  let elegido = null;
+  if (escrita.length >= 6) {
+    const [exacto] = (await leer('pagos', { referencia: escrita }, columnasPago).catch(() => [])) || [];
+    if (exacto?.estado === 'verificado') {
+      elegido = exacto;
+    } else if (exacto) {
+      return res.status(409).json({ status: 'error', message: `El pago ${exacto.referencia} ya no está libre (está "${exacto.estado}"): no se puede usar otra vez.` });
+    } else {
+      // Puede ser el otro formato del banco (regla 16): el del sistema termina igual y es el único libre
+      const lista = await libres();
+      if (lista.length === 1) elegido = lista[0];
+      else if (lista.length > 1) return res.status(409).json({ status: 'error', message: `Hay ${lista.length} pagos libres que terminan en ${cinco}: elige uno en la lista del paso 1.` });
+    }
+  }
+  if (!elegido) {
+    const lista = await libres();
+    if (lista.length > 1) return res.status(409).json({ status: 'error', message: `Hay ${lista.length} pagos libres que terminan en ${cinco}: elige uno en la lista del paso 1 (toca el pago del cliente).` });
+    if (lista.length === 1) {
+      elegido = lista[0];
+    } else {
+      const [cualquiera] = (await leerDonde('pagos', `referencia=like.*${cinco}&recibido=gt.${dias}&order=recibido.desc`, 'referencia,estado').catch(() => [])) || [];
+      return res.status(409).json({ status: 'error', message: cualquiera
+        ? `El pago ${cualquiera.referencia} ya no está libre (está "${cualquiera.estado}"): no se puede usar otra vez.`
+        : 'Ese pago ya no está (se borra al día siguiente de usarse). Vuelve a buscarlo.' });
+    }
+  }
 
   // Precio del paquete: el MISMO catálogo que ve la tienda (precios de Supabase). Nunca un precio del panel.
   const { cargarJuego } = await import('./juegos/index.js');
@@ -108,13 +135,20 @@ async function recargar(res, b) {
   if (!item) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está en el catálogo: elige otra vez de la lista.' });
   const precio = limpiarMontoVES(item.precio);
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no tiene precio: revísalo en Precios del panel.' });
-  if (Number(llego.monto) < precio - MARGEN_BS) {
-    return res.status(409).json({ status: 'error', message: `El pago (${formatearVES(Number(llego.monto))} Bs) no alcanza para ${paquete} (${formatearVES(precio)} Bs): elige un paquete de su monto.` });
+  if (Number(elegido.monto) < precio - MARGEN_BS) {
+    return res.status(409).json({ status: 'error', message: `El pago (${formatearVES(Number(elegido.monto))} Bs) no alcanza para ${paquete} (${formatearVES(precio)} Bs): elige un paquete de su monto.` });
   }
+
+  // Se aparta el pago ELEGIDO para este pedido ANTES de correr la recarga (solo si sigue libre): así, si hay
+  // otro pago libre con los mismos 5 dígitos, la tienda no se lleva el más reciente sin querer. La tienda
+  // encuentra este por su idPedido (el mismo camino de repetirRecarga: pagos_tomar devuelve repetido = true,
+  // que las tiendas ya manejan). Si no se pudo apartar, otro pedido se lo llevó en este instante.
+  const idPedido = randomUUID();
+  const apartado = await cambiarPago(elegido.referencia, 'en_proceso', { soloSi: 'verificado', idPedido });
+  if (!apartado) return res.status(409).json({ status: 'error', message: 'El pago ya no está libre (otro pedido se lo llevó en este instante). Vuelve a buscarlo.' });
 
   // La recarga, por el camino normal: idPedido nuevo, sin sesión (venta por WhatsApp), con límites fuera
   // (el administrador ya comprobó el pago) y dentro de conHistorial (la fila de "recargas" se guarda sola).
-  const idPedido = randomUUID();
   const body = { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete, referencia: cinco };
   const req2 = { method: 'POST', query: { juego }, headers: {}, body, socket: {},
     idPedidoForzado: idPedido, usuarioForzado: null, ipForzada: 'venta-ws' };
@@ -129,16 +163,16 @@ async function recargar(res, b) {
   }
   const cuerpo = salida.cuerpo || {};
   const exito = !fallo && cuerpo.status === 'success';
-  // Si la tienda no llegó a tomar el pago, sigue libre (se puede repetir); si lo tomó, la tienda ya anotó
-  // el pedido como siempre (bloqueado, incompleto, en espera de stock…) y Revisión se encarga.
-  const libre = !exito && ((await leer('pagos', { referencia: llego.referencia }, 'estado').catch(() => [])) || [])[0]?.estado === 'verificado';
+  // Cómo quedó el pago: la tienda lo tomó (usado / por completar / en espera) o quedó apartado para este
+  // pedido si la recarga ni siquiera arrancó (Revisión lo muestra; nunca se libera solo, como siempre).
+  const estadoFinal = ((await leer('pagos', { referencia: elegido.referencia }, 'estado').catch(() => [])) || [])[0]?.estado;
   const texto = fallo
-    ? `⚠️ La recarga dio un error inesperado. El pago quedó ${libre ? 'LIBRE: puedes repetir con otro paquete' : 'apartado: revisa el pedido en Revisión'}.`
+    ? `⚠️ La recarga dio un error inesperado. El pago quedó "${estadoFinal}" para este pedido: revisa el pedido en Revisión antes de repetir.`
     : cuerpo.status === 'success'
       ? (cuerpo.entrega === 'en_camino' ? '✅ Recarga pedida a Central One: va en camino y se confirma sola en unos minutos.' : '✅ Recarga hecha.')
       : cuerpo.insuficiente
         ? '⚠️ El pago no alcanzó (el precio cambió de justo): el pago quedó "Por completar". Cobra la diferencia y usa "Completar pago" del cliente, o revisa el pedido.'
-        : `⚠️ La recarga no salió: ${String(cuerpo.message || 'sin detalle').slice(0, 200)} Revisa el pedido en Revisión.`;
-  console.info(`⚡ recarga rápida: ${JUEGOS[juego]} · ${paquete} · ID ${id} con ${llego.referencia} → ${exito ? 'ok' : `no salió (${fallo || cuerpo.message || cuerpo.status || '?'})`}`);
+        : `⚠️ La recarga no salió: ${String(cuerpo.message || 'sin detalle').slice(0, 200)}${estadoFinal === 'en_proceso' ? ' El pago quedó apartado para este pedido: revisa el pedido en Revisión.' : ' Revisa el pedido en Revisión.'}`;
+  console.info(`⚡ recarga rápida: ${JUEGOS[juego]} · ${paquete} · ID ${id} con ${elegido.referencia} → ${exito ? 'ok' : `no salió (${fallo || cuerpo.message || cuerpo.status || '?'})`}`);
   return res.status(200).json({ status: 'success', recarga: texto, ok: exito });
 }
