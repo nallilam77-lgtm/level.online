@@ -451,6 +451,8 @@ declare
   v_total    numeric(12, 2) := 0;                         -- USD que se deja de deber
   v_correos  text[] := '{}';
   v_perfiles integer := 0;
+  v_pagos_del  integer;                                   -- pagos ya hechos ("Ya le pagué") de ESTE código
+  v_total_pagos integer := 0;
 begin
   perform admin_revisar();
   for r in
@@ -463,10 +465,14 @@ begin
       -- Baja vieja (más de 7 días) con dinero pendiente: NO se borra, se le debe ("Ya le pagué")
       v_omitidos := v_omitidos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
     else
+      -- codigos_pagos tiene llave foránea a codigos: su historial de pagos se borra con el código
+      select count(*) into v_pagos_del from codigos_pagos where codigo = r.codigo;
       if p_ejecutar then
+        delete from codigos_pagos where codigo = r.codigo;
         delete from codigos where codigo = r.codigo and not activo and baja = 'ventas_semana';
       end if;
       v_borrados := v_borrados || to_jsonb(r.codigo);
+      v_total_pagos := v_total_pagos + v_pagos_del;
       if r.pendiente > 0 then
         -- Su pendiente se va con la fila (codigos_solo_suben no aplica: es DELETE, no UPDATE)
         v_saldos := v_saldos || jsonb_build_object('codigo', r.codigo, 'pendiente', r.pendiente);
@@ -485,7 +491,7 @@ begin
     select count(*)::int into v_perfiles from fuera;
   end if;
   return jsonb_build_object('ejecutado', p_ejecutar, 'borrados', v_borrados, 'omitidos', v_omitidos,
-    'saldos', v_saldos, 'total_usd', round(v_total, 2), 'perfiles', v_perfiles);
+    'saldos', v_saldos, 'total_usd', round(v_total, 2), 'pagos', v_total_pagos, 'perfiles', v_perfiles);
 end;
 $$;
 revoke execute on function public.admin_creadores_borrar_bajas(boolean) from public, anon;

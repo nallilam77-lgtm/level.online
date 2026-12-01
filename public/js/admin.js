@@ -1204,7 +1204,7 @@
       if (!confirm(aviso)) return;
       const { data, error } = await cliente.rpc('admin_creadores_borrar_bajas', { p_ejecutar: true });
       if (error) { msg.textContent = textoError(error, 'No se pudo borrar. Intenta de nuevo.'); return; }
-      msg.textContent = `🗑️ Borrados ${(data.borrados || []).length} código(s)${Number(data.perfiles) ? ` y ${data.perfiles} perfil(es) de datos personales` : ''}.`
+      msg.textContent = `🗑️ Borrados ${(data.borrados || []).length} código(s)${Number(data.perfiles) ? ` y ${data.perfiles} perfil(es) de datos personales` : ''}${Number(data.pagos) ? `, y con ellos el registro de ${data.pagos} pago(s) ya hecho(s) a esos códigos` : ''}.`
         + (saldos.length ? ` Se dejó de deber $${Number(data.total_usd) || 0} (su saldo pendiente se fue con el código).` : '')
         + (omitidos.length ? ` Los pendientes de bajas viejas siguen ahí: págales con "Ya le pagué".` : '');
     } finally {
