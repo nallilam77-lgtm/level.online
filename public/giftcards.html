@@ -541,7 +541,9 @@
         }
         seccionesAPI = Array.isArray(data.secciones) ? data.secciones : [];
         catalogoSinDescuento = data.catalogo.map((p) => ({ producto: p.producto || p.diamantes, precio: p.precio, seccion: p.seccion || null }));
-        renderizarCatalogo(CodigoDescuento.aplicadoEn(catalogoSinDescuento));
+        // Sin código aplicado: el catálogo normal. Con código: el servidor ya descontó al verificarlo
+        // (alAplicar re-dibuja solo; el precio final SIEMPRE lo recalcula el servidor al comprar)
+        if (!descuento.codigo()) renderizarCatalogo(catalogoSinDescuento);
         if (window.MisRecargas) MisRecargas.catalogoListo();
       } catch (error) {
         console.error('Error al cargar el catálogo:', error);
@@ -645,19 +647,14 @@
       } catch (e) { /* sigue manual */ }
     });
 
-    // ---------- Código de descuento (js/descuento.js): el servidor devuelve los precios ya descontados
+    // ---------- Código de descuento (js/descuento.js): el servidor devuelve los precios ya descontados.
+    // iniciar({ juego, alAplicar, alQuitar }) — el resto lo agarra solo del HTML (#inputDescuento etc.)
     const descuento = CodigoDescuento.iniciar({
-      input: () => $('inputDescuento'),
-      boton: () => $('btnVerificarDescuento'),
-      estado: () => $('descuentoEstado'),
-      nombreJuego: 'Gift Cards',
-      // Con descuento, cada paquete trae "precioOriginal" (tachado) y "precio" (el que se cobra)
-      alAplicar: (catalogo) => { if (catalogo || catalogoSinDescuento) renderizarCatalogo(catalogo || catalogoSinDescuento); },
+      juego: 'giftcards',
+      // Con descuento, cada paquete trae "precio" ya descontado (el servidor lo recalcula al comprar)
+      alAplicar: (catalogo) => { if (catalogo) renderizarCatalogo(catalogo); },
       alQuitar: () => { if (catalogoSinDescuento) renderizarCatalogo(catalogoSinDescuento); },
     });
-    if (window.CodigoDescuento === undefined) {
-      // descuento.js define CodigoDescuento global; el módulo corre después de defer
-    }
 
     // ---------- "Mis recargas" (js/mis-recargas.js): repetir deja el paquete listo
     MisRecargas.iniciar({

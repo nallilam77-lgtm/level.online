@@ -88,7 +88,7 @@ async function catalogoGiftcards() {
   const filas = await paquetesSupabase();
   return conDestacados('giftcards', filas
     .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock)
-    .map((f) => ({ diamantes: f.paquete, producto: f.paquete, precio: formatearVES(Number(f.precio)) })));
+    .map((f) => ({ diamantes: f.paquete, producto: f.paquete, precio: formatearVES(Number(f.precio)), ...(f.seccion && { seccion: f.seccion }) })));
 }
 
 export const acciones = { precios, descuento: crearAccionDescuento('Gift Cards', catalogoGiftcards) };
