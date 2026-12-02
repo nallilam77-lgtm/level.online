@@ -486,7 +486,7 @@
     .card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
     .card--clashroyale { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
     
-    .img-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+    .img-container { position: absolute; top: 8px; left: 8px; right: 8px; bottom: 36px; border-radius: 10px; overflow: hidden; }
     .img-container::after {
       content: ''; position: absolute; inset: 0;
       background: linear-gradient(to top, rgba(15, 23, 42,0.95) 0%, rgba(15, 23, 42,0.3) 60%, rgba(15, 23, 42,0) 100%); 
@@ -500,9 +500,26 @@
     .card:hover img { transform: scale(1.08); filter: brightness(1.05); }
     
     .card h3 {
-      position: absolute; bottom: 0; width: 100%; padding: 10px 5px; font-size: 13px; 
+      position: absolute; bottom: 0; width: 100%; height: 36px; padding: 0 5px; font-size: 13px; 
+      display: flex; align-items: center; justify-content: center;
       font-family: 'Montserrat', sans-serif; font-weight: 800; text-transform: uppercase; 
       text-align: center; z-index: 2; letter-spacing: 0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    }
+
+    /* Tarjeta ancha de Gift Cards (va debajo de los juegos): sin foto, con las marcas */
+    .card--giftcards { --card-accent: #f0b429; --card-accent-rgb: 240, 180, 41; }
+    .tarjeta-giftcards {
+      grid-column: 1 / -1; height: 92px;
+      background: linear-gradient(135deg, rgba(184, 134, 11, 0.28), var(--surface));
+      display: flex; flex-direction: column; justify-content: center; padding: 0 20px;
+    }
+    .tarjeta-giftcards .gc-marca {
+      color: #ffd166; font-weight: 600; font-size: 12px; letter-spacing: 0.5px;
+      text-align: left; margin-bottom: 5px; z-index: 2;
+    }
+    .tarjeta-giftcards h3 {
+      position: static; width: auto; height: auto; padding: 0;
+      font-size: 13px; text-align: left; display: block;
     }
 
     /* --- Sección Garantías --- */
@@ -567,6 +584,7 @@
     @media (min-width: 650px) {
       .grid-container { grid-template-columns: repeat(3, 1fr); max-width: 800px; gap: 32px; padding-bottom: 64px; }
       .card { height: 150px; }
+      .tarjeta-giftcards { height: 104px; }
       .consulta-section, .trust-section, .about-section, .creadores-cta { max-width: 750px; }
       .consulta-section, .trust-section, .creadores-cta { margin-bottom: 64px; }
       .about-section { margin-bottom: 64px; padding: 40px 32px; }
@@ -761,6 +779,12 @@
         <a href="#" class="card card--clashroyale" onclick="interceptarJuego(event, 'clashroyale.html')">
           <div class="img-container"><img src="clashroyale.jpg?v=1" alt="Clash Royale" loading="lazy" onerror="this.remove()"></div>
           <h3>Clash Royale</h3>
+        </a>
+        <!-- GIFT CARDS (Steam, Xbox, Game Pass, iTunes, Google Play y Disney — EE. UU.): debajo de los juegos.
+             Sin foto todavía (el logo va después): las marcas van en texto con el acento dorado. -->
+        <a href="#" class="card card--giftcards tarjeta-giftcards" onclick="interceptarJuego(event, 'giftcards.html')">
+          <div class="gc-marca">Steam · Xbox · Game Pass · iTunes · Google Play · Disney</div>
+          <h3>Tarjetas de regalo (EE. UU.) — el código llega al instante</h3>
         </a>
       </div>
     </div>

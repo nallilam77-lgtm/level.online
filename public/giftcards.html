@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gift Cards | Level Up — Steam, Xbox, iTunes, Google Play y Disney</title>
+  <meta name="description" content="Tarjetas de regalo de Steam, Xbox, App Store & iTunes, Google Play y Disney (EE. UU.). Pagas en Bs y el código te llega al instante.">
+  <meta property="og:title" content="Gift Cards | Level Up">
+  <meta property="og:description" content="Steam, Xbox, iTunes, Google Play y Disney. El código te llega al instante.">
+  <meta property="og:image" content="https://www.levelupstore.online/logo.png?v=1">
+  <link rel="icon" href="logo.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <script>
+  // Modo ligero (igual que las demás tiendas): en celulares sencillos se quita el glass y las animaciones
+  (function () { var n = navigator, c = n.connection || {}; if ((n.deviceMemory && n.deviceMemory <= 2) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4) || c.saveData || /2g/i.test(c.effectiveType || '') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (n.maxTouchPoints > 0 && /Mobi|Android|iPhone|iPad/i.test(n.userAgent))) document.documentElement.classList.add('ligero'); })();
+  </script>
+  <!-- Tienda en mantenimiento (admin.html → Ajustes): lleva a /mantenimiento.html mientras esté encendido -->
+  <script src="/js/mantenimiento.js?v=1" async></script>
+  <script src="/js/lector-referencia.js" defer></script>
+  <script src="/js/pago-pendiente.js?v=1" defer></script>
+  <!-- Sesión opcional con Google (js/sesion.js agrega el token a los POST de compra; pinta [data-sesion]) -->
+  <script src="/js/sesion.js?v=6" defer></script>
+  <script src="/js/mis-recargas.js?v=1" defer></script>
+  <script src="/js/datos-pago.js?v=6" defer></script>
+  <script src="/js/aviso-codigo.js?v=3" defer></script>
+  <script src="/js/whatsapp-cliente.js?v=2" defer></script>
+  <!-- Código de descuento (compartido con las demás tiendas) -->
+  <script src="/js/descuento.js" defer></script>
+  <script src="/js/fichas-tienda.js?v=2" defer></script>
+  <script src="/js/canal.js?v=2" defer></script>
+  <script src="/js/version-nueva.js?v=2" defer></script>
+  <script src="/js/aviso-juego.js?v=2" data-juego="giftcards" defer></script>
+  <!-- Ventana "Estamos verificando tu pago" cuando el banco no avisó (Revisar pagos del panel) -->
+  <script src="/js/pago-manual.js?v=5" defer></script>
+  <style>
+    :root {
+      --bg-base: #0f172a;
+      --bg-deep: #0b1120;
+      --surface: rgba(15, 23, 42, 0.6);
+      --accent-cyan: #22d3ee;
+      --accent-neon: #39ff14;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border-glass: rgba(148, 163, 184, 0.15);
+      --glass-blur: 12px;
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+      --shadow-glow: 0 10px 25px -5px rgba(6, 182, 212, 0.2);
+      --radius-card: 16px;
+      --radius-input: 12px;
+      --danger: #ef4444;
+      --success: #39ff14;
+      /* Acento de la tienda de Gift Cards: dorado "regalo" */
+      --game-accent: #f0b429;
+      --game-text: #ffd166;
+      --game-gradient: linear-gradient(135deg, #b8860b, #ffd166);
+      --texto-botón: #0f172a;
+      /* Acentos de cada marca (solo el título de su sección) */
+      --marca-steam: #66c0f4;
+      --marca-xbox: #107c10;
+      --marca-gamepass: #16c60c;
+      --marca-itunes: #a3b1c6;
+      --marca-googleplay: #34a853;
+      --marca-disney: #4f9cf9;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(240, 180, 41, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(34, 211, 238, 0.05) 0%, transparent 40%);
+      color: var(--text-main);
+      font-family: 'Poppins', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body.pagina-juego { display: flex; flex-direction: column; }
+
+    /* --- Barra --- */
+    .barra {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .barra-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-main); }
+    .barra-logo img { height: 32px; width: auto; }
+    .barra-logo span { font-family: 'Montserrat', sans-serif; font-weight: 900; letter-spacing: 1px; font-size: 15px; text-transform: uppercase; }
+    .barra-logo span em { color: var(--accent-neon); font-style: normal; }
+
+    /* --- Hero --- */
+    .juego-hero {
+      text-align: center;
+      padding: 48px 16px 16px;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+    .juego-titulo {
+      font-family: 'Montserrat', sans-serif;
+      font-size: clamp(26px, 6vw, 40px);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--game-text);
+      text-shadow: 0 0 25px rgba(240, 180, 41, 0.35);
+      margin-bottom: 8px;
+    }
+    .juego-sub {
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.6;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .juego-sub strong { color: var(--game-text); font-weight: 600; }
+
+    /* --- Catálogo --- */
+    .catalogo-caja { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+    .seccion-titulo {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 15px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 1px;
+      color: var(--text-main);
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .seccion-titulo::before {
+      content: ''; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--marca, var(--game-accent));
+      box-shadow: 0 0 8px var(--marca, var(--game-accent));
+    }
+    .seccion-steam .seccion-titulo { --marca: var(--marca-steam); }
+    .seccion-xbox .seccion-titulo { --marca: var(--marca-xbox); }
+    .seccion-gamepass .seccion-titulo { --marca: var(--marca-gamepass); }
+    .seccion-itunes .seccion-titulo { --marca: var(--marca-itunes); }
+    .seccion-googleplay .seccion-titulo { --marca: var(--marca-googleplay); }
+    .seccion-disney .seccion-titulo { --marca: var(--marca-disney); }
+    .grid-productos {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+    }
+    @media (min-width: 560px) { .grid-productos { grid-template-columns: repeat(3, 1fr); gap: 24px; } }
+    .product-card {
+      background: var(--surface);
+      backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-card);
+      padding: 20px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 250ms ease, box-shadow 250ms ease, transform 250ms ease;
+      box-shadow: var(--shadow-lg);
+    }
+    .product-card:hover, .product-card:focus-visible {
+      border-color: var(--game-accent);
+      box-shadow: var(--shadow-lg), 0 0 20px rgba(240, 180, 41, 0.4);
+      transform: translateY(-3px);
+      outline: none;
+    }
+    .product-card.seleccionada { border-color: var(--game-accent); box-shadow: var(--shadow-lg), 0 0 20px rgba(240, 180, 41, 0.45); }
+    .product-card .product-nombre {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800; font-size: 13px; letter-spacing: 0.5px;
+      text-transform: uppercase;
+      min-height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 8px;
+    }
+    .product-card .product-precio {
+      color: var(--game-text);
+      font-weight: 600; font-size: 14px;
+      white-space: nowrap;
+    }
+    .product-card .product-precio small { color: var(--text-muted); font-size: 11px; font-weight: 400; }
+    .product-card .etiqueta {
+      display: inline-block; margin-top: 6px; font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      background: var(--game-gradient); color: var(--texto-botón);
+      border-radius: 20px; padding: 3px 10px;
+    }
+    .vacio { text-align: center; color: var(--text-muted); padding: 32px 16px; font-size: 13px; }
+
+    /* --- Ventanas (modales) --- */
+    .overlay {
+      position: fixed; inset: 0; z-index: 2147482000;
+      background: rgba(11, 17, 32, 0.85);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .overlay-pantalla { flex-direction: column; }
+    .modal {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-card);
+      max-width: 420px; width: 100%;
+      max-height: 92vh; overflow-y: auto;
+      padding: 28px 24px;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+    }
+    .modal h2 { font-family: 'Montserrat', sans-serif; font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; }
+    .modal h2.ok { color: var(--game-text); text-shadow: 0 0 15px rgba(240, 180, 41, 0.4); }
+    .modal h2.mal { color: var(--danger); }
+    .modal p { color: var(--text-muted); font-size: 12.5px; line-height: 1.7; margin-bottom: 12px; }
+    .modal p strong { color: var(--text-main); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 48px; width: 100%;
+      background: var(--game-gradient); color: var(--texto-botón);
+      border: none; border-radius: 26px;
+      font-family: 'Montserrat', sans-serif; font-weight: 900;
+      font-size: 13px; letter-spacing: 0.8px; text-transform: uppercase;
+      cursor: pointer; transition: filter 200ms ease, transform 200ms ease;
+      box-shadow: 0 6px 18px rgba(240, 180, 41, 0.3);
+    }
+    .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-verde { background: linear-gradient(135deg, #0ba50b, #39ff14); color: #fff; }
+    .btn-chico { min-height: 44px; width: auto; padding: 0 22px; font-size: 12px; }
+
+    .resumen-paquete {
+      border: 1px solid var(--border-glass); border-radius: var(--radius-input);
+      background: var(--surface);
+      padding: 12px; margin-bottom: 16px;
+      font-size: 12.5px;
+    }
+    .resumen-paquete strong { color: var(--game-text); display: block; font-size: 13.5px; margin-bottom: 3px; }
+    .resumen-paquete span { color: var(--text-muted); }
+
+    .paso { text-align: left; margin-bottom: 16px; }
+    .paso-titulo {
+      font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted);
+      margin-bottom: 8px; display: flex; align-items: center; gap: 8px;
+    }
+    .paso-num {
+      background: var(--game-gradient); color: var(--texto-botón);
+      width: 18px; height: 18px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; flex: none;
+    }
+    .bank-box {
+      border: 1px solid var(--border-glass); border-radius: var(--radius-input);
+      background: var(--surface); padding: 12px; font-size: 12.5px;
+    }
+    .bank-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; color: var(--text-muted); gap: 8px; }
+    .bank-value { color: var(--text-main); font-weight: 600; text-align: right; }
+    .btn-mini-copy {
+      background: var(--surface); border: 1px solid var(--border-glass);
+      border-radius: 8px; color: var(--text-main); cursor: pointer;
+      font-size: 11px; padding: 3px 7px; flex: none;
+    }
+    .input-field {
+      width: 100%; min-height: 48px;
+      background: var(--surface);
+      border: 1px solid var(--border-glass); border-radius: var(--radius-input);
+      color: var(--text-main);
+      font-family: 'Poppins', sans-serif; font-size: 15px; text-align: center;
+      padding: 12px; outline: none;
+      transition: border-color 200ms ease;
+    }
+    .input-field:focus { border-color: var(--game-accent); }
+    .input-file {
+      width: 100%; font-size: 11.5px; color: var(--text-muted);
+      background: var(--surface); border: 1px dashed var(--border-glass);
+      border-radius: var(--radius-input); padding: 12px; cursor: pointer;
+    }
+    .nota-chica { font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 6px; line-height: 1.5; }
+
+    /* Pantalla de procesado */
+    .pantalla-caja { text-align: center; max-width: 330px; }
+    .pantalla-caja h2 { font-family: 'Montserrat', sans-serif; font-size: 17px; font-weight: 900; text-transform: uppercase; margin-bottom: 18px; color: var(--game-text); }
+    .txn-chico { font-size: 10.5px; color: var(--text-muted); letter-spacing: 1.5px; margin-bottom: 14px; }
+    .texto-animado { font-size: 12.5px; color: var(--text-muted); min-height: 20px; margin-bottom: 14px; }
+    .barra-progreso { background: var(--surface); border: 1px solid var(--border-glass); border-radius: 20px; height: 8px; overflow: hidden; }
+    .barra-progreso-fill { background: var(--game-gradient); height: 100%; width: 0%; border-radius: 20px; transition: width 0.8s ease; }
+
+    /* Código entregado */
+    .codigo-caja {
+      border: 1px solid var(--game-accent);
+      background: var(--surface);
+      border-radius: var(--radius-input);
+      padding: 16px 12px; margin: 14px 0;
+      box-shadow: 0 0 25px rgba(240, 180, 41, 0.25);
+    }
+    .codigo-caja small { display: block; color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .codigo-texto {
+      font-family: 'Montserrat', sans-serif; font-weight: 900;
+      font-size: 17px; letter-spacing: 1.5px; color: var(--game-text);
+      word-break: break-all; line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--bg-deep); border: 1px solid var(--game-accent); color: var(--text-main);
+      border-radius: 30px; padding: 10px 20px; font-size: 12px; z-index: 2147483000;
+      opacity: 0; pointer-events: none; transition: opacity 300ms ease, transform 300ms ease;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+  <link rel="stylesheet" href="css/pie-legal.css">
+  <link rel="stylesheet" href="css/descuento.css">
+  <link rel="stylesheet" href="css/whatsapp-cliente.css?v=1">
+  <link rel="stylesheet" href="css/mis-recargas.css?v=1">
+  <link rel="stylesheet" href="css/fichas-tienda.css?v=1">
+</head>
+<body class="pagina-juego">
+
+  <!-- Barra -->
+  <nav class="barra">
+    <a href="/" class="barra-logo">
+      <img src="logo-chico.png" alt="Level Up" onerror="this.remove()">
+      <span>LEVEL <em>UP</em></span>
+    </a>
+    <div data-sesion></div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="juego-hero">
+    <h1 class="juego-titulo">Gift Cards</h1>
+    <p class="juego-sub">Tarjetas de <strong>Steam</strong>, <strong>Xbox</strong>, <strong>iTunes</strong>, <strong>Google Play</strong> y <strong>Disney</strong> (región <strong>EE. UU.</strong>). Pagas en bolívares y <strong>el código te llega al instante</strong> en la pantalla.</p>
+  </header>
+
+  <main class="catalogo-caja">
+    <!-- Mis recargas de este equipo (js/mis-recargas.js lo pinta solo) -->
+    <div data-mis-recargas="giftcards"></div>
+    <div id="catalogContainer">
+      <p class="vacio">Cargando las gift cards disponibles…</p>
+    </div>
+    <div data-canal="tienda"></div>
+  </main>
+
+  <footer data-pie-legal></footer>
+
+  <!-- ================= VENTANA DE PAGO ================= -->
+  <div class="overlay" id="modalPago">
+    <div class="modal">
+      <h2 class="ok">Confirmar compra</h2>
+      <div class="resumen-paquete">
+        <strong id="resumenPaquete">—</strong>
+        <span id="resumenPrecio">—</span>
+      </div>
+
+      <div class="paso">
+        <div class="paso-titulo"><span class="paso-num">1</span> Paga por Pago Móvil</div>
+        <div class="bank-box" id="bankInfoContainer">Cargando los datos del banco…</div>
+      </div>
+
+      <div class="paso">
+        <div class="paso-titulo"><span class="paso-num">2</span> Captura del pago (opcional)</div>
+        <input type="file" id="inputComprobante" class="input-file" accept="image/*">
+        <p class="nota-chica">Si quieres, adjunta la captura: leemos la referencia por ti.</p>
+      </div>
+
+      <div class="paso">
+        <div class="paso-titulo"><span class="paso-num">3</span> Últimos 5 dígitos de la referencia</div>
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" id="inputReferencia" class="input-field" maxlength="5" placeholder="Ej. 12345">
+      </div>
+
+      <!-- Código de descuento (opcional; lo verifica el servidor) -->
+      <div class="paso">
+        <div class="descuento-section">
+          <label class="descuento-label" for="inputDescuento">¿Tienes un código de descuento? Ponlo o escríbelo aquí</label>
+          <div class="descuento-grupo">
+            <input type="text" id="inputDescuento" class="input-field descuento-input" placeholder="Ej: LEVELUP10" maxlength="20" autocomplete="off">
+            <button type="button" id="btnVerificarDescuento" class="btn-verificar">VERIFICAR</button>
+          </div>
+          <div id="descuentoEstado" class="descuento-estado" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div id="campoWhatsapp"></div>
+
+      <button type="button" id="btnConfirmar" class="btn">Confirmar y recibir código</button>
+      <button type="button" id="btnCancelar" class="btn-verificar" style="margin-top:10px;" onclick="cerrarModal()">Volver</button>
+      <p class="nota-chica">Al confirmar buscamos tu pago y compramos el código en el acto. Si el banco tarda en avisar, te decimos dónde ver el estado.</p>
+    </div>
+  </div>
+
+  <!-- ================= PROCESANDO ================= -->
+  <div class="overlay overlay-pantalla" id="pantallaProcesando">
+    <div class="pantalla-caja">
+      <h2>Comprando tu código</h2>
+      <p class="txn-chico" id="codigoTxnProceso">TXN-000000</p>
+      <p class="texto-animado" id="textoContadorAnimado">Iniciando…</p>
+      <div class="barra-progreso"><div class="barra-progreso-fill" id="barraProgresoFill"></div></div>
+    </div>
+  </div>
+
+  <!-- ================= ÉXITO ================= -->
+  <div class="overlay" id="modalExitosa">
+    <div class="modal">
+      <h2 class="ok">¡Tu código está listo!</h2>
+      <div class="codigo-caja">
+        <small>Código de tu gift card</small>
+        <div class="codigo-texto" id="codigoPin">—</div>
+      </div>
+      <button type="button" id="btnCopiarCodigo" class="btn btn-verde">📋 Copiar código</button>
+      <p class="nota-chica" id="notaGuardar">Canjéalo en la tienda de su marca (región EE. UU.). Guárdalo antes de cerrar: cierra solo cuando confirmes que lo copiaste.</p>
+      <div data-canal="exito"></div>
+      <button type="button" class="btn-chico btn btn-verde" id="btnListo">Ya lo guardé</button>
+    </div>
+  </div>
+
+  <!-- ================= EN PROCESO (fallo técnico / 202) ================= -->
+  <div class="overlay" id="modalEnProceso">
+    <div class="modal">
+      <h2 class="ok">Tu compra quedó en proceso</h2>
+      <p>Tu pago está verificado y la compra va en camino. El código queda guardado en tu pedido: <strong>lo verás en "Mis recargas"</strong> o en tu perfil cuando Central One lo entregue (normalmente en minutos).</p>
+      <p class="txn-chico" id="codigoTxnProceso2">TXN-000000</p>
+      <div data-canal="exito"></div>
+      <button type="button" class="btn" onclick="document.getElementById('modalEnProceso').style.display='none'; location.reload();">Entendido</button>
+    </div>
+  </div>
+
+  <!-- ================= ERROR GENERAL ================= -->
+  <div class="overlay" id="modalErrorGeneral">
+    <div class="modal">
+      <h2 class="mal" id="tituloErrorGeneral">Error</h2>
+      <p id="mensajeErrorGeneral">—</p>
+      <div id="notaErrorGeneral" class="nota-chica" style="display:none; text-align:left;"></div>
+      <button type="button" class="btn" onclick="document.getElementById('modalErrorGeneral').style.display='none'">Entendido</button>
+    </div>
+  </div>
+
+  <!-- ================= PAGO INSUFICIENTE ================= -->
+  <div class="overlay" id="modalWhatsApp">
+    <div class="modal">
+      <h2 class="mal">Pago insuficiente</h2>
+      <p id="textoMotivoWhatsApp">El pago registrado no cubre el total del paquete.</p>
+      <div class="resumen-paquete">
+        <span>Encontrado: <strong id="waMontoEncontrado">—</strong></span><br>
+        <span>Falta: <strong id="waMontoFaltante" style="color:var(--danger);">—</strong></span>
+      </div>
+      <p class="nota-chica">Paga la diferencia y toca "Completar pago": tu paquete y tu primer pago quedan guardados.</p>
+      <div id="completarDatosBanco" class="monto-detalle" style="margin-bottom:12px; text-align:left;"></div>
+      <label class="paso-titulo" for="inputCapturaCompletar">Captura del pago de la diferencia (opcional)</label>
+      <input type="file" id="inputCapturaCompletar" class="input-file" accept="image/*" style="margin-bottom:12px;">
+      <label class="paso-titulo" for="inputReferenciaCompletar">Últimos 5 de la referencia del pago de la diferencia</label>
+      <input type="text" inputmode="numeric" id="inputReferenciaCompletar" class="input-field" maxlength="5" placeholder="Ej. 12345" style="margin-bottom:14px;">
+      <button type="button" class="btn" id="btnCompletarPago">Completar pago</button>
+      <a id="btnWhatsAppLink" class="btn-chico btn btn-verde" style="width:100%; margin-top:10px; text-decoration:none;" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBubble"></div>
+
+  <script type="module">
+    // =======================================================
+    // GIFT CARDS — tienda de tarjetas de regalo (api/_lib/juegos/giftcards.js).
+    // Flujo: elegir tarjeta → Pago Móvil → referencia → el servidor aparta el pago,
+    // compra el código en Central One y lo devuelve aquí. Sin ID de jugador.
+    // =======================================================
+    const API_PRECIOS = '/api/juego?juego=giftcards&accion=precios';
+    const API_COMPRA = '/api/recargar?juego=giftcards';
+
+    let paqueteSeleccionado = null;
+    let isProcessing = false;
+    let globalTxnCode = 'TXN-';
+    let catalogoSinDescuento = null;
+    let complementoPendiente = null;
+    let datosBancoGlobal = { banco: "", telefono: "", cedula: "" };
+
+    const $ = (id) => document.getElementById(id);
+    const escaparHtml = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    window.mostrarBurbuja = function (mensaje, color = 'var(--game-accent)') {
+      const burbuja = $('toastBubble');
+      burbuja.innerText = mensaje;
+      burbuja.style.borderColor = color;
+      burbuja.style.boxShadow = `0 10px 30px ${color}60`;
+      burbuja.classList.add('show');
+      setTimeout(() => { burbuja.classList.remove('show'); }, 3500);
+    };
+
+    // ---------- Datos de pago (js/datos-pago.js: dos cuentas → el cliente elige banco)
+    async function cargarDatosBancarios() {
+      try {
+        const data = await DatosPago.leer();
+        if (data) {
+          DatosPago.selector($('bankInfoContainer'), data, (c) => {
+            datosBancoGlobal = { banco: c.banco, telefono: c.telefono, cedula: c.cedula };
+            $('bankInfoContainer').innerHTML = `
+              <div class="bank-row">Banco: <span class="bank-value">${escaparHtml(datosBancoGlobal.banco)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('banco', this)" aria-label="Copiar banco">📋</button></div>
+              <div class="bank-row">Teléfono: <span class="bank-value">${escaparHtml(datosBancoGlobal.telefono)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('telefono', this)" aria-label="Copiar teléfono">📋</button></div>
+              <div class="bank-row">Cédula: <span class="bank-value">${escaparHtml(datosBancoGlobal.cedula)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('cedula', this)" aria-label="Copiar cédula">📋</button></div>
+            `;
+            pintarDatosCompletar();
+          });
+        }
+      } catch (error) {
+        console.error('Error al cargar datos bancarios:', error);
+      }
+    }
+
+    window.copiarCampo = function (campo, boton) {
+      const valor = campo === 'banco' ? datosBancoGlobal.banco : campo === 'telefono' ? datosBancoGlobal.telefono : datosBancoGlobal.cedula;
+      navigator.clipboard.writeText(String(valor || '')).then(() => {
+        const antes = boton.textContent;
+        boton.textContent = '✓';
+        setTimeout(() => { boton.textContent = antes; }, 1200);
+      });
+    };
+
+    // Precio de la API ("1.700,00" o número) -> número. Solo para MOSTRARLO: el servidor decide el precio.
+    function montoANumero(valor) {
+      if (typeof valor === 'number') return valor;
+      let m = String(valor || '').trim().replace(/[^0-9.,]/g, '');
+      if (!m) return 0;
+      const ultimaComa = m.lastIndexOf(','), ultimoPunto = m.lastIndexOf('.');
+      if (ultimaComa > ultimoPunto) m = m.replace(/\./g, '').replace(',', '.');
+      else if (ultimaComa !== -1) m = m.replace(/,/g, '');
+      else if (ultimoPunto !== -1) {
+        const partes = m.split('.');
+        if (partes.length > 2 || partes[1].length === 3) m = m.replace(/\./g, '');
+      }
+      return parseFloat(m) || 0;
+    }
+    const formatoBs = (valor) => {
+      const n = montoANumero(valor);
+      return n > 0 ? `${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs` : `${valor} Bs`;
+    };
+
+    // ---------- Catálogo (secciones por marca)
+    let seccionesAPI = [];
+    async function cargarCatalogo() {
+      const container = $('catalogContainer');
+      try {
+        const response = await fetch(API_PRECIOS, { cache: 'no-store' });
+        const data = await response.json();
+        if (data.status !== 'success' || !Array.isArray(data.catalogo) || !data.catalogo.length) {
+          container.innerHTML = '<p class="vacio">No hay gift cards disponibles ahora mismo. Vuelve en un rato.</p>';
+          return;
+        }
+        seccionesAPI = Array.isArray(data.secciones) ? data.secciones : [];
+        catalogoSinDescuento = data.catalogo.map((p) => ({ producto: p.producto || p.diamantes, precio: p.precio, seccion: p.seccion || null }));
+        renderizarCatalogo(CodigoDescuento.aplicadoEn(catalogoSinDescuento));
+        if (window.MisRecargas) MisRecargas.catalogoListo();
+      } catch (error) {
+        console.error('Error al cargar el catálogo:', error);
+        container.innerHTML = '<p class="vacio">No se pudo cargar el catálogo. Revisa tu conexión y recarga la página.</p>';
+      }
+    }
+
+    function renderizarCatalogo(lista) {
+      const container = $('catalogContainer');
+      container.replaceChildren();
+      // Grupos por sección (las que existen en precios_secciones; sin sección, una sola lista)
+      const grupos = new Map();
+      for (const item of lista) {
+        const clave = item.seccion || '_';
+        if (!grupos.has(clave)) grupos.set(clave, []);
+        grupos.get(clave).push(item);
+      }
+      if (!grupos.size) { container.append(Object.assign(document.createElement('p'), { className: 'vacio', textContent: 'No hay gift cards disponibles ahora mismo.' })); return; }
+      for (const [clave, items] of grupos) {
+        const seccion = seccionesAPI.find((s) => s.clave === clave);
+        const caja = document.createElement('div');
+        caja.className = `seccion-${clave}`;
+        const titulo = document.createElement('h2');
+        titulo.className = 'seccion-titulo';
+        titulo.textContent = seccion ? seccion.titulo : 'Gift Cards';
+        caja.append(titulo);
+        const grid = document.createElement('div');
+        grid.className = 'grid-productos';
+        for (const item of items) grid.append(tarjetaDe(item));
+        caja.append(grid);
+        container.append(caja);
+      }
+    }
+
+    function tarjetaDe(item) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'product-card' + (paqueteSeleccionado && paqueteSeleccionado.producto === item.producto ? ' seleccionada' : '');
+      card.dataset.paquete = String(item.producto);   // js/fichas-tienda.js: fichas de este paquete
+      const nombre = document.createElement('div');
+      nombre.className = 'product-nombre';
+      nombre.textContent = item.producto;
+      const precio = document.createElement('div');
+      precio.className = 'product-precio';
+      precio.innerHTML = item.precioOriginal
+        ? `${escaparHtml(formatoBs(item.precio))} <small style="text-decoration:line-through;">${escaparHtml(formatoBs(item.precioOriginal))}</small>`
+        : escaparHtml(formatoBs(item.precio));
+      card.append(nombre, precio);
+      if (item.etiqueta) {
+        const et = document.createElement('span');
+        et.className = 'etiqueta';
+        et.textContent = item.etiqueta;
+        card.append(et);
+      }
+      card.addEventListener('click', () => seleccionarProducto(card, item));
+      return card;
+    }
+
+    function seleccionarProducto(cardElement, item) {
+      document.querySelectorAll('.product-card.seleccionada').forEach((c) => c.classList.remove('seleccionada'));
+      cardElement.classList.add('seleccionada');
+      paqueteSeleccionado = item;
+      $('resumenPaquete').textContent = item.producto;
+      $('resumenPrecio').textContent = formatoBs(item.precio) + ' · código al instante';
+      $('modalPago').style.display = 'flex';
+      if (!datosBancoGlobal.banco) cargarDatosBancarios();
+    }
+
+    window.cerrarModal = function () { $('modalPago').style.display = 'none'; };
+
+    // ---------- Comprobante (opcional): sube a Drive y lee la referencia con el OCR
+    async function subirComprobanteDrive(file) {
+      return new Promise((resolve) => {
+        const tiempoLimite = setTimeout(() => { resolve('Sin comprobante (Tiempo agotado)'); }, 8000);
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = async () => {
+          try {
+            const res = await fetch('/api/subir-imagen', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ base64: reader.result, nombre: file.name, mimeType: file.type }),
+            });
+            const data = await res.json();
+            clearTimeout(tiempoLimite);
+            resolve(data && data.url ? data.url : file.name);
+          } catch (e) { clearTimeout(tiempoLimite); resolve(file.name); }
+        };
+        reader.onerror = () => { clearTimeout(tiempoLimite); resolve(file.name); };
+      });
+    }
+
+    $('inputComprobante').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0];
+      if (!file || !window.LectorReferencia) return;
+      try {
+        const referencia = await window.LectorReferencia.leer(file, [datosBancoGlobal.telefono, datosBancoGlobal.cedula]);
+        if (referencia) {
+          $('inputReferencia').value = referencia;
+          mostrarBurbuja('Leímos la referencia de tu captura ✓');
+        }
+      } catch (e) { /* sigue manual */ }
+    });
+
+    // ---------- Código de descuento (js/descuento.js): el servidor devuelve los precios ya descontados
+    const descuento = CodigoDescuento.iniciar({
+      input: () => $('inputDescuento'),
+      boton: () => $('btnVerificarDescuento'),
+      estado: () => $('descuentoEstado'),
+      nombreJuego: 'Gift Cards',
+      // Con descuento, cada paquete trae "precioOriginal" (tachado) y "precio" (el que se cobra)
+      alAplicar: (catalogo) => { if (catalogo || catalogoSinDescuento) renderizarCatalogo(catalogo || catalogoSinDescuento); },
+      alQuitar: () => { if (catalogoSinDescuento) renderizarCatalogo(catalogoSinDescuento); },
+    });
+    if (window.CodigoDescuento === undefined) {
+      // descuento.js define CodigoDescuento global; el módulo corre después de defer
+    }
+
+    // ---------- "Mis recargas" (js/mis-recargas.js): repetir deja el paquete listo
+    MisRecargas.iniciar({
+      juego: 'giftcards', nombreJuego: 'Gift Cards',
+      repetir: async (r) => {
+        await MisRecargas.esperarCatalogo();
+        const item = (CodigoDescuento.aplicadoEn(catalogoSinDescuento) || catalogoSinDescuento || []).find((p) => p.producto === r.paquete);
+        if (!item) { mostrarBurbuja('Ese paquete ya no está disponible', 'var(--danger)'); return; }
+        const card = document.querySelector(`.product-card[data-paquete="${CSS.escape(r.paquete)}"]`);
+        if (card) seleccionarProducto(card, item); else seleccionarProducto({ classList: { add() {} } }, item);
+      },
+    });
+
+    // ---------- Pago pendiente (js/pago-pendiente.js): completar la diferencia desde el aviso
+    PagoPendiente.iniciar({
+      juego: 'giftcards', nombreJuego: 'Gift Cards',
+      excluir: () => [datosBancoGlobal.telefono, datosBancoGlobal.cedula],
+      abrir: async (pendiente) => {
+        if (!datosBancoGlobal.banco) await cargarDatosBancarios();
+        $('textoMotivoWhatsApp').innerHTML = `El pago registrado (<strong>${escaparHtml(pendiente.referencia || '')}</strong>) no cubre el total de <strong>${escaparHtml(pendiente.paquete || 'la gift card')}</strong>.`;
+        $('waMontoEncontrado').textContent = pendiente.pagado > 0 ? Number(pendiente.pagado).toFixed(2) + ' Bs' : 'Monto menor';
+        $('waMontoFaltante').textContent = Number(pendiente.faltante || 0).toFixed(2) + ' Bs';
+        $('btnWhatsAppLink').href = PagoPendiente.enlaceWhatsApp(pendiente);
+        pintarDatosCompletar();
+        $('modalWhatsApp').style.display = 'flex';
+      },
+    });
+
+    function pintarDatosCompletar() {
+      if (!datosBancoGlobal.banco) return;
+      const dato = (etiqueta, valor, campo) => `<div class="bank-row">${etiqueta}: <span class="bank-value">${escaparHtml(valor)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('${campo}', this)" aria-label="Copiar ${etiqueta.toLowerCase()}">📋</button></div>`;
+      $('completarDatosBanco').innerHTML = dato('Banco', datosBancoGlobal.banco, 'banco') + dato('Teléfono', datosBancoGlobal.telefono, 'telefono') + dato('Cédula', datosBancoGlobal.cedula, 'cedula');
+    }
+
+    $('inputCapturaCompletar').addEventListener('change', async (ev) => {
+      const file = ev.target.files[0];
+      if (!file || !window.LectorReferencia) return;
+      try {
+        const referencia = await window.LectorReferencia.leer(file, [datosBancoGlobal.telefono, datosBancoGlobal.cedula]);
+        if (referencia) { $('inputReferenciaCompletar').value = referencia; mostrarBurbuja('Referencia leída de la captura ✓'); }
+      } catch (e) { /* sigue manual */ }
+    });
+
+    $('btnCompletarPago').addEventListener('click', () => {
+      const referencia = $('inputReferenciaCompletar').value.trim();
+      if (referencia.length !== 5) { mostrarBurbuja('Escribe los últimos 5 dígitos de la referencia', 'var(--danger)'); return; }
+      const pendiente = PagoPendiente.leer();
+      if (!pendiente || !pendiente.token) { mostrarBurbuja('Tu pago por completar venció. Haz la compra de nuevo.', 'var(--danger)'); return; }
+      $('modalWhatsApp').style.display = 'none';
+      iniciarCargaConTiemposAleatorios({ token: pendiente.token, referencia, paquete: pendiente.paquete });
+    });
+
+    // ---------- La compra (el servidor valida el pago, compra el código y lo devuelve)
+    window.iniciarCargaConTiemposAleatorios = async function (complemento) {
+      const datosComplemento = complemento && complemento.token ? complemento : null;
+      const btnConfirmar = $('btnConfirmar');
+      if (isProcessing) return;
+
+      isProcessing = true; btnConfirmar.disabled = true; btnConfirmar.textContent = 'PROCESANDO…';
+      const referenciaUsuario = datosComplemento ? datosComplemento.referencia : $('inputReferencia').value.trim();
+
+      cerrarModal();
+      $('pantallaProcesando').style.display = 'flex';
+      $('codigoTxnProceso').textContent = globalTxnCode = 'TXN-' + Array.from({ length: 6 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 36)]).join('');
+
+      const textoElem = $('textoContadorAnimado');
+      const barraFill = $('barraProgresoFill');
+      try {
+        let captureUrl = 'Sin comprobante';
+        const fileInput = $('inputComprobante');
+        // Al completar un pago no se vuelve a subir el comprobante (ya quedó con el primer pago)
+        if (fileInput.files[0] && !datosComplemento) {
+          textoElem.textContent = 'Adjuntando comprobante…';
+          barraFill.style.width = '20%';
+          captureUrl = await subirComprobanteDrive(fileInput.files[0]);
+        }
+        textoElem.textContent = 'Verificando tu pago…';
+        barraFill.style.width = '45%';
+
+        const respuestaServidor = await fetch(API_COMPRA, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          // Al completar solo van la clave y la nueva referencia: el paquete y el precio los toma el
+          // servidor de la compra original
+          body: JSON.stringify(datosComplemento ? { tokenComplemento: datosComplemento.token, referencia: referenciaUsuario, telefono: window.WhatsappCliente?.valor() || '' } : {
+            referencia: referenciaUsuario,
+            producto: paqueteSeleccionado.producto,
+            url_capture: captureUrl,
+            // Solo el código: el servidor recalcula el descuento y el precio a cobrar
+            ...(descuento.codigo() && { codigoDescuento: descuento.codigo() }),
+            // WhatsApp opcional ("+58…" o ""): va con el pedido
+            telefono: window.WhatsappCliente?.valor() || '',
+          }),
+        });
+        const resultado = await respuestaServidor.json();
+
+        if (resultado.status !== 'success') {
+          // 202 / "fallo técnico": el pago está verificado y la compra va en camino (se entrega sola)
+          if (resultado.message && resultado.message.toLowerCase().includes('fallo técnico')) {
+            $('pantallaProcesando').style.display = 'none';
+            $('codigoTxnProceso2').textContent = globalTxnCode;
+            MisRecargas.guardar({
+              paquete: (datosComplemento && datosComplemento.paquete) || (paqueteSeleccionado ? paqueteSeleccionado.producto : ''),
+              cuenta: window.WhatsappCliente?.valor() || 'gift card',
+              precio: datosComplemento ? (PagoPendiente.leer()?.precio || '') : (paqueteSeleccionado ? paqueteSeleccionado.precio : ''),
+              referencia: referenciaUsuario, txn: globalTxnCode, repetible: !datosComplemento, estado: 'en_proceso',
+            });
+            $('modalEnProceso').style.display = 'flex';
+            isProcessing = false; btnConfirmar.disabled = false;
+            return;
+          }
+
+          // El pago insuficiente NO cuenta como intento fallido: el pago existe y solo falta completarlo
+          const pagoInsuficiente = resultado.insuficiente === true || /insuficiente/i.test(resultado.message || '');
+          if (!pagoInsuficiente) {
+            let intentosFallidos = parseInt(localStorage.getItem('intentos_recarga_giftcards') || '0') || 0;
+            intentosFallidos++;
+            localStorage.setItem('intentos_recarga_giftcards', String(intentosFallidos));
+            const intentosRestantes = 5 - intentosFallidos;
+            let avisoIntentos;
+            if (intentosRestantes <= 0) {
+              localStorage.setItem('tiempo_bloqueo_giftcards', String(Date.now() + 5 * 60 * 1000));
+              mostrarBurbuja('⚠️ Bloqueado 5 minutos tras 5 intentos fallidos.', 'var(--danger)');
+              avisoIntentos = '🔒 <strong>Quedaste bloqueado por 5 minutos</strong> tras 5 intentos fallidos. Si ya pagaste, escríbenos por WhatsApp con tu referencia.';
+            } else {
+              avisoIntentos = `⚠️ <strong>Te ${intentosRestantes === 1 ? 'queda 1 intento' : `quedan ${intentosRestantes} intentos`}.</strong> Revisa tu referencia e intenta de nuevo. Si ya pagaste, escríbenos por WhatsApp.`;
+            }
+            const errorConAviso = (titulo, mensaje, extra) => mostrarErrorGeneral(titulo, mensaje, [extra, avisoIntentos].filter(Boolean).join('<br><br>'));
+            procesarError(resultado, errorConAviso, datosComplemento, referenciaUsuario, pagoInsuficiente);
+            return;
+          }
+          procesarError(resultado, mostrarErrorGeneral, datosComplemento, referenciaUsuario, pagoInsuficiente);
+          return;
+        }
+
+        localStorage.setItem('intentos_recarga_giftcards', '0');
+        localStorage.setItem('tiempo_bloqueo_giftcards', '0');
+        // Pago completado: ya no hay nada pendiente en este equipo
+        MisRecargas.guardar({
+          paquete: (datosComplemento && datosComplemento.paquete) || (paqueteSeleccionado ? paqueteSeleccionado.producto : ''),
+          cuenta: window.WhatsappCliente?.valor() || 'gift card',
+          precio: datosComplemento ? (PagoPendiente.leer()?.precio || '') : (paqueteSeleccionado ? paqueteSeleccionado.precio : ''),
+          referencia: referenciaUsuario, txn: globalTxnCode, repetible: !datosComplemento, codigo: resultado.code,
+        });
+        if (datosComplemento) PagoPendiente.borrar();
+
+        textoElem.textContent = 'Comprando el código en Central One…';
+        barraFill.style.width = '75%';
+        await new Promise((r) => setTimeout(r, 1200));
+        textoElem.textContent = '¡Tu código está listo!';
+        barraFill.style.width = '100%';
+        $('codigoPin').textContent = resultado.code;
+        setTimeout(() => {
+          $('pantallaProcesando').style.display = 'none';
+          $('modalExitosa').style.display = 'flex';
+          window.addEventListener('beforeunload', avisoAntesDeSalir);
+          isProcessing = false;
+        }, 600);
+      } catch (err) {
+        mostrarErrorGeneral('⚠️ ERROR DE CONEXIÓN', 'Tuvimos inconvenientes al conectar con el servidor. Por favor intenta nuevamente.', '');
+        isProcessing = false; btnConfirmar.disabled = false;
+      }
+    };
+
+    // Los mensajes de la tienda, en ventanas claras (el texto técnico nunca viene del cliente)
+    function procesarError(resultado, conAviso, datosComplemento, referenciaUsuario, pagoInsuficiente) {
+      $('pantallaProcesando').style.display = 'none';
+      const btn = $('btnConfirmar');
+      const terminar = () => { isProcessing = false; btn.disabled = false; };
+      const msg = String(resultado.message || '');
+      const msgLower = msg.toLowerCase();
+
+      // Al completar: si el pago nuevo no se encontró, se vuelve a la ventana para corregir la referencia
+      if (datosComplemento && !resultado.insuficiente && !resultado.complementoInvalido) {
+        mostrarBurbuja(`⚠️ ${msg || 'No encontramos ese pago.'}`, 'var(--danger)');
+        $('modalWhatsApp').style.display = 'flex';
+        terminar();
+        return;
+      }
+      // Vencido o ya usado: se olvida en este equipo
+      if (resultado.complementoInvalido) { complementoPendiente = null; PagoPendiente.borrar(); }
+
+      if (pagoInsuficiente) {
+        let pagado = parseFloat(resultado.montoPagado || 0);
+        const nombreProducto = (datosComplemento && datosComplemento.paquete) || (paqueteSeleccionado ? paqueteSeleccionado.producto : '');
+        let precioReal = montoANumero(resultado.precioOficial || (paqueteSeleccionado ? paqueteSeleccionado.precio : 0));
+        let faltante = (precioReal > pagado) ? (precioReal - pagado).toFixed(2) : 0;
+        $('textoMotivoWhatsApp').innerHTML = `El pago registrado (<strong>${escaparHtml(referenciaUsuario)}</strong>) no cubre el total de <strong>${escaparHtml(nombreProducto)}</strong>.`;
+        $('waMontoEncontrado').textContent = pagado > 0 ? pagado.toFixed(2) + ' Bs' : 'Monto menor';
+        $('waMontoFaltante').textContent = faltante + ' Bs';
+        const faltanteReal = Number(resultado.faltante) || Number(faltante);
+        const pedidoInsuficiente = { paquete: nombreProducto, cuenta: window.WhatsappCliente?.valor() || 'gift card', referencia: referenciaUsuario, pagado, precio: precioReal, faltante: faltanteReal };
+        if (resultado.tokenComplemento) PagoPendiente.guardar({ ...pedidoInsuficiente, token: resultado.tokenComplemento, horas: resultado.horasParaCompletar });
+        $('btnWhatsAppLink').href = PagoPendiente.enlaceWhatsApp({ ...(resultado.tokenComplemento ? PagoPendiente.leer() : null), ...pedidoInsuficiente });
+        pintarDatosCompletar();
+        $('modalWhatsApp').style.display = 'flex';
+        terminar();
+        return;
+      }
+      if (msgLower.includes('gastado') || msgLower.includes('usado')) {
+        conAviso('❌ PAGO YA USADO', 'El sistema detectó que esta referencia ya fue utilizada en otra compra anterior.', '⚠️ <strong>Importante:</strong><br><br>No puedes reutilizar pagos antiguos. Si crees que esto es un error, contáctanos por WhatsApp.');
+      } else if (msgLower.includes('no encontrado')) {
+        conAviso('❌ PAGO NO ENCONTRADO', 'No pudimos localizar la referencia que ingresaste en nuestro sistema.', '1. Que ingresaste los <strong>últimos 5 dígitos</strong> de tu referencia.<br><br>2. Que el monto transferido sea <strong>exacto</strong> al valor de la tarjeta.<br><br>3. Que el pago fue enviado al banco correcto.');
+      } else {
+        conAviso('❌ ERROR', escaparHtml(msg) || 'No se pudo completar la compra.', '');
+        // Se agotó mientras pagaba: el catálogo se actualiza para que elija otra
+        if (resultado.agotado) cargarCatalogo();
+      }
+      terminar();
+    }
+
+    function mostrarErrorGeneral(titulo, mensaje, extra) {
+      $('tituloErrorGeneral').textContent = titulo;
+      $('mensajeErrorGeneral').innerHTML = mensaje;
+      const nota = $('notaErrorGeneral');
+      if (extra) { nota.style.display = 'block'; nota.innerHTML = extra; } else { nota.style.display = 'none'; }
+      $('modalErrorGeneral').style.display = 'flex';
+    }
+
+    // ---------- Código entregado: copiar y confirmar que lo guardó antes de salir
+    let codigoGuardado = false;
+    const avisoAntesDeSalir = (e) => { if (!codigoGuardado) { e.preventDefault(); e.returnValue = ''; } };
+    $('btnCopiarCodigo').addEventListener('click', () => {
+      const codigo = $('codigoPin').textContent.trim();
+      navigator.clipboard.writeText(codigo).then(() => {
+        const b = $('btnCopiarCodigo');
+        b.textContent = '✓ ¡Copiado!';
+        setTimeout(() => { b.textContent = '📋 Copiar código'; }, 2000);
+      });
+    });
+    $('btnListo').addEventListener('click', () => {
+      codigoGuardado = true;
+      window.removeEventListener('beforeunload', avisoAntesDeSalir);
+      $('modalExitosa').style.display = 'none';
+      location.reload();
+    });
+
+    // ---------- Confirmar compra
+    $('btnConfirmar').addEventListener('click', () => {
+      let tiempoBloqueo = parseInt(localStorage.getItem('tiempo_bloqueo_giftcards') || '0');
+      if (Date.now() < tiempoBloqueo) {
+        const faltan = Math.ceil((tiempoBloqueo - Date.now()) / 1000 / 60);
+        mostrarBurbuja(`Bloqueado por intentos fallidos. Espera ${faltan} minutos.`, 'var(--danger)');
+        return;
+      }
+      if (!paqueteSeleccionado) { mostrarBurbuja('Elige una gift card primero', 'var(--danger)'); return; }
+      if ($('inputReferencia').value.trim().length !== 5) {
+        mostrarBurbuja('Escribe los últimos 5 dígitos de la referencia', 'var(--danger)');
+        $('inputReferencia').focus();
+        return;
+      }
+      iniciarCargaConTiemposAleatorios(null);
+    });
+
+    // ---------- Arranque
+    cargarDatosBancarios();
+    cargarCatalogo();
+  </script>
+</body>
+</html>

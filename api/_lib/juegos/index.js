@@ -8,6 +8,8 @@ const JUEGOS = {
   bloodstrike: () => import('./bloodstrike.js'),
   roblox: () => import('./roblox.js'),
   mobilelegends: () => import('./mobilelegends.js'),
+  // Gift Cards (Steam US/Global, Xbox, Game Pass, iTunes, Google Play, Disney): códigos de Central One
+  giftcards: () => import('./giftcards.js'),
   // Recargas manuales: los tres comparten módulo y hoja (apps-script/manuales.gs)
   fcmobile: () => import('./manuales.js'),
   codmobile: () => import('./manuales.js'),

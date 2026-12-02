@@ -121,6 +121,8 @@ function cuentaVisible(juego, cuenta, body) {
     return { cuenta: tel.length === 10 ? `WhatsApp +58 ${tel.slice(0, 3)}-${tel.slice(3)}` : 'Recarga manual' };
   }
   if (juego === 'roblox') return { cuenta: `Usuario ${corto(cuenta, 40)}`, id_jugador: corto(cuenta, 40) };
+  // Gift card: no va a ninguna cuenta; si dejó WhatsApp, con quién hablar (si no, "Gift card")
+  if (juego === 'giftcards') return { cuenta: /^(\+58)/.test(String(cuenta)) ? `WhatsApp ${cuenta}` : corto(cuenta || 'Gift card', 40) };
   if (juego === 'mobilelegends') {
     const [id, zona] = String(cuenta).split(':');
     return { cuenta: `ID ${corto(id, 20)} (${corto(zona, 10)})`, id_jugador: corto(id, 20), zona: corto(zona, 10) };
@@ -143,7 +145,7 @@ async function guardarFila({ usuario: promesaUsuario, juego, body, pedido, respu
     precio: Number.isFinite(precio) && precio > 0 ? Math.round(precio * 100) / 100 : null,
     referencia: referencia ? referencia.slice(-6) : null,
     estado: estadoDeRespuesta(juego, cuerpo),
-    codigo: juego === 'roblox' && cuerpo.code ? corto(cuerpo.code, 80) : null,
+    codigo: (juego === 'roblox' || juego === 'giftcards') && cuerpo.code ? corto(cuerpo.code, 80) : null,
     clave_hash: cuerpo.tokenComplemento ? huella(cuerpo.tokenComplemento) : null,
     codigo_descuento: CODIGO_DESCUENTO_VALIDO.test(codigoDescuento) ? codigoDescuento : null,
     ...(nota && { nota_admin: nota }),

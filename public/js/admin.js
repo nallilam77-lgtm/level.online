@@ -12,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const JUEGOS = {
     freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
-    fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale',
+    fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
   };
   const ESTADOS = {
     completado: 'Entregada', en_proceso: 'En proceso', pendiente: 'Recibido', incompleto: 'Pago incompleto',
@@ -3084,7 +3084,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     notaOpciones: $('rapidaNotaOpciones'), lista: $('listaRapidaOpciones'), recargar: $('btnRapidaRecargar'),
     telefono: $('rapidaTelefono'),
   };
-  const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
+  const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
   // Hasta 50 Bs de MENOS se acepta en esta herramienta (el dueño asume la diferencia). La tienda de la página
   // sigue con su margen de ±1 Bs (el servidor lo decide; esto es solo para mostrarlo igual aquí).
   const RANGO_RAPIDA_BS = 50;
@@ -3182,12 +3182,22 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   });
 
   // Paso 2: el catálogo del juego elegido (público, el mismo que ve la tienda). Roblox responde en otro
-  // formato ({ precios, stock }) y su "ID" es el usuario de Roblox (texto, no números).
+  // formato ({ precios, stock }) y su "ID" es el usuario de Roblox (texto, no números). Gift Cards no pide
+  // NINGÚN dato del cliente (el código no va a una cuenta): se salta la verificación y solo queda el WhatsApp.
   async function rapidaCargarCatalogo() {
     const juego = RAPIDA.juego.value;
+    const esGift = juego === 'giftcards';
     RAPIDA.campoZona.hidden = juego !== 'mobilelegends';
+    RAPIDA.id.closest('label').hidden = esGift;
+    RAPIDA.verificar.hidden = esGift;
     RAPIDA.id.inputMode = juego === 'roblox' ? 'text' : 'numeric';
     RAPIDA.id.placeholder = juego === 'roblox' ? 'Ej. dude_perfect' : 'Ej. 8081285854';
+    if (esGift) {
+      rapidaVerificado = { nombre: '' };
+      RAPIDA.jugador.textContent = 'Gift card: el código no va a ninguna cuenta — elige la tarjeta y envía.';
+    } else {
+      RAPIDA.jugador.textContent = '';
+    }
     RAPIDA.opciones.hidden = true;
     RAPIDA.recargar.hidden = true;
     rapidaOpcion = null; rapidaCatalogo = [];
@@ -3324,7 +3334,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
           RAPIDA.notaOpciones.textContent = `⚠️ ${nombre} (${bs(precio)} Bs) no cabe con lo que llevas (${bs(total)} Bs): te pasarías por ${bs(total + precio - monto)} Bs. Quita un paquete o elige uno más chico.`;
           return;
         }
-        if (RAPIDA.juego.value === 'roblox') rapidaOpciones = [{ nombre, precio }];
+        if (RAPIDA.juego.value === 'roblox' || RAPIDA.juego.value === 'giftcards') rapidaOpciones = [{ nombre, precio }];
         else rapidaOpciones.push({ nombre, precio });
         if (rapidaOpciones.length > 5) {
           rapidaOpciones.pop();
@@ -3373,6 +3383,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     if (!rapidaVerificado) { RAPIDA.estado.textContent = 'Verifica el ID del jugador antes: sin verificar no se hace la recarga.'; return; }
     if (juego === 'roblox') {
       if (!/^[A-Za-z0-9_]{2,30}$/.test(id)) { RAPIDA.estado.textContent = 'Escribe el usuario de Roblox del cliente (letras, números y _).'; return; }
+    } else if (juego === 'giftcards') {
+      // Gift card: no va a ninguna cuenta (nada que comprobar)
     } else if (id.length < 5 || (juego === 'mobilelegends' && !zona)) {
       RAPIDA.estado.textContent = 'Escribe el ID del jugador' + (juego === 'mobilelegends' ? ' y su Zona ID' : '') + '.';
       return;
@@ -3392,7 +3404,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const falta = Math.max(0, total - monto);
     const porCiento = monto > 0 ? Math.round((sobra / monto) * 100) : 0;
     const paquetesTexto = rapidaOpciones.map((o) => `• ${o.nombre} — ${bs(o.precio)} Bs`).join('\n');
-    const resumen = `¿Hacer ${rapidaOpciones.length > 1 ? `la venta de ${rapidaOpciones.length} paquetes` : 'la recarga'}?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}:\n${paquetesTexto}\nTotal: ${bs(total)} Bs\n${juego === 'roblox' ? `Usuario: ${id}\n(El código te llega a ti para que se lo mandes)` : `Jugador: ID ${id}${zona ? ` (${zona})` : ''}`}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
+    const resumen = `¿Hacer ${rapidaOpciones.length > 1 ? `la venta de ${rapidaOpciones.length} paquetes` : 'la recarga'}?\n\nPago: ${rapidaPago.referencia} · ${bs(monto)} Bs\n${NOMBRE_RAPIDA[juego]}:\n${paquetesTexto}\nTotal: ${bs(total)} Bs\n${juego === 'roblox' ? `Usuario: ${id}\n(El código te llega a ti para que se lo mandes)` : juego === 'giftcards' ? 'Gift card: el código no va a ninguna cuenta (te llega a ti para que lo mandes)' : `Jugador: ID ${id}${zona ? ` (${zona})` : ''}`}${rapidaVerificado.nombre ? `\nNombre: ${rapidaVerificado.nombre}` : ''}${telefonoOk ? `\nWhatsApp: ${telefonoOk}` : ''}`
       + (falta > 0 && falta <= RANGO_RAPIDA_BS
         ? `\n\n⚠️ El pago no alcanza por ${bs(falta)} Bs: TÚ asumes la diferencia. ¿Seguro?`
         : '')
@@ -3401,7 +3413,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         : '');
     if (!confirm(resumen)) return;
     RAPIDA.recargar.disabled = true;
-    RAPIDA.estado.textContent = juego === 'roblox' ? 'Comprando el código… (si se compra en Central One puede tardar hasta 2 minutos)' : `Haciendo la venta${rapidaOpciones.length > 1 ? ` de ${rapidaOpciones.length} paquetes` : ''}… (puede tardar hasta un minuto por paquete)`;
+    RAPIDA.estado.textContent = (juego === 'roblox' || juego === 'giftcards') ? 'Comprando el código… (si se compra en Central One puede tardar hasta 2 minutos)' : `Haciendo la venta${rapidaOpciones.length > 1 ? ` de ${rapidaOpciones.length} paquetes` : ''}… (puede tardar hasta un minuto por paquete)`;
     try {
       const r = await llamarAdmin('recarga_rapida', { paso: 'recargar', referencia: rapidaPago.referencia, juego, id, zona, paquetes: rapidaOpciones.map((o) => o.nombre), ...(telefonoOk && { telefono: telefonoOk }) }, '/api/recargar');
       const aviso = r.recarga || r.message || 'No se pudo. Intenta de nuevo.';
@@ -3426,7 +3438,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         }
         // Botón directo para avisarle al cliente (con el código incluido si es de Roblox)
         if (telefonoOk) RAPIDA.estado.append(' ', enlaceWhatsapp(telefonoOk, r.codigo
-          ? `¡Listo! Tu código de Roblox (${paqueteOk}) es: ${r.codigo} 🎮 Canjéalo cuando quieras. Gracias por comprar en Level Up`
+          ? `¡Listo! Tu código de ${NOMBRE_RAPIDA[juego]} (${paqueteOk}) es: ${r.codigo} 🎮 Canjéalo cuando quieras. Gracias por comprar en Level Up`
           : `¡Listo! Tu recarga de ${NOMBRE_RAPIDA[juego]} (${paqueteOk}) ya está en camino 🎮 Gracias por comprar en Level Up`));
       } else {
         RAPIDA.estado.textContent = aviso;

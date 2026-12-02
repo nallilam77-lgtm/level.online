@@ -27,6 +27,7 @@ const LLAVES = {
   bloodstrike: () => process.env.blood_nuevo,
   mobilelegends: () => process.env.mlbb_nuevo || process.env.blood_nuevo,
   roblox: () => process.env.roblox_nuevo,
+  giftcards: () => process.env.giftcards_nuevo,
 };
 
 // ¿El producto es de este juego? Por la familia de Central One (nunca por el SKU)
@@ -38,6 +39,9 @@ const DEL_JUEGO = {
   // Solo la familia normal (igual que esFamiliaNormalML de apps-script/mobilelegends.gs)
   mobilelegends: (p) => sinAcentos(p.product_family_name).replace(/bangbang$/, '') === 'mobilelegends',
   roblox: (p) => sinAcentos(p.product_family_name).includes('roblox'),
+  // Gift Cards: las 6 familias, solo EE. UU. y (Steam) GLOBAL (así lo pidió el dueño; se puede ampliar)
+  giftcards: (p) => ['steam-wallet', 'xbox', 'xbox-game-pass', 'app-store-itunes', 'google-play', 'disney'].includes(String(p.product_family_id || ''))
+    && ['US', 'GLOBAL'].includes(String(p.region || p.market || '').trim().toUpperCase()),
 };
 
 const corto = (t, max) => String(t ?? '').slice(0, max);
@@ -181,7 +185,7 @@ async function seccionesDe(juego) {
 // administrador. Cada llave de Vercel puede ser de la misma cuenta o de otra: se pregunta una vez por llave
 // distinta y se dice qué tiendas la usan. Necesita el permiso balance:read en la llave (si no, lo avisa).
 // =========================================================================
-const NOMBRES = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
+const NOMBRES = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
 
 export async function saldoCentralOne(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido' });

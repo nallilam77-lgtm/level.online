@@ -23,7 +23,7 @@ import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { MARGEN_RAPIDA_BS, deficitTolerado, cambiarPago } from './motor-pagos.js';
 
-const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox' };
+const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
 const DIAS = 3;
 const desde = () => new Date(Date.now() - DIAS * 864e5).toISOString();
 
@@ -86,16 +86,20 @@ async function recargar(req, res, b) {
     : [String(b.paquete ?? '').trim().slice(0, 100)].filter(Boolean);
   if (!nombres.length) return res.status(400).json({ status: 'error', message: 'Elige el paquete (o los paquetes) de la lista.' });
   if (nombres.length > 5) return res.status(400).json({ status: 'error', message: 'Máximo 5 paquetes por venta.' });
-  if (juego === 'roblox' && nombres.length > 1) {
-    return res.status(409).json({ status: 'error', message: 'En Roblox va UN paquete por pago: haz cada código por separado.' });
+  // Roblox y Gift Cards: UN paquete por pago (cada compra entrega UN código)
+  if ((juego === 'roblox' || juego === 'giftcards') && nombres.length > 1) {
+    return res.status(409).json({ status: 'error', message: 'En este juego va UN paquete por pago: haz cada código por separado.' });
   }
-  // Roblox: el "ID" es el USUARIO de Roblox (letras, números y _). Las demás: ID numérico (+ Zona en ML)
+  // Roblox: el "ID" es el USUARIO de Roblox (letras, números y _). Las demás: ID numérico (+ Zona en ML).
+  // Gift Cards: no va a ninguna cuenta (no se pide nada del cliente).
   const id = juego === 'roblox'
     ? String(b.id ?? '').trim()
     : String(b.id ?? '').replace(/\D/g, '');
   const zona = String(b.zona ?? '').replace(/\D/g, '');
   if (juego === 'roblox') {
     if (!/^[A-Za-z0-9_]{2,30}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Escribe el usuario de Roblox del cliente (letras, números y _).' });
+  } else if (juego === 'giftcards') {
+    // Nada que validar: la gift card no lleva cuenta
   } else {
     if (!/^\d{5,15}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Escribe el ID del jugador (solo números).' });
     if (juego === 'mobilelegends' && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Escribe la Zona ID del jugador (el número entre paréntesis).' });
@@ -215,10 +219,12 @@ async function recargar(req, res, b) {
   // La MARCA de la venta ("⚡ Venta rápida por WhatsApp" + el teléfono del cliente) va en la nota del pedido
   // (nota_admin): en Pedidos se ve 📝 al abrir la fila, y si la tienda escribe su propia nota (bloqueo, espera
   // de stock, Roblox pendiente con "ENVIARLO POR WHATSAPP"), esa manda — la marca ya quedó en el log de arriba.
-  // Roblox espera { user, producto, referencia }; las demás { id, zona?, paquete, referencia }.
+  // Roblox espera { user, producto, referencia }; Gift Cards { producto, referencia }; las demás { id, zona?, paquete }.
   const body = juego === 'roblox'
     ? { user: id, producto: principal.nombre, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) }
-    : { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete: principal.nombre, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) };
+    : juego === 'giftcards'
+      ? { producto: principal.nombre, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) }
+      : { id, ...(juego === 'mobilelegends' && zona ? { zona } : {}), paquete: principal.nombre, referencia: cinco, ...(telefonoOk && { telefono: telefonoOk }) };
   const req2 = { method: 'POST', query: { juego }, headers: {}, body, socket: {},
     idPedidoForzado: idPedido, usuarioForzado: null, ipForzada: 'venta-ws' };
   const salida = respuestaFalsa();
@@ -247,13 +253,15 @@ async function recargar(req, res, b) {
   if (fallo) {
     texto = `⚠️ La recarga dio un error inesperado. El pago quedó "${estadoFinal}" para este pedido: revisa el pedido en Revisión antes de repetir.`;
   } else if (exito) {
-    texto = juego === 'roblox'
+    texto = (juego === 'roblox' || juego === 'giftcards')
       ? (cuerpo.code ? '✅ Compra hecha: el código está aquí abajo — cópialo y mándaselo al cliente.' : '✅ Compra hecha.')
       : (cuerpo.entrega === 'en_camino' ? '✅ Recarga pedida a Central One: va en camino y se confirma sola en unos minutos.' : '✅ Recarga hecha.');
   } else if (enRevision) {
     texto = juego === 'roblox'
       ? '⏳ El código va en camino: Central One lo manda solo y queda en el pedido (Panel → Roblox → entregados). El pago ya quedó usado: no hay que repetir nada.'
-      : '⏳ El pago quedó usado y la recarga quedó en Revisión (sin confirmación del proveedor o fallo técnico). No la repitas: está en Panel → Revisión.';
+      : juego === 'giftcards'
+        ? '⏳ El código va en camino: Central One lo manda solo y queda en el pedido (Panel → Pedidos, nota "ENVIARLO POR WHATSAPP"). El pago ya quedó usado: no hay que repetir nada.'
+        : '⏳ El pago quedó usado y la recarga quedó en Revisión (sin confirmación del proveedor o fallo técnico). No la repitas: está en Panel → Revisión.';
   } else if (cuerpo.agotado) {
     texto = '⚠️ El paquete se acaba de agotar y el pago quedó LIBRE: elige otro paquete y vuelve a intentar.';
   } else if (cuerpo.insuficiente) {
@@ -301,7 +309,7 @@ async function recargar(req, res, b) {
   if (extras.length) {
     texto += `\nTotal de la venta: ${formatearVES(total)} Bs de un pago de ${formatearVES(monto)}${total <= monto ? ` (sobran ${formatearVES(monto - total)})` : ` (tú pones ${formatearVES(total - monto)})`}.`;
   }
-  // Roblox entregado: el código es la recarga — se le da al administrador para que lo mande por WhatsApp
-  const codigo = juego === 'roblox' && exito && cuerpo.code ? String(cuerpo.code).slice(0, 120) : '';
+  // Roblox o Gift Cards entregados: el código es la recarga — se le da al administrador
+  const codigo = (juego === 'roblox' || juego === 'giftcards') && exito && cuerpo.code ? String(cuerpo.code).slice(0, 120) : '';
   return res.status(200).json({ status: 'success', recarga: texto, ok: exito || enRevision, ...(codigo && { codigo }) });
 }

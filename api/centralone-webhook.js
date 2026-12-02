@@ -58,6 +58,7 @@ function llaveDelPedido(idPedido) {
   if (/^ff-/.test(idPedido)) return process.env.freefire_nuevo;
   if (/^ml-/.test(idPedido)) return process.env.mlbb_nuevo || process.env.blood_nuevo;
   if (/^rbx-/.test(idPedido)) return process.env.roblox_nuevo;
+  if (/^gft-/.test(idPedido)) return process.env.giftcards_nuevo;
   return process.env.blood_nuevo;
 }
 async function falloDelPedido(aviso, idPedido) {
@@ -150,8 +151,11 @@ const ESTADO_POR_EVENTO = {
 };
 const ORDEN_VALIDA = /^[A-Za-z0-9_.:-]{1,80}$/;
 const ESTADO_VALIDO = /^[a-z_]{1,30}$/;
-// idPedido de una compra de Roblox (api/_lib/juegos/roblox.js), que es su Idempotency-Key
+// idPedido de una compra de Roblox (api/_lib/juegos/roblox.js) o de Gift Cards (juegos/giftcards.js): su
+// Idempotency-Key, con el prefijo de su tienda
 const PEDIDO_ROBLOX = /^rbx-[0-9a-f-]{36}$/;
+const PEDIDO_GIFTCARDS = /^gft-[0-9a-f-]{36}$/;
+const PEDIDO_CODIGO = (id) => PEDIDO_ROBLOX.test(id) || PEDIDO_GIFTCARDS.test(id);
 // Idempotency-Key de una recarga de Free Fire (api/_lib/juegos/freefire.js): "ff-<idPedido>" o, si el
 // paquete son varios pedidos (220 = dos de 110), "ff-<idPedido>-1", "-2"…
 // Un reintento desde el panel (api/_lib/revision.js) agrega "-r<N>" antes de la parte: "ff-<id>-r1-2".
@@ -241,7 +245,7 @@ export default async function handler(req, res) {
   // Perfil del cliente con sesión (Supabase): el estado le llega en vivo. La fila usa el idPedido sin el
   // prefijo de la Idempotency-Key (ff-/ml-, y sin el -1/-2 de un paquete partido en dos pedidos)
   // (ni el "-r<N>" de un reintento hecho desde el panel de Revisión)
-  const idDelPerfil = PEDIDO_ROBLOX.test(idPedido) ? idPedido : idPedido.replace(/^(ff|ml)-/, '').replace(/-[1-9]$/, '').replace(/-r[1-9]$/, '');
+  const idDelPerfil = PEDIDO_CODIGO(idPedido) ? idPedido : idPedido.replace(/^(ff|ml)-/, '').replace(/-[1-9]$/, '').replace(/-r[1-9]$/, '');
   // Paquete partido en dos pedidos (Free Fire "ff-<id>-1" / "-2"): cada aviso es de UNA mitad. "Entregado"
   // no pisa una falla de la otra mitad, y el reembolso de una sola mitad queda "en revisión" (no
   // "reembolsado": la otra mitad sí llegó y el pedido entero no se devolvió).
@@ -249,8 +253,11 @@ export default async function handler(req, res) {
   const estadoPerfil = ESTADO_EN_PERFIL[estado] || '';
   // Falló (entero o en parte): por qué, según Central One
   if (estadoPerfil === 'en_revision') anotarMotivo(aviso, idPedido, idDelPerfil);
-  // Roblox: el código y la nota van junto con el estado (avisoRoblox)
-  if (PEDIDO_ROBLOX.test(idPedido)) return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido });
+  // Roblox y Gift Cards: el código y la nota van junto con el estado (avisoRoblox), cada uno con su llave
+  if (PEDIDO_CODIGO(idPedido)) {
+    return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido,
+      llave: /^gft-/.test(idPedido) ? process.env.giftcards_nuevo : process.env.roblox_nuevo });
+  }
   if (!partido) actualizarEstado(idDelPerfil, estadoPerfil);
   else if (estadoPerfil === 'completado') actualizarEstado(idDelPerfil, 'completado', { noPisar: ['en_revision', 'problema', 'reembolsado'] });
   else if (estadoPerfil) actualizarEstado(idDelPerfil, 'en_revision', { noPisar: ['problema', 'reembolsado'] });
@@ -302,17 +309,17 @@ export default async function handler(req, res) {
   return res.status(200).json({ ok: true });
 }
 
-// Pedido de un código de Roblox (Supabase). El código nunca se escribe en los logs.
-async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido }) {
+// Pedido de un código de Roblox o de Gift Cards (Supabase). El código nunca se escribe en los logs.
+async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, llave }) {
   if (!supabaseActivo()) {
-    console.error('🚨 centralone-webhook: falta Supabase en Vercel (aviso de un pedido de Roblox)');
+    console.error('🚨 centralone-webhook: falta Supabase en Vercel (aviso de un pedido de código)');
     return res.status(503).json({ ok: false });
   }
   const nota = (texto) => `${texto} (Central One ${ordenCentralOne})`.slice(0, 500);
   if (evento === 'order.delivered' || evento === 'order.partially_delivered') {
     // El aviso trae los códigos (si no se apagó esa opción en el portal); si no, se piden a la API
     let codigo = primerCodigo(aviso.order?.codes);
-    const apiKey = (process.env.roblox_nuevo || '').trim();
+    const apiKey = String(llave || process.env.roblox_nuevo || '').trim();
     if (!codigo && apiKey) codigo = (await leerCodigos(apiKey, ordenCentralOne).catch(() => ({}))).codigo || '';
     if (codigo) {
       // Un pedido ya entregado en la página (completado) no cambia; si no, el código queda en el pedido
