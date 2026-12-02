@@ -544,7 +544,8 @@
         // Sin código aplicado: el catálogo normal. Con código: el servidor ya descontó al verificarlo
         // (alAplicar re-dibuja solo; el precio final SIEMPRE lo recalcula el servidor al comprar)
         if (!descuento.codigo()) renderizarCatalogo(catalogoSinDescuento);
-        if (window.MisRecargas) MisRecargas.catalogoListo();
+        // js/mis-recargas.js → esperarCatalogo() espera esto (para "Repetir" apenas abre)
+        window.catalogoGlobal = catalogoSinDescuento;
       } catch (error) {
         console.error('Error al cargar el catálogo:', error);
         container.innerHTML = '<p class="vacio">No se pudo cargar el catálogo. Revisa tu conexión y recarga la página.</p>';
