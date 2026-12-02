@@ -661,7 +661,7 @@
       juego: 'giftcards', nombreJuego: 'Gift Cards',
       repetir: async (r) => {
         await MisRecargas.esperarCatalogo();
-        const item = (CodigoDescuento.aplicadoEn(catalogoSinDescuento) || catalogoSinDescuento || []).find((p) => p.producto === r.paquete);
+        const item = (catalogoSinDescuento || []).find((p) => p.producto === r.paquete);
         if (!item) { mostrarBurbuja('Ese paquete ya no está disponible', 'var(--danger)'); return; }
         const card = document.querySelector(`.product-card[data-paquete="${CSS.escape(r.paquete)}"]`);
         if (card) seleccionarProducto(card, item); else seleccionarProducto({ classList: { add() {} } }, item);
