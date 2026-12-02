@@ -27,7 +27,7 @@ const LLAVES = {
   bloodstrike: () => process.env.blood_nuevo,
   mobilelegends: () => process.env.mlbb_nuevo || process.env.blood_nuevo,
   roblox: () => process.env.roblox_nuevo,
-  giftcards: () => process.env.giftcards_nuevo,
+  giftcards: () => process.env.roblox_nuevo,
 };
 
 // ¿El producto es de este juego? Por la familia de Central One (nunca por el SKU)
@@ -39,8 +39,8 @@ const DEL_JUEGO = {
   // Solo la familia normal (igual que esFamiliaNormalML de apps-script/mobilelegends.gs)
   mobilelegends: (p) => sinAcentos(p.product_family_name).replace(/bangbang$/, '') === 'mobilelegends',
   roblox: (p) => sinAcentos(p.product_family_name).includes('roblox'),
-  // Gift Cards: las 6 familias, solo EE. UU. y (Steam) GLOBAL (así lo pidió el dueño; se puede ampliar)
-  giftcards: (p) => ['steam-wallet', 'xbox', 'xbox-game-pass', 'app-store-itunes', 'google-play', 'disney'].includes(String(p.product_family_id || ''))
+  // Gift Cards: las 5 familias (sin Google Play), solo EE. UU. y (Steam) GLOBAL (así lo pidió el dueño)
+  giftcards: (p) => ['steam-wallet', 'xbox', 'xbox-game-pass', 'app-store-itunes', 'disney'].includes(String(p.product_family_id || ''))
     && ['US', 'GLOBAL'].includes(String(p.region || p.market || '').trim().toUpperCase()),
 };
 

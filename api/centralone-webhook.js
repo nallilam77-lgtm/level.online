@@ -58,7 +58,7 @@ function llaveDelPedido(idPedido) {
   if (/^ff-/.test(idPedido)) return process.env.freefire_nuevo;
   if (/^ml-/.test(idPedido)) return process.env.mlbb_nuevo || process.env.blood_nuevo;
   if (/^rbx-/.test(idPedido)) return process.env.roblox_nuevo;
-  if (/^gft-/.test(idPedido)) return process.env.giftcards_nuevo;
+  if (/^gft-/.test(idPedido)) return process.env.roblox_nuevo;
   return process.env.blood_nuevo;
 }
 async function falloDelPedido(aviso, idPedido) {
@@ -256,7 +256,7 @@ export default async function handler(req, res) {
   // Roblox y Gift Cards: el código y la nota van junto con el estado (avisoRoblox), cada uno con su llave
   if (PEDIDO_CODIGO(idPedido)) {
     return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido,
-      llave: /^gft-/.test(idPedido) ? process.env.giftcards_nuevo : process.env.roblox_nuevo });
+      llave: /^gft-/.test(idPedido) ? process.env.roblox_nuevo : process.env.roblox_nuevo });
   }
   if (!partido) actualizarEstado(idDelPerfil, estadoPerfil);
   else if (estadoPerfil === 'completado') actualizarEstado(idDelPerfil, 'completado', { noPisar: ['en_revision', 'problema', 'reembolsado'] });

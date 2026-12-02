@@ -26,7 +26,7 @@ const MENSAJE_SIN_CONFIGURAR = 'La tienda de Gift Cards no está disponible en e
 const LIMITE_COMPRA_API_MS = 150000;
 const TIEMPO_PEDIDO_CENTRALONE_MS = 30000;
 const PRODUCTO_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const llaveGift = () => (process.env.giftcards_nuevo || '').trim();
+const llaveGift = () => (process.env.roblox_nuevo || '').trim();   // la misma llave de Roblox (misma cuenta de Central One)
 // Completar un pago insuficiente: la clave que recibe el cliente (Supabase solo guarda su huella SHA-256)
 const CLAVE_COMPLEMENTO = /^[A-Za-z0-9_-]{32,64}$/;
 const huella = (texto) => createHash('sha256').update(String(texto)).digest('hex');
