@@ -14,7 +14,7 @@
 // La clave nunca sale del equipo salvo hacia /api/recargar (como antes); el mensaje de WhatsApp no la lleva.
 // =========================================================================
 (function () {
-  const WHATSAPP_TIENDA = '584141916377';
+  const WHATSAPP_TIENDA = '584228887089';
   const HORAS_POR_DEFECTO = 48;
   let config = null;
 

@@ -16,7 +16,7 @@ export function textoParaHoja(valor, max = 500) {
 }
 
 // WhatsApp del cliente (opcional): celular venezolano de 10 dígitos que empieza por 4 (412, 414, 416,
-// 422, 424, 426). Acepta "4141916377", "04141916377" o "+58 414-191.6377" y devuelve "+584141916377".
+// 422, 424, 426). Acepta "4228887089", "04228887089" o "+58 422-888.7089" y devuelve "+584228887089".
 // Inválido o vacío → "" (nunca bloquea la compra: el número es opcional).
 export function telefonoCliente(valor) {
   let digitos = String(valor ?? '').replace(/\D/g, '').slice(0, 15);

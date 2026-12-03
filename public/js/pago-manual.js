@@ -16,7 +16,7 @@
   const fetchOriginal = window.fetch.bind(window);
   const CSS = '/css/pago-manual.css?v=4';
   const CADA_MS = 8000;
-  const WHATSAPP = 'https://wa.me/584141916377?text=';
+  const WHATSAPP = 'https://wa.me/584228887089?text=';
   const SVG = 'http://www.w3.org/2000/svg';
   // Iconos dibujados (nada de emojis como icono principal: .claude/UI_RULES.md)
   const ICONOS = {

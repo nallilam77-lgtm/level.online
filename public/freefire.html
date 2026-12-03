@@ -35,7 +35,7 @@
   <!-- Lector de referencias con Tesseract (compartido entre juegos; Tesseract se descarga bajo demanda) -->
   <script src="/js/lector-referencia.js" defer></script>
   <!-- Pago por completar: lo recuerda en este equipo, lee la captura y arma el WhatsApp -->
-  <script src="/js/pago-pendiente.js?v=1" defer></script>
+  <script src="/js/pago-pendiente.js?v=2" defer></script>
   <!-- Historial del equipo (repetir y comprobante) y premio de cliente fiel -->
   <!-- Inicio de sesión opcional con Google (perfil con historial en vivo) -->
   <script src="/js/sesion.js?v=6" defer></script>
@@ -53,7 +53,7 @@
   <!-- Aviso que escribe el administrador (admin.html → Ajustes → Avisos en las tiendas) -->
   <script src="/js/aviso-juego.js?v=2" data-juego="freefire" defer></script>
   <!-- Pago verificado a mano: "Tu recarga está pendiente" y dónde ver el estado (admin.html → Revisar pagos) -->
-  <script src="/js/pago-manual.js?v=5" defer></script>
+  <script src="/js/pago-manual.js?v=6" defer></script>
   <style>
     :root {
       /* Acento del juego (Free Fire: naranja con detalles amarillos): bordes, botones, sombras y glows */
@@ -687,7 +687,7 @@
       </div>
 
       <div class="modal-nota" id="notaWhatsAppInsuficiente">
-        Para resolver esto rápidamente, haz clic en el botón de abajo y envíanos un mensaje a nuestro WhatsApp oficial <strong>0414-1916377</strong>.
+        Para resolver esto rápidamente, haz clic en el botón de abajo y envíanos un mensaje a nuestro WhatsApp oficial <strong>0422-8887089</strong>.
       </div>
       
       <a id="btnWhatsAppLink" href="#" target="_blank" class="btn-whatsapp">
@@ -704,7 +704,7 @@
       <h2 class="modal-titulo" id="tituloErrorGeneral">❌ ATENCIÓN</h2>
       <p id="textoErrorPago" class="modal-texto">Tuvimos algunos inconvenientes procesando tu solicitud.</p>
       <div id="notaErrorExtra" class="modal-nota danger"></div>
-      <a href="https://wa.me/584141916377?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="animation: none; margin-top: 12px;">💬 ESCRIBIR A SOPORTE</a>
+      <a href="https://wa.me/584228887089?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="animation: none; margin-top: 12px;">💬 ESCRIBIR A SOPORTE</a>
       <button class="btn-cerrar-dark" style="margin-top: 12px;" onclick="cerrarModalNoEncontrado()">ENTENDIDO</button>
     </div>
   </div>
@@ -719,7 +719,7 @@
       <div class="modal-nota warning">
         ⏳ <strong>No te preocupes:</strong> Tu recarga se completará automáticamente en un lapso de <strong>1 a 5 minutos</strong>. Puedes cerrar esta ventana.
       </div>
-      <a href="https://wa.me/584141916377?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="animation: none; margin-top: 12px;">💬 ESCRIBIR A SOPORTE</a>
+      <a href="https://wa.me/584228887089?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="animation: none; margin-top: 12px;">💬 ESCRIBIR A SOPORTE</a>
       <a href="index.html" class="btn-volver-inicio" style="background: #334155;">ENTENDIDO, VOLVER AL INICIO</a>
     </div>
   </div>
@@ -912,7 +912,7 @@
   </footer>
 
   <!-- Soporte oficial por WhatsApp, siempre visible -->
-  <a href="https://wa.me/584141916377?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="whatsapp-soporte" aria-label="Escribir a Soporte por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg></a>
+  <a href="https://wa.me/584228887089?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" rel="noopener noreferrer" class="whatsapp-soporte" aria-label="Escribir a Soporte por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg></a>
 
   <!-- Barra de compra fija inferior -->
   <div class="sticky-cta" id="stickyCta">
@@ -962,7 +962,7 @@
       </div>
       <div class="chat-rate-limit-info" id="rateLimitInfo">Mensajes disponibles: 5 / 5</div>
       <div id="whatsappEscalateContainer" style="display: none;">
-        <a href="https://wa.me/584141916377?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" class="btn-whatsapp-redirect">
+        <a href="https://wa.me/584228887089?text=Hola%20Level%20Up,%20necesito%20ayuda%20con%20mi%20recarga." target="_blank" class="btn-whatsapp-redirect">
           💬 Hablar con Soporte Humano (WhatsApp)
         </a>
       </div>
@@ -1562,7 +1562,7 @@
       const notaWhatsApp = document.getElementById('notaWhatsAppInsuficiente');
       if (!complemento) {
         bloque.style.display = 'none';
-        notaWhatsApp.innerHTML = 'Para resolver esto rápidamente, haz clic en el botón de abajo y envíanos un mensaje a nuestro WhatsApp oficial <strong>0414-1916377</strong>.';
+        notaWhatsApp.innerHTML = 'Para resolver esto rápidamente, haz clic en el botón de abajo y envíanos un mensaje a nuestro WhatsApp oficial <strong>0422-8887089</strong>.';
         return;
       }
       const dato = (etiqueta, valor, campo) => `<div class="bank-row">${etiqueta}: <span class="bank-value">${escaparHtml(valor)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('${campo}', this)" aria-label="Copiar ${etiqueta.toLowerCase()}">📋</button></div>`;
@@ -1574,7 +1574,7 @@
         `Tienes ${complemento.horas || 48} horas. Si el nuevo pago tampoco alcanza, podrás completar otra vez (hasta 4 pagos en total).`;
       document.getElementById('inputRefCompletar').value = '';
       PagoPendiente.limpiarCaptura();
-      notaWhatsApp.innerHTML = '¿Necesitas ayuda? Escríbenos a nuestro WhatsApp oficial <strong>0414-1916377</strong>.';
+      notaWhatsApp.innerHTML = '¿Necesitas ayuda? Escríbenos a nuestro WhatsApp oficial <strong>0422-8887089</strong>.';
       bloque.style.display = 'block';
     }
 

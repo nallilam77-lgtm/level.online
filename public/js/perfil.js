@@ -17,7 +17,7 @@
     en_revision: 'En revisión', problema: 'Con problema', reembolsado: 'Reembolsada',
   };
   const ABIERTOS = ['pendiente', 'en_proceso', 'incompleto'];
-  const WHATSAPP = '584141916377';
+  const WHATSAPP = '584228887089';
   const MAX_RECARGAS = 50;
 
   let cliente = null;
