@@ -1,9 +1,9 @@
 // =========================================================================
 // MINI CHAT DE SOPORTE (desde 2026-12-06)
 // El botón de soporte de la página abre este chat en vez de wa.me. Requiere sesión de Google:
-// sin sesión muestra "Entrar con Google" y vuelve a la misma página (perfil.js, entrar=1).
-// Historial y respuestas en Supabase (tabla soporte_mensajes, supabase/soporte.sql); la IA y las
-// respuestas del administrador pasan por /api/ia-soporte con el token de la sesión.
+// sin sesión guardada muestra "Entrar con Google" y vuelve a la misma página (perfil.js, entrar=1).
+// Con sesión, la IA responde lo que sabe; los mensajes y respuestas quedan en Supabase
+// (tabla soporte_mensajes, supabase/soporte.sql) y pasan por /api/ia-soporte con el token.
 // El chat de ventas que ya tenían las tiendas NO se toca.
 // =========================================================================
 (function () {
@@ -12,10 +12,15 @@
     freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
     fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
   };
+  const ESTADO_PEDIDO = {
+    pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Entregada', incompleto: 'Pago incompleto',
+    en_revision: 'En revisión', problema: 'Con problema', reembolsado: 'Reembolsada',
+  };
   let panel = null;
   let temporizador = null;
   let enviando = false;
   let cargandoHistorial = false;
+  let pedidoElegido = '';
 
   const $ = (id) => document.getElementById(id);
   const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,7 +40,7 @@
   async function sesion() {
     if (!window.Sesion) {
       try { sessionStorage.setItem('levelup_telefono_despues', '1'); } catch (e) { /* sin almacenamiento */ }
-      await cargarScript('/js/sesion.js?v=6');
+      try { await cargarScript('/js/sesion.js?v=6'); } catch (e) { return null; }
     }
     return window.Sesion || null;
   }
@@ -101,7 +106,7 @@
         </button>
       </div>
       <div class="soporte-login" id="soporteLogin" hidden>
-        <p>El soporte ya no va por WhatsApp: escribe aquí desde tu cuenta y te contestamos en esta ventana.</p>
+        <p>Entra con tu cuenta para usar el chat de soporte. Así vemos tus pedidos y te respondemos aquí mismo.</p>
         <a class="soporte-entrar" id="soporteEntrar" href="${enlaceEntrar()}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
           Entrar con Google
@@ -109,6 +114,10 @@
       </div>
       <div class="soporte-cuerpo" id="soporteCuerpo" hidden>
         <div class="soporte-mensajes" id="soporteMensajes" role="log" aria-live="polite"></div>
+        <div class="soporte-pedidos" id="soportePedidos" hidden>
+          <p class="soporte-pedidos-titulo">¿Con cuál pedido necesitas ayuda?</p>
+          <div class="soporte-pedidos-lista" id="soportePedidosLista"></div>
+        </div>
         <form class="soporte-form" id="soporteForm">
           <input class="soporte-input" id="soporteInput" maxlength="1000" autocomplete="off" placeholder="Escribe tu duda…" aria-label="Mensaje de soporte">
           <button type="submit" class="soporte-enviar" id="soporteEnviar" aria-label="Enviar mensaje">
@@ -156,22 +165,71 @@
     if (mensajes) mensajes.scrollTop = mensajes.scrollHeight;
   }
 
+  // Renueva el token de la sesión guardada (si Supabase tarda o el token venció justo ahora)
+  async function renovarToken(S, forzar) {
+    try {
+      const c = await S.cliente();
+      if (!c) return '';
+      const r = forzar ? await c.auth.refreshSession() : await c.auth.getSession();
+      return r?.data?.session?.access_token || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // Token para hablar con el servidor.
+  // null = no hay sesión guardada (hay que entrar). '' = hay sesión pero todavía no se pudo leer el token.
+  async function tokenSesion() {
+    const S = await sesion();
+    if (!S || !S.hay()) return null;
+    const token = await S.token();
+    return token || renovarToken(S, false);
+  }
+
+  // Llamada al endpoint con la sesión actual. Un 401 renueva el token una vez antes de rendirse.
+  // Resultado: { sinSesion } | { sinConexion } | { ok, datos }
+  async function llamar(cuerpo) {
+    for (let intento = 0; intento < 2; intento++) {
+      const token = await tokenSesion();
+      if (token === null) return { sinSesion: true };
+      if (!token) return { sinConexion: true };
+      let respuesta;
+      try {
+        respuesta = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ soporte: true, ...cuerpo }),
+        });
+      } catch (e) {
+        return { sinConexion: true };
+      }
+      if (respuesta.status === 401) {
+        if (intento === 0 && window.Sesion) {
+          const nuevo = await renovarToken(window.Sesion, true);
+          if (nuevo) continue;
+        }
+        return { sinSesion: true };
+      }
+      const datos = await respuesta.json().catch(() => ({}));
+      return { ok: respuesta.ok && datos.status === 'success', datos };
+    }
+    return { sinConexion: true };
+  }
+
   async function cargarMensajes(silencioso = false) {
     if (cargandoHistorial || !panel || panel.hidden || $('soporteCuerpo').hidden) return;
-    const S = await sesion();
-    const token = S ? await S.token() : '';
-    if (!token) { mostrarLogin(); return; }
     cargandoHistorial = true;
     try {
-      const respuesta = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ soporte: true, accion: 'historial' }),
-      });
-      if (respuesta.status === 401) { mostrarLogin(); return; }
-      const datos = await respuesta.json();
-      if (!respuesta.ok || datos.status !== 'success') throw new Error(datos.respuesta || 'Error');
-      const lista = Array.isArray(datos.mensajes) ? datos.mensajes : [];
+      const r = await llamar({ accion: 'historial' });
+      if (r.sinSesion) { mostrarLogin(); return; }
+      if (!r.ok) {
+        if (!silencioso) {
+          $('soporteMensajes').append(burbuja({ autor: 'ia', texto: 'No pudimos cargar el chat. Intenta de nuevo en unos minutos.', clase: 'soporte-escribiendo' }));
+          bajar();
+        }
+        return;
+      }
+      const lista = Array.isArray(r.datos.mensajes) ? r.datos.mensajes : [];
       const contenedor = $('soporteMensajes');
       contenedor.replaceChildren();
       if (!lista.length) {
@@ -188,15 +246,53 @@
         })));
       }
       bajar();
-    } catch (error) {
-      if (!silencioso) {
-        const contenedor = $('soporteMensajes');
-        contenedor.append(burbuja({ autor: 'ia', texto: 'No pudimos cargar el chat. Intenta de nuevo en unos minutos.', clase: 'soporte-escribiendo' }));
-        bajar();
-      }
     } finally {
       cargandoHistorial = false;
     }
+  }
+
+  function marcarElegido() {
+    document.querySelectorAll('.soporte-pedido').forEach((b) => b.classList.remove('soporte-pedido--elegido'));
+  }
+
+  async function cargarPedidos() {
+    const contenedor = $('soportePedidos');
+    if (!contenedor || !panel || panel.hidden || $('soporteCuerpo').hidden) return;
+    const r = await llamar({ accion: 'pedidos' });
+    const pedidos = r.ok && Array.isArray(r.datos.pedidos) ? r.datos.pedidos : [];
+    const lista = $('soportePedidosLista');
+    lista.replaceChildren();
+    if (!pedidos.length) { contenedor.hidden = true; return; }
+    pedidos.forEach((p) => {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'soporte-pedido';
+      boton.dataset.id = String(p.id_pedido || '');
+      boton.innerHTML = `<strong>${escapar(p.paquete)}</strong><small>${escapar(ESTADO_PEDIDO[p.estado] || p.estado)}</small>`;
+      boton.addEventListener('click', () => elegirPedido(p));
+      lista.append(boton);
+    });
+    const otro = document.createElement('button');
+    otro.type = 'button';
+    otro.className = 'soporte-pedido soporte-pedido--otro';
+    otro.textContent = 'Otro problema';
+    otro.addEventListener('click', () => {
+      pedidoElegido = '';
+      marcarElegido();
+      $('soporteInput').focus({ preventScroll: true });
+    });
+    lista.append(otro);
+    contenedor.hidden = false;
+  }
+
+  function elegirPedido(p) {
+    pedidoElegido = String(p.id_pedido || '');
+    marcarElegido();
+    const boton = document.querySelector(`.soporte-pedido[data-id="${CSS.escape(pedidoElegido)}"]`);
+    if (boton) boton.classList.add('soporte-pedido--elegido');
+    const entrada = $('soporteInput');
+    entrada.value = `Tengo un problema con mi pedido de ${p.paquete}`;
+    entrada.focus({ preventScroll: true });
   }
 
   async function abrir() {
@@ -205,13 +301,13 @@
     document.body.classList.add('soporte-abierto');
     // Si venía del chat de ventas de una tienda, se cierra para que no haya dos ventanas a la vez
     if (typeof window.toggleChatModal === 'function' && document.getElementById('chatModalWindow')?.classList.contains('active')) window.toggleChatModal();
-    let S = window.Sesion || null;
-    try { S = await sesion(); } catch (e) { /* sin sesión disponible */ }
-    const datos = S ? S.datos() : null;
-    const token = datos ? await S.token() : '';
-    if (!datos || !token) { mostrarLogin(); return; }
+    const S = await sesion();
+    if (!S || !S.hay()) { mostrarLogin(); return; }
     mostrarChat();
+    pedidoElegido = '';
+    marcarElegido();
     await cargarMensajes();
+    await cargarPedidos();
     if (temporizador) clearInterval(temporizador);
     temporizador = setInterval(() => {
       if (!panel || panel.hidden || document.visibilityState !== 'visible' || enviando) return;
@@ -233,10 +329,6 @@
     const mensaje = entrada.value.trim();
     if (!mensaje) return;
 
-    const S = await sesion();
-    const token = S ? await S.token() : '';
-    if (!token) { mostrarLogin(); return; }
-
     enviando = true;
     entrada.disabled = true;
     $('soporteEnviar').disabled = true;
@@ -249,22 +341,17 @@
     bajar();
 
     try {
-      const respuesta = await fetch(API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({
-          soporte: true, mensaje, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
-        }),
+      const r = await llamar({
+        mensaje, pedido: pedidoElegido, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
       });
-      if (respuesta.status === 401) { escribiendo.remove(); mostrarLogin(); return; }
-      const datos = await respuesta.json();
-      if (!respuesta.ok || datos.status !== 'success') throw new Error(datos.respuesta || 'Error');
       escribiendo.remove();
-      contenedor.append(burbuja({ autor: 'ia', texto: datos.respuesta, clase: 'soporte-burbuja--asistente' }));
-      bajar();
-    } catch (error) {
-      escribiendo.remove();
-      contenedor.append(burbuja({ autor: 'ia', texto: 'No pudimos enviar tu mensaje. Intenta de nuevo en unos minutos.', clase: 'soporte-escribiendo' }));
+      if (r.sinSesion) { mostrarLogin(); return; }
+      if (r.ok) {
+        contenedor.append(burbuja({ autor: 'ia', texto: r.datos.respuesta, clase: 'soporte-burbuja--asistente' }));
+      } else {
+        const texto = r.datos?.respuesta || 'No pudimos enviar tu mensaje. Intenta de nuevo en unos minutos.';
+        contenedor.append(burbuja({ autor: 'ia', texto, clase: 'soporte-escribiendo' }));
+      }
       bajar();
     } finally {
       enviando = false;

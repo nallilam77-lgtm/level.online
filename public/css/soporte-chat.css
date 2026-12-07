@@ -21,7 +21,7 @@
   width: min(380px, calc(100vw - 24px));
   max-height: min(560px, 72vh);
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   border: 1px solid var(--soporte-borde);
   border-radius: 18px;
@@ -33,7 +33,11 @@
   font-family: 'Poppins', sans-serif;
 }
 
-.soporte-chat[hidden] { display: none; }
+/* Que el atributo hidden siempre oculte (las reglas de display de abajo lo anulaban y se veía el login con sesión) */
+.soporte-chat [hidden] { display: none !important; }
+.soporte-chat *, .soporte-chat *::before, .soporte-chat *::after { box-sizing: border-box; }
+.soporte-chat button, .soporte-chat input { font: inherit; }
+.soporte-chat[hidden] { display: none !important; }
 
 /* Con el chat abierto, el botón que lo abrió se esconde (no hace falta verlo dos veces) */
 body.soporte-abierto .whatsapp-float,
@@ -61,13 +65,14 @@ body.pagina-juego--ia .soporte-chat {
 }
 
 @media (max-width: 480px) {
-  .soporte-chat {
+  .soporte-chat,
+  body.pagina-juego .soporte-chat,
+  body.pagina-juego--ia .soporte-chat {
     left: 10px;
     right: 10px;
     width: auto;
     max-height: 74vh;
   }
-  body.pagina-juego .soporte-chat { left: 10px; right: 10px; width: auto; }
 }
 
 .soporte-cabecera {
@@ -140,7 +145,7 @@ body.pagina-juego--ia .soporte-chat {
 .soporte-cuerpo {
   min-height: 0;
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
 .soporte-mensajes {
@@ -217,6 +222,71 @@ body.pagina-juego--ia .soporte-chat {
   border-color: rgba(34, 211, 238, 0.25);
 }
 
+.soporte-pedidos {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--soporte-borde);
+  background: rgba(11, 17, 32, 0.96);
+}
+
+.soporte-pedidos[hidden] { display: none; }
+
+.soporte-pedidos-titulo {
+  margin: 0;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--soporte-tenue);
+}
+
+.soporte-pedidos-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.soporte-pedido {
+  min-height: 48px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--soporte-borde);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.95);
+  color: var(--soporte-texto);
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.soporte-pedido strong { font-size: 12px; font-weight: 800; }
+.soporte-pedido small { color: var(--soporte-tenue); font-size: 11px; }
+
+.soporte-pedido:hover,
+.soporte-pedido:focus-visible {
+  border-color: var(--soporte-cian);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.25);
+  outline: none;
+}
+
+.soporte-pedido--elegido {
+  border-color: var(--soporte-neon);
+  box-shadow: 0 0 18px rgba(57, 255, 20, 0.25);
+}
+
+.soporte-pedido--otro {
+  grid-column: 1 / -1;
+  justify-content: center;
+  text-align: center;
+  color: var(--soporte-cian);
+  border-style: dashed;
+}
+
 .soporte-login {
   display: grid;
   gap: 12px;
@@ -246,6 +316,9 @@ body.pagina-juego--ia .soporte-chat {
   text-transform: uppercase;
   transition: box-shadow 200ms ease, transform 200ms ease;
 }
+
+.soporte-entrar svg { width: 20px; height: 20px; flex: none; }
+.soporte-entrar { white-space: nowrap; }
 
 .soporte-entrar:hover,
 .soporte-entrar:focus-visible {
