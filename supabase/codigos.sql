@@ -214,6 +214,37 @@ declare
   v_bs numeric;
   v_usd numeric;
 begin
+  -- Si un pedido contado deja de estar entregado (p. ej. se reembolsa o se marca con problema),
+  -- retira sus contadores y la comisión pendiente; no intenta recuperar pagos ya registrados.
+  if tg_op = 'UPDATE' then
+    if old.codigo_contado and old.estado = 'completado' and new.estado is distinct from 'completado' then
+      begin
+        select creador into v_creador from codigos where codigo = old.codigo_descuento;
+        if found then
+          v_usd := coalesce(old.comision_usd, 0);
+          v_bs := case when old.comision_usd is null and v_creador is not null and coalesce(old.precio, 0) > 0
+            then round(old.precio * codigos_porcentaje_creador() / 100, 2) else 0 end;
+          perform set_config('levelup.codigos_reversion', 'on', true);
+          update codigos set
+            usos = greatest(0, usos - 1),
+            ventas_bs = greatest(0, ventas_bs - coalesce(old.precio, 0)),
+            comision_usd = greatest(0, comision_usd - v_usd),
+            pendiente_usd = least(pendiente_usd, greatest(
+              0, comision_usd - v_usd
+                - coalesce((select sum(monto_usd) from codigos_pagos where codigo = old.codigo_descuento), 0)
+            )),
+            por_convertir_bs = greatest(0, por_convertir_bs - v_bs)
+          where codigo = old.codigo_descuento;
+        end if;
+        update recargas set codigo_contado = false, comision_usd = null
+         where id_pedido = old.id_pedido and codigo_contado;
+      exception when others then
+        raise warning 'codigos_contar_venta: no se pudo revertir (%) : %', old.id_pedido, sqlerrm;
+      end;
+      return null;
+    end if;
+  end if;
+
   if new.codigo_descuento is null or new.codigo_contado or new.estado is distinct from 'completado' then
     return null;
   end if;
@@ -248,8 +279,13 @@ end;
 $$;
 revoke execute on function public.codigos_contar_venta() from public, anon, authenticated;
 drop trigger if exists codigos_contar_venta on public.recargas;
-create trigger codigos_contar_venta after insert or update of estado, codigo_descuento on public.recargas
+drop trigger if exists codigos_contar_venta_insert on public.recargas;
+drop trigger if exists codigos_contar_venta_update on public.recargas;
+create trigger codigos_contar_venta_insert after insert on public.recargas
   for each row when (new.codigo_descuento is not null and not new.codigo_contado)
+  execute function public.codigos_contar_venta();
+create trigger codigos_contar_venta_update after update of estado, codigo_descuento on public.recargas
+  for each row when (new.codigo_descuento is not null and (not new.codigo_contado or old.codigo_contado))
   execute function public.codigos_contar_venta();
 
 -- ---------------------------------------------------------------------

@@ -28,6 +28,7 @@ create table if not exists public.pagos_solicitudes (
   resuelto    timestamptz,
   id_pedido   text,                           -- el pedido "pendiente" en recargas (la recarga se repite con este id)
   usuario     uuid,                           -- la cuenta de Level Up del cliente (si tenía sesión)
+  resuelto_por uuid,                          -- administrador autenticado que hizo la última acción (auditoría)
   ip          text,                           -- para los límites de intentos al repetir la recarga
   datos       text,                           -- la petición de la tienda CIFRADA (api/_lib/cifrado.js); se borra al repetir
   recargada   timestamptz                     -- cuándo Vercel repitió la recarga (una sola vez)
@@ -35,6 +36,7 @@ create table if not exists public.pagos_solicitudes (
 -- Si la tabla ya existía de una versión anterior de este archivo
 alter table public.pagos_solicitudes add column if not exists id_pedido text;
 alter table public.pagos_solicitudes add column if not exists usuario uuid;
+alter table public.pagos_solicitudes add column if not exists resuelto_por uuid;
 alter table public.pagos_solicitudes add column if not exists ip text;
 alter table public.pagos_solicitudes add column if not exists datos text;
 alter table public.pagos_solicitudes add column if not exists recargada timestamptz;

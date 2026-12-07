@@ -115,6 +115,7 @@
     // Minijuego: el ranking y las fichas por partida / Bs por ficha (vienen con admin_precios)
     if (b.dataset.seccion === 'juego') { cargarJuego(); cargarPrecios().catch(() => {}); }
     if (b.dataset.seccion === 'espacio') cargarEspacio();
+    if (b.dataset.seccion === 'operaciones') cargarOperaciones();
     if (b.dataset.seccion === 'cuentas') cargarCuentas();
     if (b.dataset.seccion === 'soporte') cargarSoporte().catch(() => {});
     if (b.dataset.seccion === 'creadores') { cargarCodigos(); cargarInscripciones(); }
@@ -432,7 +433,7 @@
   setInterval(() => { if (cliente && document.visibilityState === 'visible') cargarAlarma().catch(() => {}); }, 60000);
 
   // ---------------------------------------------------------------- vigilante (supabase/vigilante.sql)
-  const ICONO_ALERTA = { pago_libre: '💸', usado_a_mano: '✋', pago_sin_recarga: '❗', cobro_trabado: '⏸️', doble: '⚠️', revision: '🔧', en_proceso: '⏳', esperando: '🕐' };
+  const ICONO_ALERTA = { pago_libre: '💸', usado_a_mano: '✋', pago_sin_recarga: '❗', cobro_trabado: '⏸️', doble: '⚠️', revision: '🔧', en_proceso: '⏳', esperando: '🕐', referencias: '🛡️', comision_no_entregada: '💰', riesgo_creador: '⚠️' };
   async function cargarVigilante() {
     const { data, error } = await cliente.rpc('admin_alertas', { p_vistas: false });
     const lista = $('listaVigilante');
@@ -465,6 +466,133 @@
     cargarVigilante();
   });
   setInterval(() => { if (cliente && document.visibilityState === 'visible') cargarVigilante().catch(() => {}); }, 60000);
+
+  // ---------------------------------------------------------------- control operativo, conciliación y auditoría (supabase/operaciones_admin.sql)
+  const ETIQUETA_SALUD = {
+    ok: ['En orden', 'etiqueta--completado'],
+    info: ['Activo', 'etiqueta--pendiente'],
+    aviso: ['Revisar', 'etiqueta--pendiente'],
+    error: ['Atención', 'etiqueta--problema'],
+  };
+  const ETIQUETA_HALLAZGO = {
+    error: ['Urgente', 'etiqueta--problema'],
+    aviso: ['Revisar', 'etiqueta--pendiente'],
+  };
+  const ACCIONES_AUDITORIA = {
+    cambio_estado_solicitud: 'Cambio en solicitud de pago',
+    cambio_estado_recarga: 'Cambio de estado de recarga',
+    pago_creador: 'Pago a creador',
+    cambio_codigo_creador: 'Cambio de código de creador',
+  };
+
+  function pintarSalud(data) {
+    const lista = $('listaSalud');
+    lista.replaceChildren();
+    for (const check of data?.checks || []) {
+      const [etiqueta, clase] = ETIQUETA_SALUD[check.estado] || ['Revisar', 'etiqueta--pendiente'];
+      const { li, cuerpo } = filaCompacta({
+        clave: `salud:${check.clave}`, hora: horaCorta(data.revisado), titulo: check.titulo,
+        monto: '', etiqueta, claseEtiqueta: clase, abrir: check.estado === 'error' || check.estado === 'aviso',
+      });
+      cuerpo.append(el('span', '', check.detalle || ''));
+      lista.append(li);
+    }
+    if (!lista.children.length) lista.append(el('li', 'vacio', 'No llegaron comprobaciones de salud.'));
+  }
+
+  function pintarConciliacion(data) {
+    const resumen = data?.resumen || {};
+    $('opPedidos').textContent = Number(resumen.pedidos || 0).toLocaleString('es-VE');
+    $('opEntregadas').textContent = Number(resumen.entregadas || 0).toLocaleString('es-VE');
+    $('opVentasBs').textContent = `${bs(resumen.ventasBs)} Bs`;
+    $('opComisionUsd').textContent = dolares(resumen.comisionUsdRegistrada);
+    $('notaConciliacionResumen').textContent =
+      `Pagos recibidos en el periodo: ${Number(resumen.pagosRecibidos || 0).toLocaleString('es-VE')} (${bs(resumen.montoPagosBs)} Bs). `
+      + `Solicitudes pendientes: ${Number(resumen.solicitudesPendientes || 0).toLocaleString('es-VE')}. `
+      + `Comisión creador pendiente: ${dolares(resumen.comisionesPendientesUsd)} · pagada históricamente: ${dolares(resumen.comisionesPagadasUsd)}.`;
+
+    const lista = $('listaConciliacion');
+    lista.replaceChildren();
+    const hallazgos = Array.isArray(data?.hallazgos) ? data.hallazgos : [];
+    if (!hallazgos.length) {
+      lista.append(el('li', 'vacio', '✅ Sin diferencias detectadas en este periodo.'));
+      return;
+    }
+    for (const h of hallazgos) {
+      const [etiqueta, clase] = ETIQUETA_HALLAZGO[h.nivel] || ['Revisar', 'etiqueta--pendiente'];
+      const { li, cuerpo } = filaCompacta({
+        clave: `conciliacion:${h.tipo}:${h.creado}`, hora: horaCorta(h.creado), titulo: h.titulo,
+        monto: '', etiqueta, claseEtiqueta: clase, abrir: h.nivel === 'error',
+      });
+      cuerpo.append(el('span', '', h.detalle || ''));
+      lista.append(li);
+    }
+  }
+
+  function pintarAuditoria(data) {
+    const lista = $('listaAuditoria');
+    lista.replaceChildren();
+    const eventos = Array.isArray(data) ? data : [];
+    if (!eventos.length) {
+      lista.append(el('li', 'vacio', 'Todavía no hay acciones importantes registradas.'));
+      return;
+    }
+    for (const a of eventos) {
+      const { li, cuerpo } = filaCompacta({
+        clave: `auditoria:${a.id}`, hora: horaCorta(a.creado),
+        titulo: `${ACCIONES_AUDITORIA[a.accion] || a.accion} · ${a.entidadId || ''}`,
+        monto: '', etiqueta: a.actor || a.rol || 'Sistema', claseEtiqueta: 'etiqueta--pendiente',
+      });
+      const detalle = a.detalle && typeof a.detalle === 'object' ? JSON.stringify(a.detalle) : '';
+      cuerpo.append(el('span', '', detalle));
+      lista.append(li);
+    }
+  }
+
+  async function cargarOperaciones() {
+    $('listaSalud').replaceChildren(el('li', 'vacio', 'Revisando…'));
+    $('listaConciliacion').replaceChildren(el('li', 'vacio', 'Conciliando…'));
+    $('listaAuditoria').replaceChildren(el('li', 'vacio', 'Cargando auditoría…'));
+    const dias = Number($('periodoConciliacion').value) || 1;
+    const [salud, conciliacion, auditoria, version, preciosVercel] = await Promise.all([
+      cliente.rpc('admin_operaciones_salud'),
+      cliente.rpc('admin_conciliacion', { p_dias: dias }),
+      cliente.rpc('admin_operaciones_auditoria', { p_limite: 50 }),
+      fetch('/api/version', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch('/api/juego?juego=freefire&accion=precios', { cache: 'no-store' }).then(async (r) => ({
+        ok: r.ok, data: await r.json().catch(() => ({})),
+      })).catch(() => ({ ok: false, data: {} })),
+    ]);
+
+    if (salud.error) $('listaSalud').replaceChildren(el('li', 'vacio', 'No se pudo leer. Ejecuta supabase/operaciones_admin.sql en Supabase.'));
+    else {
+      const catalogo = Array.isArray(preciosVercel.data?.catalogo) ? preciosVercel.data.catalogo : [];
+      const preciosOk = preciosVercel.ok && preciosVercel.data?.status === 'success' && catalogo.length > 0;
+      pintarSalud({
+        ...salud.data,
+        checks: [
+          ...(salud.data?.checks || []),
+          {
+            clave: 'vercel_precios',
+            estado: preciosOk ? 'ok' : 'error',
+            titulo: 'Vercel → Supabase (precios Free Fire)',
+            detalle: preciosOk ? `La tienda respondió y entregó ${catalogo.length} paquete(s).` : 'El endpoint de precios no respondió correctamente; revisa los Logs de Vercel.',
+          },
+        ],
+      });
+    }
+    if (conciliacion.error) $('listaConciliacion').replaceChildren(el('li', 'vacio', 'No se pudo conciliar. Revisa que la migración esté instalada.'));
+    else pintarConciliacion(conciliacion.data);
+    if (auditoria.error) $('listaAuditoria').replaceChildren(el('li', 'vacio', 'No se pudo cargar la auditoría.'));
+    else pintarAuditoria(auditoria.data);
+    $('opVersion').textContent = version?.version
+      ? `Vercel activo: ${String(version.version).slice(0, 12)} · revisado ${fecha(salud.data?.revisado)}`
+      : 'No se pudo confirmar la versión activa de Vercel.';
+  }
+  $('actualizarOperaciones').addEventListener('click', () => cargarOperaciones().catch(() => {
+    $('listaSalud').replaceChildren(el('li', 'vacio', 'No se pudo completar la revisión. Intenta de nuevo.'));
+  }));
+  $('periodoConciliacion').addEventListener('change', () => cargarOperaciones().catch(() => {}));
 
   // Avisos del vigilante en este equipo (Web Push; sw.js los muestra). Misma suscripción que la Arena.
   const base64aBytes = (b64) => Uint8Array.from(atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

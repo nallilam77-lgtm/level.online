@@ -14,7 +14,14 @@ import { avisar } from './push.js';
 export async function vigilar() {
   if (!supabaseActivo()) return 0;
   try {
-    const r = await rpc('vigilante_revisar', {});
+    let r;
+    try {
+      r = await rpc('vigilante_pendientes_notificar', {});
+    } catch (error) {
+      // Despliegue seguro por etapas: conserva el vigilante antiguo hasta correr operaciones_admin.sql.
+      if (!/Supabase 404|PGRST202/.test(error.message)) throw error;
+      r = await rpc('vigilante_revisar', {});
+    }
     const nuevas = Array.isArray(r?.nuevas) ? r.nuevas : [];
     const admins = Array.isArray(r?.admins) ? r.admins : [];
     if (!nuevas.length || !admins.length) return nuevas.length;

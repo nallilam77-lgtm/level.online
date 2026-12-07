@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=84" defer></script>
+  <script src="/js/admin.js?v=85" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -78,6 +78,7 @@
           <span class="grupo-nombre" aria-hidden="true">Sistema</span>
           <div class="grupo-botones">
             <button type="button" role="tab" data-seccion="ajustes" aria-selected="false">Ajustes</button>
+            <button type="button" role="tab" data-seccion="operaciones" aria-selected="false">Control</button>
             <button type="button" role="tab" data-seccion="espacio" aria-selected="false">Supabase</button>
           </div>
         </div>
@@ -893,6 +894,43 @@
           </form>
           <p class="nota"><strong>Apagado</strong>: Free Fire, Blood Strike y Mobile Legends ya no escriben en sus hojas ("finalizados", "errores", "Descuentos", "fazer_card"). Todo sigue guardado en Supabase: ventas en <strong>Pedidos</strong> (con <strong>Descargar Excel</strong>), problemas en <strong>Revisión</strong> y códigos en <strong>Creadores</strong>. Roblox, las tiendas manuales y la ruleta siguen con su hoja.</p>
           <p class="mensaje-form" id="mensajeHojas" role="status"></p>
+        </div>
+      </section>
+
+      <!-- CONTROL OPERATIVO: salud, conciliación de solo lectura y auditoría -->
+      <section class="seccion" id="seccion-operaciones" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Salud de la tienda</h2>
+            <button type="button" class="btn-ver" id="actualizarOperaciones">Revisar ahora</button>
+          </div>
+          <p class="nota">Comprueba catálogo, precios, colas, referencias sospechosas y despliegue. Los avisos no cambian pedidos ni saldos automáticamente.</p>
+          <div class="kpis">
+            <div class="kpi"><small>Pedidos del periodo</small><strong id="opPedidos">–</strong></div>
+            <div class="kpi"><small>Entregadas</small><strong id="opEntregadas">–</strong></div>
+            <div class="kpi"><small>Ventas entregadas (Bs)</small><strong id="opVentasBs">–</strong></div>
+            <div class="kpi"><small>Comisión registrada (USD)</small><strong id="opComisionUsd">–</strong></div>
+          </div>
+          <p class="nota" id="opVersion">Despliegue de Vercel: revisando…</p>
+          <ul class="pedidos" id="listaSalud"><li class="vacio">Cargando…</li></ul>
+        </div>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Conciliación</h2>
+            <select id="periodoConciliacion" aria-label="Periodo de conciliación">
+              <option value="1">Hoy</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="30">Últimos 30 días</option>
+            </select>
+          </div>
+          <p class="nota" id="notaConciliacionResumen"></p>
+          <p class="nota">Señala comisiones en pedidos no entregados, entregas sin contar, pagos trabados y solicitudes atrasadas. Revisa cada hallazgo antes de corregirlo.</p>
+          <ul class="pedidos" id="listaConciliacion"><li class="vacio">Cargando…</li></ul>
+        </div>
+        <div class="tarjeta">
+          <h2>Actividad y auditoría</h2>
+          <p class="nota">Cambios de estado de pagos y recargas, cambios de códigos y pagos a creadores. Se guardan datos mínimos; no se registran referencias completas, IP ni contraseñas.</p>
+          <ul class="pedidos" id="listaAuditoria"><li class="vacio">Cargando…</li></ul>
         </div>
       </section>
 

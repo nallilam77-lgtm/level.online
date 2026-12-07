@@ -26,7 +26,8 @@ create table if not exists public.alertas (
   titulo   text not null,
   detalle  text,
   creada   timestamptz not null default now(),
-  vista    timestamptz
+  vista    timestamptz,
+  notificada timestamptz
 );
 create index if not exists alertas_sin_ver on public.alertas (creada desc) where vista is null;
 alter table public.alertas enable row level security;

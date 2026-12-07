@@ -17,7 +17,7 @@
 // Nunca se aprueba nada solo: sin el administrador, la solicitud se queda pendiente.
 import { randomUUID } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
-import { supabaseActivo, guardar, leer, leerDonde, actualizar, borrar, esAdminToken } from './supabase.js';
+import { supabaseActivo, guardar, leer, leerDonde, actualizar, borrar, esAdminToken, usuarioDelToken } from './supabase.js';
 import { conCache } from './externo.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { tokenDe, datosDeLaRecarga, marcarSolicitudPago, guardarPorVerificar, conHistorial } from './historial.js';
@@ -216,7 +216,9 @@ async function repetirRecarga(id) {
 export async function solicitudResolver(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido' });
-  if (!(await esAdminToken(tokenDe(req)))) return res.status(403).json({ status: 'error', message: 'Solo el administrador.' });
+  const tokenAdmin = tokenDe(req);
+  if (!(await esAdminToken(tokenAdmin))) return res.status(403).json({ status: 'error', message: 'Solo el administrador.' });
+  const actorAdmin = await usuarioDelToken(tokenAdmin);
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   const id = String(b.id || '');
   const accion = String(b.accion || '');
@@ -230,7 +232,7 @@ export async function solicitudResolver(req, res) {
     return res.status(503).json({ status: 'error', message: 'No se pudo leer. Intenta de nuevo.' });
   }
   if (!fila) return res.status(404).json({ status: 'error', message: 'Esa solicitud ya no existe.' });
-  if (accion === 'deshacer') return deshacerRechazo(req, res, fila, b);
+  if (accion === 'deshacer') return deshacerRechazo(req, res, fila, b, actorAdmin);
   if (fila.estado !== 'pendiente') return res.status(409).json({ status: 'error', message: `Esa solicitud ya está ${fila.estado}.` });
   const ahora = new Date().toISOString();
   const soloPendiente = `id=eq.${id}&estado=eq.pendiente`;
@@ -242,7 +244,7 @@ export async function solicitudResolver(req, res) {
     if (motivo.length < 5) return res.status(400).json({ status: 'error', message: 'Escribe el motivo del rechazo (lo verá el cliente).' });
     try {
       // La petición cifrada se queda (se borra con las resueltas, a los 7 días): "↩️ Me equivoqué" la devuelve a pendiente
-      const cambiadas = await actualizar('pagos_solicitudes', soloPendiente, { estado: 'rechazado', resuelto: ahora, nota: motivo }, 'id');
+       const cambiadas = await actualizar('pagos_solicitudes', soloPendiente, { estado: 'rechazado', resuelto: ahora, resuelto_por: actorAdmin, nota: motivo }, 'id');
       if (!cambiadas?.length) return res.status(409).json({ status: 'error', message: 'Esa solicitud ya no está pendiente.' });
       // El pedido que veía el cliente como "Recibido" pasa a "Con problema" (le dice que escriba)
       if (pedido) {
@@ -296,7 +298,7 @@ export async function solicitudResolver(req, res) {
   // Primero se "toma" la solicitud (solo si sigue pendiente: dos clics no aprueban dos veces); después el pago
   let tomada;
   try {
-    tomada = await actualizar('pagos_solicitudes', soloPendiente, { estado: 'aprobado', resuelto: ahora, referencia, nota: sinReferencia ? 'sin_ref' : null }, 'id');
+    tomada = await actualizar('pagos_solicitudes', soloPendiente, { estado: 'aprobado', resuelto: ahora, resuelto_por: actorAdmin, referencia, nota: sinReferencia ? 'sin_ref' : null }, 'id');
   } catch (error) {
     console.error('⚠️ pagos a mano: no se pudo aprobar:', error.message);
     return res.status(503).json({ status: 'error', message: 'No se pudo guardar. Intenta de nuevo.' });
@@ -308,7 +310,7 @@ export async function solicitudResolver(req, res) {
     : await guardarPagoManual({ referencia, monto, nota: sinReferencia ? `Soltado a mano sin referencia completa (${fila.juego})` : `Soltado a mano (${fila.juego})` });
   if (!r.ok) {
     // El pago no quedó: la solicitud vuelve a pendiente para corregir la referencia
-    await actualizar('pagos_solicitudes', `id=eq.${id}&estado=eq.aprobado`, { estado: 'pendiente', resuelto: null, referencia: null, nota: null })
+    await actualizar('pagos_solicitudes', `id=eq.${id}&estado=eq.aprobado`, { estado: 'pendiente', resuelto: null, resuelto_por: actorAdmin, referencia: null, nota: null })
       .catch((error) => console.error('⚠️ pagos a mano: no se pudo devolver a pendiente:', error.message));
     return res.status(r.codigo).json({ status: 'error', message: r.message });
   }
@@ -351,7 +353,7 @@ export async function solicitudResolver(req, res) {
  *     pago como USADO de ese pedido (la notificación real que llegue después no da otra recarga) y la recarga se
  *     pide a Central One con el ID y el paquete del pedido (revision.js → rehacerRevision, como "Hacer de nuevo").
  */
-async function deshacerRechazo(req, res, fila, b) {
+async function deshacerRechazo(req, res, fila, b, actorAdmin) {
   if (fila.estado !== 'rechazado') return res.status(409).json({ status: 'error', message: `Esa solicitud está ${fila.estado}: solo se deshace un rechazo.` });
   const ahora = new Date().toISOString();
   const idPedido = fila.id_pedido ? encodeURIComponent(fila.id_pedido) : '';
@@ -359,7 +361,7 @@ async function deshacerRechazo(req, res, fila, b) {
   if (fila.datos) {
     let vuelta;
     try {
-      vuelta = await actualizar('pagos_solicitudes', `id=eq.${fila.id}&estado=eq.rechazado`, { estado: 'pendiente', resuelto: null, nota: null }, 'id');
+      vuelta = await actualizar('pagos_solicitudes', `id=eq.${fila.id}&estado=eq.rechazado`, { estado: 'pendiente', resuelto: null, resuelto_por: actorAdmin, nota: null }, 'id');
     } catch (error) {
       // Ya hay otra pendiente con esa referencia (una sola por referencia)
       if (/Supabase 409/.test(error.message)) return res.status(409).json({ status: 'error', message: 'Ya hay otra solicitud pendiente con esa referencia en Revisar pagos: resuelve esa primero.' });
@@ -398,7 +400,7 @@ async function deshacerRechazo(req, res, fila, b) {
 
   // 1. La solicitud pasa a soltada (solo si sigue rechazada: dos clics no lo hacen dos veces)
   const tomada = await actualizar('pagos_solicitudes', `id=eq.${fila.id}&estado=eq.rechazado`,
-    { estado: 'aprobado', resuelto: ahora, referencia, nota: escrita ? null : 'sin_ref', recargada: ahora }, 'id').catch(() => null);
+    { estado: 'aprobado', resuelto: ahora, resuelto_por: actorAdmin, referencia, nota: escrita ? null : 'sin_ref', recargada: ahora }, 'id').catch(() => null);
   if (!tomada?.length) return res.status(409).json({ status: 'error', message: 'Esa solicitud ya no está rechazada.' });
   // 2. El pago queda USADO por este pedido (si ya llegó libre con esa referencia, se usa ese)
   const [existente] = escrita ? ((await leer('pagos', { referencia }, 'estado').catch(() => [])) || []) : [];
@@ -412,7 +414,7 @@ async function deshacerRechazo(req, res, fila, b) {
       throw new Error(`esa referencia ya está registrada (${existente.estado})`);
     }
   } catch (error) {
-    await actualizar('pagos_solicitudes', `id=eq.${fila.id}&estado=eq.aprobado`, { estado: 'rechazado', referencia: null, recargada: null }).catch(() => {});
+    await actualizar('pagos_solicitudes', `id=eq.${fila.id}&estado=eq.aprobado`, { estado: 'rechazado', resuelto_por: actorAdmin, referencia: null, recargada: null }).catch(() => {});
     console.error('⚠️ pagos a mano: no se pudo guardar el pago al deshacer:', error.message);
     return res.status(409).json({ status: 'error', message: `No se pudo guardar el pago: ${/registrada/.test(error.message) ? error.message : 'intenta de nuevo'}.` });
   }
