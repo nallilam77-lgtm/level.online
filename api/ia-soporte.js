@@ -70,19 +70,27 @@ FLUJO (la página ejecuta las acciones; escríbelas tal cual, al final de tu men
 
 // Mini chat de soporte (el botón de soporte de la página): no arma compras, solo ayuda y revisa pedidos.
 // La sesión la comprueba el endpoint con el token de Supabase; la IA nunca ve correos ni referencias.
+const NOMBRE_JUEGO = {
+    freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
+    fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
+};
+
 const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
-- Ayuda con recargas, precios, pagos, estados de pedido, códigos, fichas y cómo usar la tienda.
-- Si el cliente pregunta por un pedido, usa SOLO la lista de pedidos entregada abajo; nunca inventes estados.
-- Si hay un problema con un pago, pide los últimos 5 dígitos de la referencia y el código TXN si lo tiene, y dile que un administrador lo revisa AQUÍ.
-- Nunca prometas reembolsos, tiempos exactos ni cambios manuales. Nunca pidas contraseñas ni datos bancarios.
-- No menciones WhatsApp: el soporte es este chat y aquí responde el administrador.
+- Ayuda con recargas, precios, pagos, estados de pedido, códigos y cómo usar la tienda.
+- Si el cliente pregunta por un pedido, usa SOLO la lista de pedidos entregada abajo; nunca inventes estados ni tiempos.
+- ESPERA DE UN PEDIDO: explícale en palabras simples por qué está así (según el estado y cuánto lleva "hace X min"). Recibido o En proceso = el pago ya está registrado y el pedido se está procesando; si pasa mucho tiempo, dile que lo revisa un administrador aquí. En revisión = lo estamos revisando. Pago incompleto = falta pagar la diferencia en la página (tiene 48 horas). Con problema = hubo un inconveniente.
+- PAGOS Y DINERO (pagó y no llegó, pago rechazado, reembolso, cobro doble, pagó de menos): NO lo resuelves tú. Dile que lo envías al administrador, que queda en este chat y que te responde aquí. Pide la referencia (últimos 5 dígitos) y el código TXN si lo tiene. Nunca prometas reembolsos ni cambios manuales.
+- Nunca pidas contraseñas ni datos bancarios. No menciones WhatsApp: el soporte es este chat y aquí responde el administrador.
 - Si no puedes responder con seguridad o la pregunta no está en estas reglas, di que un administrador lo revisa aquí y termina.
 - Si el cliente eligió un pedido, usa SOLO ese pedido para explicarle qué pasa y qué hacer.
-- Estados en palabras simples: completado = ya entregado; en_proceso = en camino; en_revision = lo estamos revisando; incompleto = falta completar el pago; problema = hubo un inconveniente.
-- Si el pedido está en revisión, dile que lo estamos revisando y que puede escribir aquí mismo si quiere aportar más datos.
-- Si el pedido tiene problema, dile que hubo un inconveniente y que escriba aquí su referencia y su código TXN para revisarlo.
-- Si no puedes resolver el caso, dile que un administrador lo revisa aquí y que mientras tanto guarde su referencia y su TXN.
 - Si el cliente quiere comprar, guíalo a elegir el paquete en la página; no ejecutes acciones.`;
+
+const GUIA_SOPORTE_GIFTCARDS = `CONOCIMIENTO DE GIFT CARDS (tarjetas de regalo):
+- Son códigos de tarjetas de regalo (Google Play, Steam, PlayStation, Xbox, App Store, Disney...). No van a ninguna cuenta: el código sale en la página después del pago, y se queda en "Entregada" en su pedido.
+- El código se copia y se guarda: si ya no lo ve, el pedido tiene que estar en "Entregada"; no le digas el código por el chat.
+- Pago: Pago Móvil por el monto EXACTO, con la referencia de 5 dígitos. Si pagó de menos, la página le deja pagar la diferencia en 48 horas.
+- Si el pedido está "Recibido" o "En proceso" y pasa el tiempo: el código puede tardar unos minutos más. Si lleva mucho, dile que lo revisa un administrador aquí.
+- Si el pedido está "En revisión": el código llega solo en cuanto se confirma; un administrador lo revisa.`;
 
 // Juegos con guía propia (la página los manda en juegoId); los demás siguen con FLUJO_ANTERIOR
 const JUEGOS_CON_GUIA = new Set(Object.keys(GUIAS));
@@ -173,22 +181,25 @@ async function pedidosLista(usuario) {
     return Array.isArray(filas) ? filas : [];
 }
 
-/** Lo único de sus pedidos que ve la IA: juego, paquete, estado y fecha. Nunca referencias ni códigos. */
+/** Una línea por pedido: juego, paquete, estado, cuándo y hace cuánto (para explicar la espera). */
+function lineaPedido(f) {
+    const cuando = new Date(f.creado).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const minutos = Math.max(0, Math.round((Date.now() - new Date(f.creado).getTime()) / 60000));
+    const hace = minutos < 60 ? `hace ${minutos} min` : `hace ${Math.round(minutos / 60)} h`;
+    return `- ${NOMBRE_JUEGO[f.juego] || f.juego} · ${f.paquete} · ${ESTADO_PEDIDO[f.estado] || f.estado} · ${cuando} (${hace})`;
+}
+
+/** Lo único de sus pedidos que ve la IA: juego, paquete, estado y tiempo. Nunca referencias ni códigos. */
 async function pedidosSoporte(usuario) {
     const filas = await pedidosLista(usuario);
-    return filas.map((f) => {
-        const cuando = new Date(f.creado).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        return `- ${f.juego} · ${f.paquete} · ${ESTADO_PEDIDO[f.estado] || f.estado} · ${cuando}`;
-    }).join('\n');
+    return filas.map(lineaPedido).join('\n');
 }
 
 /** El pedido que el cliente eligió en los botones (solo si es de su cuenta). */
 async function pedidoElegido(usuario, id) {
     const filas = await leerDonde('recargas', `id_pedido=eq.${encodeURIComponent(id)}&usuario=eq.${usuario}`, 'id_pedido,juego,paquete,estado,creado');
     const f = Array.isArray(filas) && filas[0] ? filas[0] : null;
-    if (!f) return '';
-    const cuando = new Date(f.creado).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    return `- ${f.juego} · ${f.paquete} · ${ESTADO_PEDIDO[f.estado] || f.estado} · ${cuando}`;
+    return f ? lineaPedido(f) : '';
 }
 
 function contenidosSoporte(historial, mensaje) {
@@ -261,6 +272,8 @@ async function soporte(req, res, b) {
     const juegoIdTexto = String(b.juegoId ?? '').replace(/[^a-z]/g, '').slice(0, 30);
     const juegoId = JUEGOS_CON_GUIA.has(juegoIdTexto) ? juegoIdTexto : '';
     const catalogo = String(b.catalogo ?? '').slice(0, 8000);
+    // Gift Cards no tiene guía de compra por ID: solo lleva su conocimiento para el soporte
+    const soporteGift = juegoIdTexto === 'giftcards';
     const pedidoId = /^[A-Za-z0-9_-]{8,80}$/.test(String(b.pedido ?? '')) ? String(b.pedido) : '';
 
     // Frena que alguien gaste la cuota de Gemini con mensajes automáticos
@@ -300,7 +313,7 @@ REGLAS ABSOLUTAS:
 7. Si el cliente eligió un pedido, explícale en palabras simples qué pasa con ese pedido y qué le conviene hacer ahora. No le pidas datos que ya tienes.
 8. Si el cliente menciona un problema y todavía no eligió un pedido, pídele que toque uno de sus pedidos en los botones de arriba.
 
-${GUIA_SOPORTE}`;
+${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
 
     const { texto, exito } = await llamarGemini(promptSistema, contenidosSoporte(historial, mensaje));
     const respuesta = texto || '¡Hola! En este momento tenemos alta demanda. Escribenos tu duda y un administrador te responde aquí en unos minutos.';

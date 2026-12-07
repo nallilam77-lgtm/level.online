@@ -39,9 +39,11 @@ const DEL_JUEGO = {
   // Solo la familia normal (igual que esFamiliaNormalML de apps-script/mobilelegends.gs)
   mobilelegends: (p) => sinAcentos(p.product_family_name).replace(/bangbang$/, '') === 'mobilelegends',
   roblox: (p) => sinAcentos(p.product_family_name).includes('roblox'),
-  // Gift Cards: las 5 familias (sin Google Play), solo EE. UU. y (Steam) GLOBAL (así lo pidió el dueño)
-  giftcards: (p) => ['steam-wallet', 'xbox', 'xbox-game-pass', 'app-store-itunes', 'disney'].includes(String(p.product_family_id || ''))
-    && ['US', 'GLOBAL'].includes(String(p.region || p.market || '').trim().toUpperCase()),
+  // Gift Cards: todas las tarjetas de regalo de EE. UU. y GLOBAL (sin destino: requires_target false).
+  // Las de juegos (Roblox, Free Fire...) se excluyen: se venden en su propia tienda. El administrador elige cuáles vender.
+  giftcards: (p) => !p.requires_target
+    && ['US', 'GLOBAL'].includes(String(p.region || p.market || '').trim().toUpperCase())
+    && !/roblox|freefire|bloodstrike|mobilelegends|bangbang|fcmobile|codmobile|clashroyale|callofduty/.test(sinAcentos(`${p.product_family_name} ${p.name}`)),
 };
 
 const corto = (t, max) => String(t ?? '').slice(0, max);

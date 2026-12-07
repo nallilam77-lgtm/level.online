@@ -68,7 +68,7 @@
   // Lo que la IA puede ver del catálogo (solo nombres y precios; nada de IDs de producto)
   function catalogoTexto() {
     const lista = Array.isArray(window.catalogoGlobal) ? window.catalogoGlobal : [];
-    return lista.slice(0, 40).map((p) => {
+    return lista.slice(0, 80).map((p) => {
       const nombre = nombrePaquete(p);
       const precio = precioPaquete(p);
       return nombre ? `- ${nombre}${precio ? `: ${precio}` : ''}` : '';

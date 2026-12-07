@@ -509,17 +509,25 @@
     /* Tarjeta ancha de Gift Cards (va debajo de los juegos): sin foto, con las marcas */
     .card--giftcards { --card-accent: #f0b429; --card-accent-rgb: 240, 180, 41; }
     .tarjeta-giftcards {
-      grid-column: 1 / -1; height: 92px;
+      grid-column: 1 / -1; height: auto; min-height: 112px;
       background: linear-gradient(135deg, rgba(184, 134, 11, 0.28), var(--surface));
-      display: flex; flex-direction: column; justify-content: center; padding: 0 20px;
+      display: flex; align-items: center; gap: 14px; padding: 12px 18px;
     }
+    .tarjeta-giftcards .gc-logo {
+      flex: none; width: 74px; height: 96px; display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; overflow: hidden; background: #fff;
+    }
+    .tarjeta-giftcards .gc-logo img {
+      width: 100%; height: 100%; object-fit: contain; filter: none; transform: none;
+    }
+    .tarjeta-giftcards:hover .gc-logo img { transform: none; }
+    .tarjeta-giftcards .gc-texto { min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
     .tarjeta-giftcards .gc-marca {
-      color: #ffd166; font-weight: 600; font-size: 12px; letter-spacing: 0.5px;
-      text-align: left; margin-bottom: 5px; z-index: 2;
+      color: #ffd166; font-weight: 600; font-size: 11px; line-height: 1.35; letter-spacing: 0.3px;
     }
     .tarjeta-giftcards h3 {
-      position: static; width: auto; height: auto; padding: 0;
-      font-size: 13px; text-align: left; display: block;
+      position: static; width: auto; height: auto; padding: 0; display: block;
+      font-size: 16px; text-align: left; text-shadow: none; color: #fff;
     }
 
     /* --- Sección Garantías --- */
@@ -584,7 +592,10 @@
     @media (min-width: 650px) {
       .grid-container { grid-template-columns: repeat(3, 1fr); max-width: 800px; gap: 32px; padding-bottom: 64px; }
       .card { height: 150px; }
-      .tarjeta-giftcards { height: 104px; }
+      .tarjeta-giftcards { min-height: 132px; }
+      .tarjeta-giftcards .gc-logo { width: 90px; height: 118px; }
+      .tarjeta-giftcards .gc-marca { font-size: 12px; }
+      .tarjeta-giftcards h3 { font-size: 18px; }
       .consulta-section, .trust-section, .about-section, .creadores-cta { max-width: 750px; }
       .consulta-section, .trust-section, .creadores-cta { margin-bottom: 64px; }
       .about-section { margin-bottom: 64px; padding: 40px 32px; }
@@ -782,6 +793,14 @@
         <a href="#" class="card card--clashroyale" onclick="interceptarJuego(event, 'clashroyale.html')">
           <div class="img-container"><img src="clashroyale.jpg?v=1" alt="Clash Royale" loading="lazy" onerror="this.remove()"></div>
           <h3>Clash Royale</h3>
+        </a>
+        <!-- Gift Cards: tarjeta ancha con su logo (public/giftcard.png) -->
+        <a href="#" class="card card--giftcards tarjeta-giftcards" onclick="interceptarJuego(event, 'giftcards.html')">
+          <div class="gc-logo"><img src="giftcard.png" alt="Gift Cards" loading="lazy"></div>
+          <div class="gc-texto">
+            <span class="gc-marca">Google Play · Steam · PlayStation · Xbox · App Store · Disney</span>
+            <h3>Gift Cards</h3>
+          </div>
         </a>
       </div>
     </div>
