@@ -1,0 +1,318 @@
+/* =====================================================================
+   MINI CHAT DE SOPORTE (js/soporte-chat.js)
+   El botón de soporte de la página abre este chat con sesión en vez de wa.me.
+   Paleta Level Up (.claude/UI_RULES.md): glass oscuro, cian y verde neón.
+   ===================================================================== */
+
+.soporte-chat {
+  --soporte-fondo: #0b1120;
+  --soporte-superficie: rgba(15, 23, 42, 0.92);
+  --soporte-borde: rgba(148, 163, 184, 0.18);
+  --soporte-cian: #22d3ee;
+  --soporte-neon: #39ff14;
+  --soporte-texto: #f1f5f9;
+  --soporte-tenue: #94a3b8;
+  --soporte-sombra: 0 18px 45px -12px rgba(0, 0, 0, 0.65), 0 10px 25px -5px rgba(6, 182, 212, 0.22);
+
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 2147482200;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(560px, 72vh);
+  display: grid;
+  grid-template-rows: auto auto auto;
+  overflow: hidden;
+  border: 1px solid var(--soporte-borde);
+  border-radius: 18px;
+  background: var(--soporte-superficie);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--soporte-sombra);
+  color: var(--soporte-texto);
+  font-family: 'Poppins', sans-serif;
+}
+
+.soporte-chat[hidden] { display: none; }
+
+/* Con el chat abierto, el botón que lo abrió se esconde (no hace falta verlo dos veces) */
+body.soporte-abierto .whatsapp-float,
+body.soporte-abierto .whatsapp-soporte,
+body.soporte-abierto .floating-chat-btn { visibility: hidden; pointer-events: none; }
+
+/* En las tiendas automáticas ya hay un botón de IA: el de WhatsApp no se muestra (el chat de ventas
+   tiene su propio enlace "Pedir ayuda al administrador" que abre este soporte). */
+body.pagina-juego--ia .whatsapp-soporte { display: none; }
+
+/* En las tiendas sin botón de IA el soporte se abre donde está su botón (abajo a la izquierda) */
+body.pagina-juego .soporte-chat {
+  left: 16px;
+  right: auto;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px));
+}
+
+/* En las tiendas con botón de IA el chat de ventas está a la derecha: el soporte también se abre ahí */
+body.pagina-juego--ia .soporte-chat {
+  left: auto;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px));
+}
+
+@media (max-width: 480px) {
+  .soporte-chat {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 74vh;
+  }
+  body.pagina-juego .soporte-chat { left: 10px; right: 10px; width: auto; }
+}
+
+.soporte-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--soporte-borde);
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(57, 255, 20, 0.08));
+}
+
+.soporte-cabecera-icono {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(11, 17, 32, 0.85);
+  color: var(--soporte-cian);
+}
+
+.soporte-cabecera-icono svg { width: 24px; height: 24px; }
+
+.soporte-cabecera-datos {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.soporte-cabecera-datos strong {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.soporte-cabecera-datos small {
+  color: var(--soporte-neon);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.soporte-cerrar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--soporte-borde);
+  border-radius: 12px;
+  background: rgba(11, 17, 32, 0.75);
+  color: var(--soporte-texto);
+  cursor: pointer;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.soporte-cerrar:hover,
+.soporte-cerrar:focus-visible {
+  border-color: var(--soporte-cian);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);
+  outline: none;
+}
+
+.soporte-cerrar svg { width: 18px; height: 18px; }
+
+.soporte-cuerpo {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto;
+}
+
+.soporte-mensajes {
+  min-height: 120px;
+  max-height: min(360px, 30vh);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background:
+    radial-gradient(circle at 90% -10%, rgba(34, 211, 238, 0.10), transparent 45%),
+    var(--soporte-fondo);
+}
+
+.soporte-burbuja {
+  max-width: 86%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--soporte-borde);
+  background: rgba(15, 23, 42, 0.95);
+  color: var(--soporte-texto);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.soporte-burbuja strong { font-weight: 800; }
+
+.soporte-burbuja--cliente {
+  align-self: flex-end;
+  border-color: rgba(34, 211, 238, 0.45);
+  background: linear-gradient(135deg, var(--soporte-cian), var(--soporte-neon));
+  color: #0f172a;
+  border-bottom-right-radius: 5px;
+}
+
+.soporte-burbuja--asistente {
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+}
+
+.soporte-burbuja--admin {
+  align-self: flex-start;
+  border-color: rgba(57, 255, 20, 0.45);
+  box-shadow: 0 8px 20px -10px rgba(57, 255, 20, 0.35);
+}
+
+.soporte-burbuja-autor {
+  display: block;
+  margin-bottom: 3px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--soporte-cian);
+}
+
+.soporte-burbuja--admin .soporte-burbuja-autor { color: var(--soporte-neon); }
+.soporte-burbuja--cliente .soporte-burbuja-autor { color: rgba(15, 23, 42, 0.72); }
+
+.soporte-escribiendo {
+  align-self: flex-start;
+  color: var(--soporte-tenue);
+  border-style: dashed;
+}
+
+.soporte-vacio {
+  align-self: center;
+  max-width: 92%;
+  text-align: center;
+  color: var(--soporte-tenue);
+  border-color: rgba(34, 211, 238, 0.25);
+}
+
+.soporte-login {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  text-align: center;
+  color: var(--soporte-tenue);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.soporte-entrar {
+  justify-self: center;
+  width: max-content;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--soporte-cian), var(--soporte-neon));
+  color: #0f172a;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: box-shadow 200ms ease, transform 200ms ease;
+}
+
+.soporte-entrar:hover,
+.soporte-entrar:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -10px rgba(34, 211, 238, 0.55);
+  outline: none;
+}
+
+.soporte-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--soporte-borde);
+  background: rgba(11, 17, 32, 0.96);
+}
+
+.soporte-input {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--soporte-borde);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.95);
+  color: var(--soporte-texto);
+  font-family: 'Poppins', sans-serif;
+  font-size: 16px;
+}
+
+.soporte-input:focus-visible {
+  border-color: var(--soporte-cian);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+  outline: none;
+}
+
+.soporte-enviar {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--soporte-cian), var(--soporte-neon));
+  color: #0f172a;
+  cursor: pointer;
+  transition: box-shadow 200ms ease, transform 200ms ease;
+}
+
+.soporte-enviar svg { width: 20px; height: 20px; }
+
+.soporte-enviar:hover:not(:disabled),
+.soporte-enviar:focus-visible:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px -10px rgba(34, 211, 238, 0.55);
+  outline: none;
+}
+
+.soporte-enviar:disabled { opacity: 0.55; cursor: wait; }
+
+.soporte-nota {
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--soporte-borde);
+  color: var(--soporte-tenue);
+  font-size: 10px;
+  line-height: 1.45;
+  text-align: center;
+  background: rgba(11, 17, 32, 0.96);
+}
+
+/* Modo ligero (css/ligero.css quita el desenfoque): fondo sólido y sin sombra grande */
+.ligero .soporte-chat { background-color: var(--soporte-fondo) !important; box-shadow: none !important; }

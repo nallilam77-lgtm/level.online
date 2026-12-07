@@ -113,6 +113,7 @@
     if (b.dataset.seccion === 'juego') { cargarJuego(); cargarPrecios().catch(() => {}); }
     if (b.dataset.seccion === 'espacio') cargarEspacio();
     if (b.dataset.seccion === 'cuentas') cargarCuentas();
+    if (b.dataset.seccion === 'soporte') cargarSoporte().catch(() => {});
     if (b.dataset.seccion === 'creadores') { cargarCodigos(); cargarInscripciones(); }
     if (b.dataset.seccion === 'precios') cargarPrecios();
     if (b.dataset.seccion === 'roblox') cargarRoblox();
@@ -799,6 +800,126 @@
   }
   $('limiteCuentas').addEventListener('change', cargarCuentas);
   $('buscarCuenta').addEventListener('input', pintarCuentas);
+
+  // ---------------------------------------------------------------- soporte (mini chat de la página)
+  // Todo pasa por /api/ia-soporte con el token del administrador (la tabla no tiene políticas: el
+  // navegador nunca escribe en soporte_mensajes). La lista y la conversación salen de supabase/soporte.sql.
+  let soporteConversaciones = [];
+  let soporteUsuario = null;
+
+  async function pedirSoporte(cuerpo) {
+    const { data: s } = await cliente.auth.getSession();
+    const res = await fetch('/api/ia-soporte', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((s && s.session && s.session.access_token) || '') },
+      body: JSON.stringify({ soporte: true, ...cuerpo }),
+    });
+    const datos = await res.json();
+    if (!res.ok || datos.status !== 'success') throw new Error(datos.respuesta || 'No se pudo conectar con el soporte.');
+    return datos;
+  }
+
+  function contadorSoporte() {
+    const sinLeer = soporteConversaciones.reduce((n, c) => n + (Number(c.no_leidos) || 0), 0);
+    $('contadorSoporte').hidden = !sinLeer;
+    $('contadorSoporte').textContent = sinLeer ? String(sinLeer) : '';
+  }
+
+  function pintarSoporte() {
+    const lista = $('listaSoporte');
+    lista.replaceChildren();
+    contadorSoporte();
+    if (!soporteConversaciones.length) { lista.append(el('li', 'vacio', 'Nadie ha escrito por el chat de soporte.')); return; }
+    soporteConversaciones.forEach((c) => {
+      const li = el('li', 'pedido');
+      const cabeza = el('div', 'pedido-cabeza');
+      cabeza.append(el('strong', '', c.nombre || 'Cliente'));
+      if (Number(c.no_leidos) > 0) cabeza.append(el('span', 'etiqueta etiqueta--revisar', `${Number(c.no_leidos)} sin leer`));
+      li.append(cabeza,
+        el('span', '', c.ultimo || ''),
+        el('span', '', `${horaCorta(c.ultimo_creado)} · ${Number(c.total) || 0} mensaje${Number(c.total) === 1 ? '' : 's'}`));
+      const acciones = el('div', 'acciones-cuenta');
+      const abrir = el('button', 'btn-ver', 'Abrir chat');
+      abrir.type = 'button';
+      abrir.addEventListener('click', () => abrirSoporte(c).catch(() => {}));
+      acciones.append(abrir);
+      li.append(acciones);
+      lista.append(li);
+    });
+  }
+
+  async function cargarSoporte() {
+    try {
+      const datos = await pedirSoporte({ accion: 'admin_lista' });
+      soporteConversaciones = Array.isArray(datos.conversaciones) ? datos.conversaciones : [];
+      pintarSoporte();
+    } catch (error) {
+      console.error(error);
+      $('listaSoporte').replaceChildren(el('li', 'vacio', 'No se pudieron cargar los chats de soporte.'));
+    }
+  }
+
+  async function cargarSoporteConversacion(silencioso = false) {
+    if (!soporteUsuario) return;
+    try {
+      const datos = await pedirSoporte({ accion: 'admin_conversacion', usuario: soporteUsuario });
+      const lista = $('listaSoporteMensajes');
+      lista.replaceChildren();
+      (Array.isArray(datos.mensajes) ? datos.mensajes : []).forEach((m) => {
+        const li = el('li', 'soporte-mensaje' + (m.autor === 'cliente' ? ' soporte-mensaje--cliente' : m.autor === 'admin' ? ' soporte-mensaje--admin' : ''));
+        li.append(el('strong', '', m.autor === 'cliente' ? 'Cliente' : m.autor === 'admin' ? 'Administrador' : 'IA'),
+          el('small', '', horaCorta(m.creado)));
+        const texto = el('p'); texto.textContent = m.texto;
+        li.append(texto);
+        lista.append(li);
+      });
+      if (!silencioso) cargarSoporte().catch(() => {});
+    } catch (error) {
+      if (!silencioso) $('mensajeSoporte').textContent = 'No se pudo cargar la conversación.';
+    }
+  }
+
+  async function abrirSoporte(conversacion) {
+    soporteUsuario = String(conversacion.usuario || '');
+    $('tituloSoporteConversacion').textContent = 'Chat con ' + (conversacion.nombre || 'el cliente');
+    $('tarjetaSoporteConversacion').hidden = false;
+    $('mensajeSoporte').textContent = '';
+    await cargarSoporteConversacion();
+    $('listaSoporteMensajes').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  $('btnSoporteRefrescar').addEventListener('click', () => cargarSoporte().catch(() => {}));
+  $('btnSoporteVolver').addEventListener('click', () => {
+    soporteUsuario = null;
+    $('tarjetaSoporteConversacion').hidden = true;
+  });
+  $('formSoporteResponder').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!soporteUsuario) return;
+    const texto = $('soporteRespuesta').value.trim();
+    const mensaje = $('mensajeSoporte');
+    if (!texto) { mensaje.textContent = 'Escribe la respuesta.'; return; }
+    const boton = $('btnSoporteResponder');
+    boton.disabled = true;
+    try {
+      await pedirSoporte({ accion: 'admin_responder', usuario: soporteUsuario, texto });
+      $('soporteRespuesta').value = '';
+      mensaje.textContent = '✅ Respuesta enviada: el cliente la ve en su chat.';
+      await cargarSoporteConversacion(true);
+      await cargarSoporte();
+    } catch (error) {
+      mensaje.textContent = error.message || 'No se pudo enviar la respuesta.';
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
+  // Mientras la pestaña Soporte está abierta, se refresca sola (como Pagos)
+  setInterval(() => {
+    if (!cliente || document.visibilityState !== 'visible' || $('seccion-soporte').hidden) return;
+    cargarSoporte().catch(() => {});
+    if (soporteUsuario) cargarSoporteConversacion(true).catch(() => {});
+  }, 15000);
 
   // ---------------------------------------------------------------- creadores (códigos de descuento)
   // Todo pasa por funciones de supabase/codigos.sql (admin_codigos, admin_codigo_guardar, admin_codigo_pagar,

@@ -388,9 +388,9 @@ async function noEntregado({ idPedido, motivo, liberar, falloTecnico = false }) 
       console.error(`🚨 Roblox: no se pudo liberar el pago …${String(liberar).slice(-5)} del pedido ${idPedido}: ${e.message}`));
     return falloTecnico
       ? { status: 'error', sinCulpa: true, message: 'Fallo técnico momentáneo: tu pago no se usó. Intenta de nuevo en un minuto.' }
-      : { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro paquete o escríbenos por WhatsApp.' };
+      : { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro paquete o abre el chat de soporte.' };
   }
-  return { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: escríbenos por WhatsApp y te lo entregamos.' };
+  return { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: abre el chat de soporte y te lo entregamos.' };
 }
 
 /**
@@ -407,7 +407,7 @@ async function comprarEnCentralOne({ idPedido, productId, usuario, referencias, 
   const pendiente = async (nota) => {
     await usarPagos(referencias, idPedido);
     notaParaHistorial(`${nota}${telefono ? ` · WhatsApp ${telefono}` : ''}`);
-    return { status: 'error', pendiente: true, sinCulpa: true, message: 'Fallo técnico momentáneo: tu compra quedó en proceso. Si en 5 minutos no recibes tu código, escríbenos por WhatsApp.' };
+    return { status: 'error', pendiente: true, sinCulpa: true, message: 'Fallo técnico momentáneo: tu compra quedó en proceso. Si en 5 minutos no recibes tu código, abre el chat de soporte.' };
   };
 
   if (!PRODUCTO_VALIDO.test(String(productId || ''))) return noEntregado({ idPedido, motivo: `producto de Central One inválido ("${String(productId).slice(0, 60)}")`, liberar });

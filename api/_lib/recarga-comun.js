@@ -211,6 +211,6 @@ export async function responderErrorInesperado(res, pedido, error, datosInforme 
   });
   if (res.headersSent) return res;
   return pagoTomado
-    ? res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: escríbenos por WhatsApp con tu referencia." })
+    ? res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: abre el chat de soporte con tu referencia." })
     : res.status(503).json({ status: "error", message: "No pudimos confirmar tu pago a tiempo. Espera un minuto e intenta de nuevo." });
 }

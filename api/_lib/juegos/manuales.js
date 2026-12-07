@@ -313,7 +313,7 @@ export async function recargar(req, res) {
       console.error(`🚨 Manuales: el pago …${String(pago.referencia).slice(-5)} del pedido ${idPedido} no se pudo marcar usado: ${error.message}`));
     if (!guardado) {
       console.error(`🚨 Manuales: pedido ${idPedido} SIN GUARDAR | ${juego} · ${item.paquete} · REF ${pago.referencia} · WhatsApp ${telefono} · usuario ${usuario}. Escribir al cliente.`);
-      return res.status(202).json({ status: 'error', message: 'Fallo técnico momentáneo: tu pedido quedó en revisión. Si en 10 minutos no te escribimos, escríbenos por WhatsApp con tu referencia.' });
+      return res.status(202).json({ status: 'error', message: 'Fallo técnico momentáneo: tu pedido quedó en revisión. Si en 10 minutos no te escribimos, abre el chat de soporte con tu referencia.' });
     }
 
     // +1 venta del paquete ("Más vendido") y la fila del historial (con el estado de la respuesta).

@@ -55,14 +55,14 @@
   // ---------------------------------------------------------------- recargas
   // Por qué falló una recarga, según Central One (failure.code; lo anota api/centralone-webhook.js)
   const MOTIVOS = {
-    invalid_player: 'El ID no existe o no es de la región correcta. Escríbenos por WhatsApp con tu ID para resolverlo.',
-    not_eligible: 'Tu cuenta no puede recibir este paquete (por ejemplo, ya tiene ese pase). Escríbenos por WhatsApp para cambiarlo o devolverte el pago.',
+    invalid_player: 'El ID no existe o no es de la región correcta. Abre el chat de soporte con tu ID para resolverlo.',
+    not_eligible: 'Tu cuenta no puede recibir este paquete (por ejemplo, ya tiene ese pase). Abre el chat de soporte para cambiarlo o devolverte el pago.',
     out_of_stock: 'El proveedor se quedó sin este paquete justo ahora. Te la hacemos apenas vuelva o te devolvemos el pago.',
-    provider_unavailable: 'El proveedor tuvo una falla momentánea. La estamos reintentando; te avisamos por WhatsApp.',
-    provider_rejected: 'El proveedor rechazó la recarga. La estamos revisando; te avisamos por WhatsApp.',
-    price_changed: 'El precio cambió mientras se procesaba. La estamos revisando; te avisamos por WhatsApp.',
+    provider_unavailable: 'El proveedor tuvo una falla momentánea. La estamos reintentando; revisa aquí en unos minutos.',
+    provider_rejected: 'El proveedor rechazó la recarga. La estamos revisando; revisa aquí en unos minutos.',
+    price_changed: 'El precio cambió mientras se procesaba. La estamos revisando; revisa aquí en unos minutos.',
   };
-  const MOTIVO_GENERAL = 'Estamos revisando tu recarga; te avisamos por WhatsApp.';
+  const MOTIVO_GENERAL = 'Estamos revisando tu recarga; vuelve a mirar aquí en unos minutos.';
 
   // ---------------------------------------------------------------- completar un pago insuficiente
   // Pedidos "Pago incompleto" que todavía se pueden completar (supabase/pagos.sql: mis_pagos_por_completar):
@@ -207,7 +207,7 @@
     otra.href = `/${r.juego}.html`;
     acciones.append(otra);
     if (['en_revision', 'problema', 'incompleto'].includes(r.estado)) {
-      const ayuda = el('a', '', 'Escribir por WhatsApp');
+      const ayuda = el('a', '', 'Escribir al soporte');
       ayuda.href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola Level Up, tengo una recarga de ${JUEGOS[r.juego]} (${r.paquete}, ${r.cuenta}${r.referencia ? `, referencia …${r.referencia}` : ''}) en estado "${ESTADOS[r.estado]}"${r.motivo_fallo ? ` (motivo: ${r.motivo_fallo})` : ''}.`)}`;
       ayuda.target = '_blank';
       ayuda.rel = 'noopener';

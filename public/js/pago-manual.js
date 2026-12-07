@@ -122,7 +122,7 @@
     ver.href = id ? `/?consulta=${encodeURIComponent(id)}#consulta` : '/#consulta';
     const segundarias = crear('div', 'vp-secundarias');
     const wa = crear('a', 'vp-boton vp-boton--borde');
-    wa.append(icono('whatsapp', 'vp-boton-icono'), crear('span', '', 'WhatsApp'));
+    wa.append(icono('whatsapp', 'vp-boton-icono'), crear('span', '', 'Soporte'));
     wa.href = WHATSAPP + encodeURIComponent(`Hola Level Up, hice un pago${ultimos5 ? ` con referencia terminada en ${ultimos5}` : ''}${id ? ` para el ID ${id}` : ''} y mi recarga está pendiente.`);
     wa.target = '_blank'; wa.rel = 'noopener';
     const listo = crear('button', 'vp-boton vp-boton--borde', 'Entendido');
@@ -161,7 +161,7 @@
           sello.replaceChildren(icono('error', 'vp-sello-icono'));
           etiqueta.textContent = 'Pago no confirmado';
           titulo.textContent = 'No pudimos confirmar tu pago';
-          texto.textContent = 'Si crees que es un error, escríbenos por WhatsApp con tu comprobante y lo revisamos.';
+          texto.textContent = 'Si crees que es un error, abre el chat de soporte con tu comprobante y lo revisamos.';
           p2.li.dataset.paso = 'error'; p2.punto.replaceChildren(icono('error'));
           p2.li.querySelector('.vp-paso-texto').textContent = 'Pago rechazado';
           cambiarAviso('error', d.motivo ? `Motivo: ${String(d.motivo).slice(0, 200)}` : 'Revisa la referencia y el monto de tu pago.');

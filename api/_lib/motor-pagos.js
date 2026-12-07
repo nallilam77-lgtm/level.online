@@ -22,8 +22,8 @@ export const margenActual = () => deficitTolerado.getStore() || MARGEN_BS;
 // Los mismos mensajes que las hojas
 export const MENSAJES_PAGO = {
   en_proceso: '⚠️ Otro cliente está procesando esta referencia en este momento.',
-  vencido: '⌛ Este pago tiene más de 3 días: escríbenos por WhatsApp con tu referencia y lo revisamos.',
-  por_completar: '⏳ Este pago no alcanzó y está esperando que completes la diferencia: usa el botón "Completar pago" de la tienda o escríbenos por WhatsApp.',
+  vencido: '⌛ Este pago tiene más de 3 días: abre el chat de soporte con tu referencia y lo revisamos.',
+  por_completar: '⏳ Este pago no alcanzó y está esperando que completes la diferencia: usa el botón "Completar pago" de la tienda o abre el chat de soporte.',
   usado: '❌ Este pago ya fue validado y gastado en otra recarga.',
   no_existe: '🔍 Referencia no encontrada en el sistema. Si acabas de pagar, espera un minuto e intenta de nuevo.',
   formato: '🔍 La referencia debe tener exactamente 5 dígitos.',

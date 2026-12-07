@@ -15,12 +15,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/sesion.css?v=1">
-  <link rel="stylesheet" href="css/admin.css?v=28">
+  <link rel="stylesheet" href="css/admin.css?v=29">
   <!-- Panel en Supabase (desde 2026-11-13; el de Firebase se quitó): entra con Google y solo si la cuenta
        está en la tabla "administradores" (supabase/tienda.sql). Todo lo protege la base (RLS), no esta página.
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
-  <script src="/js/admin.js?v=79" defer></script>
+  <script src="/js/admin.js?v=80" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -67,6 +67,7 @@
           <span class="grupo-nombre" aria-hidden="true">Clientes</span>
           <div class="grupo-botones">
             <button type="button" role="tab" data-seccion="cuentas" aria-selected="false">Cuentas</button>
+            <button type="button" role="tab" data-seccion="soporte" aria-selected="false">Soporte <span class="contador-pestana" id="contadorSoporte" hidden></span></button>
             <button type="button" role="tab" data-seccion="juego" aria-selected="false">Minijuego</button>
             <button type="button" role="tab" data-seccion="arena" aria-selected="false">Arena <span class="contador-pestana" id="contadorArena" hidden></span></button>
           </div>
@@ -697,6 +698,32 @@
           </div>
           <input type="search" id="buscarCuenta" class="buscar" placeholder="Buscar correo o nombre…" aria-label="Buscar cuentas" autocomplete="off">
           <ul class="pedidos" id="listaCuentas"></ul>
+        </div>
+      </section>
+
+      <!-- SOPORTE: mini chat de la página (supabase/soporte.sql, api/ia-soporte.js) -->
+      <section class="seccion" id="seccion-soporte" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Chats de soporte</h2>
+            <button type="button" class="btn-ver" id="btnSoporteRefrescar">Refrescar</button>
+          </div>
+          <p class="nota">Los clientes escriben por el botón de la página con su cuenta. La IA responde lo simple; lo que no puede resolver queda aquí para que lo veas.</p>
+          <ul class="pedidos" id="listaSoporte"><li class="vacio">Cargando…</li></ul>
+        </div>
+
+        <div class="tarjeta" id="tarjetaSoporteConversacion" hidden>
+          <div class="fila-titulo">
+            <h2 id="tituloSoporteConversacion">Conversación</h2>
+            <button type="button" class="btn-ver" id="btnSoporteVolver">← Todos los chats</button>
+          </div>
+          <ul class="pedidos soporte-conversacion" id="listaSoporteMensajes"></ul>
+          <form class="campo" id="formSoporteResponder">
+            <label for="soporteRespuesta">Respuesta del administrador (llega al chat del cliente)</label>
+            <textarea id="soporteRespuesta" rows="3" maxlength="1000" placeholder="Escribe la respuesta…" required></textarea>
+            <button type="submit" class="btn btn--chico" id="btnSoporteResponder">Responder</button>
+          </form>
+          <p class="mensaje-form" id="mensajeSoporte" role="status"></p>
         </div>
       </section>
 

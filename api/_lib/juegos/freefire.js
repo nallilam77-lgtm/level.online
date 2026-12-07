@@ -715,7 +715,7 @@ export async function recargar(req, res) {
         return res.status(503).json({ status: "error", message: "No pudimos confirmar tu pago a tiempo. Espera un minuto e intenta de nuevo." });
       }
       // "fallo técnico": la página muestra el modal de "recarga en revisión"
-      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Si tu pago es válido, quedó registrado y la recarga está en revisión: escríbenos por WhatsApp con tu referencia." });
+      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Si tu pago es válido, quedó registrado y la recarga está en revisión: abre el chat de soporte con tu referencia." });
     }
 
     // Ocupado: Apps Script no tocó ningún pago; no cuenta como intento fallido del cliente
@@ -821,7 +821,7 @@ async function completarPago(req, res) {
     const CENTRALONE_API_KEY = llaveFreeFire();
     if (!URL_GOOGLE_SCRIPT || !RAILWAY_SECRET) {
       return faltaConfiguracion(res, ["SCRIPT_RECARGAS_URL", "RAILWAY_SECRET"].filter((v) => !(process.env[v] || "").trim()),
-        { status: "error", message: "No podemos completar tu pago en este momento. Escríbenos por WhatsApp con tus referencias." });
+        { status: "error", message: "No podemos completar tu pago en este momento. Abre el chat de soporte con tus referencias." });
     }
 
     const claveHash = hashPerfil || huella(clave);
@@ -855,7 +855,7 @@ async function completarPago(req, res) {
         fase: FASES.verificacion, sinPines: true,
         motivo: `Apps Script falló al completar un pago (usar_complemento): ${error.message}. ${revisarPorCompletar}`,
       });
-      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: escríbenos por WhatsApp con tus referencias." });
+      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: abre el chat de soporte con tus referencias." });
     }
 
     // Ocupado: Apps Script no tocó ningún pago; la clave sigue sirviendo
@@ -864,7 +864,7 @@ async function completarPago(req, res) {
     }
     if (datos?.status !== 'success' || !datos.valido) {
       await registrarFallo(clavesLimite);
-      return res.status(400).json({ status: "error", complementoInvalido: true, message: datos?.message || "No pudimos completar este pago. Escríbenos por WhatsApp con tus referencias." });
+      return res.status(400).json({ status: "error", complementoInvalido: true, message: datos?.message || "No pudimos completar este pago. Abre el chat de soporte con tus referencias." });
     }
     if (!datos.encontrado) {
       await registrarFallo(clavesLimite);
@@ -892,7 +892,7 @@ async function completarPago(req, res) {
         fase: FASES.inesperado, sinPines: true, referencias,
         motivo: `usar_complemento devolvió datos inválidos (jugador "${id}", paquete "${paquete}", precio ${datos.precio}, referencias ${JSON.stringify(datos.referencias)}). ${revisarPorCompletar}`,
       });
-      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: escríbenos por WhatsApp con tus referencias." });
+      return res.status(202).json({ status: "error", message: "Fallo técnico momentáneo. Tu pago quedó registrado y la recarga está en revisión: abre el chat de soporte con tus referencias." });
     }
     const comprobante = textoParaHoja(datos.comprobante || "Sin comprobante");
     // El WhatsApp que dejó en el primer pago (recargas.gs lo guarda en "por_completar") o el de ahora

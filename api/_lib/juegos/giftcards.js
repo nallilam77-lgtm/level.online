@@ -327,9 +327,9 @@ async function noEntregado({ idPedido, motivo, liberar, falloTecnico = false }) 
       console.error(`🚨 Gift Cards: no se pudo liberar el pago …${String(liberar).slice(-5)} del pedido ${idPedido}: ${e.message}`));
     return falloTecnico
       ? { status: 'error', sinCulpa: true, message: 'Fallo técnico momentáneo: tu pago no se usó. Intenta de nuevo en un minuto.' }
-      : { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro o escríbenos por WhatsApp.' };
+      : { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro o abre el chat de soporte.' };
   }
-  return { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: escríbenos por WhatsApp y te lo entregamos.' };
+  return { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: abre el chat de soporte y te lo entregamos.' };
 }
 
 /**
@@ -345,7 +345,7 @@ async function comprarEnCentralOne({ apiKey, productId, referencias, liberar, te
   const pendiente = async (nota) => {
     await usarPagos(referencias, idPedido);
     notaParaHistorial(`${nota}${telefono ? ` · WhatsApp ${telefono}` : ''}`);
-    return { status: 'error', pendiente: true, sinCulpa: true, message: 'Fallo técnico momentáneo: tu compra quedó en proceso. Si en 5 minutos no recibes tu código, escríbenos por WhatsApp.' };
+    return { status: 'error', pendiente: true, sinCulpa: true, message: 'Fallo técnico momentáneo: tu compra quedó en proceso. Si en 5 minutos no recibes tu código, abre el chat de soporte.' };
   };
 
   // ¿Sigue en el catálogo y con stock? (antes de gastar saldo; una gift card no pide datos de nadie)

@@ -273,3 +273,13 @@ a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; ju
 .opcion-recarga[aria-pressed="true"] { border-color: var(--accent-cyan); box-shadow: var(--shadow-glow); }
 .opcion-recarga[aria-disabled="true"] { opacity: 0.55; }
 .opcion-recarga small { color: var(--text-muted); white-space: nowrap; }
+
+/* Soporte (mini chat de la página): conversación y respuesta del administrador */
+.soporte-conversacion { display: grid; gap: 10px; max-height: min(420px, 60vh); overflow-y: auto; }
+.soporte-mensaje { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--border-glass); border-radius: 12px; background: var(--bg-deep); }
+.soporte-mensaje--cliente { border-color: rgba(34, 211, 238, 0.35); }
+.soporte-mensaje--admin { border-color: rgba(57, 255, 20, 0.4); }
+.soporte-mensaje small { color: var(--text-muted); font-size: 11px; }
+.soporte-mensaje strong { color: var(--accent-cyan); font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; }
+.soporte-mensaje--admin strong { color: var(--accent-neon); }
+.soporte-mensaje p { margin: 0; color: var(--text-main); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
