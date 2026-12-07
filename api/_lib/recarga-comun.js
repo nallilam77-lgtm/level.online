@@ -20,24 +20,34 @@ export const formatearVES = (monto) => Number(monto).toLocaleString('es-VE', { m
 // Convierte un monto de la hoja ("1.234,56", "1234.56", "1.234") a número
 export function limpiarMontoVES(valor) {
   if (!valor) return 0;
-  if (typeof valor === 'number') return valor;
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : 0;
   let m = String(valor).trim().replace(/[^0-9.,-]/g, '');
   if (!m) return 0;
 
-  let lastComma = m.lastIndexOf(',');
-  let lastDot = m.lastIndexOf('.');
+  const negativo = m.startsWith('-');
+  if (m.includes('-') && !negativo) return 0;
+  m = m.replace(/-/g, '');
+  if (!/\d/.test(m)) return 0;
 
-  if (lastComma > lastDot) {
-    m = m.replace(/\./g, '').replace(',', '.');
-  } else if (lastComma !== -1 && lastDot === -1) {
-    m = m.replace(',', '.');
-  } else if (lastDot !== -1 && lastComma === -1) {
-    let parts = m.split('.');
-    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
-      m = m.replace(/\./g, '');
-    }
+  const separadores = [...m.matchAll(/[.,]/g)];
+  if (!separadores.length) {
+    const entero = Number(m);
+    return Number.isFinite(entero) ? (negativo ? -entero : entero) : 0;
   }
-  return parseFloat(m) || 0;
+
+  const partes = m.split(/[.,]/);
+  const todosMiles = partes.length > 1 && partes.slice(1).every((parte) => parte.length === 3);
+  let normalizado;
+  if (todosMiles) {
+    normalizado = partes.join('');
+  } else {
+    const ultimo = separadores[separadores.length - 1].index;
+    const entero = m.slice(0, ultimo).replace(/[.,]/g, '');
+    const decimales = m.slice(ultimo + 1).replace(/[.,]/g, '');
+    normalizado = decimales ? `${entero || '0'}.${decimales}` : entero;
+  }
+  const monto = Number(normalizado);
+  return Number.isFinite(monto) ? (negativo ? -monto : monto) : 0;
 }
 
 /**

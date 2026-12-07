@@ -289,3 +289,9 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 - Storage puede devolver `signedURL` como ruta relativa `/object/sign/...`; antes de enviarla al navegador debe construirse como `<SUPABASE_URL>/storage/v1/object/sign/...`. Verifica la URL final en los dos consumidores (mini chat y panel admin), no solo que exista `imagen_url`.
 - Si Gemini falla, no equivale automáticamente a que el caso necesite una persona: ofrece una pregunta aclaratoria. Deriva solo ante solicitud explícita, problema de pago, problema concreto de pedido que no se pudo resolver, o instrucción explícita de derivación en la respuesta.
 - Las burbujas e imágenes deben tener `min-width: 0`, `max-width: 100%` y `overflow-wrap: anywhere`; el indicador de operador no debe ir superpuesto al área desplazable ni a los controles.
+
+## 22. Montos de MacroDroid con separadores distintos
+
+**Síntoma**: el banco muestra 4.000 Bs, pero el monto guardado en `pagos` no coincide o queda en cero.
+**Causa**: MacroDroid puede enviar formatos `4.000,00` (Venezuela) o `4,000.00` (EE. UU.); el parser anterior no interpretaba correctamente el segundo y la API permitía guardar un monto cero.
+**Regla**: `limpiarMontoVES` debe manejar ambos formatos y variantes con espacios; `pagoRecibido` nunca debe guardar montos `<= 0`. Mantener `monto_texto` para comparar el valor original con `monto` en Admin → Pagos. Si MacroDroid convierte `"4.000"` a número JSON `4` antes de enviarlo, Vercel no puede inferir los tres ceros: mandar el importe como texto o como número `4000`. Los montos cero históricos se revisan en Admin → Control → Conciliación; no corregir automáticamente pagos que ya pudieron usarse.

@@ -232,6 +232,7 @@ declare
   v_recargas_trabadas integer;
   v_bloqueos integer;
   v_refs integer;
+  v_pagos_cero integer;
 begin
   perform admin_revisar();
 
@@ -254,6 +255,7 @@ begin
    where estado = 'en_proceso' and actualizado < now() - interval '30 minutes';
   select count(*) into v_bloqueos from limites where bloqueado_hasta > now();
   select count(distinct ultimos5) into v_refs from pagos_intentos where creado > now() - interval '10 minutes';
+  select count(*) into v_pagos_cero from pagos where monto <= 0 and recibido > now() - interval '30 days';
 
   return jsonb_build_object(
     'revisado', now(),
@@ -266,6 +268,7 @@ begin
     'recargasTrabadas', v_recargas_trabadas,
     'bloqueosActivos', v_bloqueos,
     'referenciasDistintas10m', v_refs,
+    'pagosMontoCero', v_pagos_cero,
     'politicaPenalizacion', '8 fallos por jugador o 15 por IP en 30 min: bloqueo temporal de 60 min. Referencias repetidas/en proceso que no encuentran un pago cuentan como fallo; pedidos legítimos en proceso, pagos insuficientes y fallos técnicos no se penalizan.',
     'checks', jsonb_build_array(
       jsonb_build_object('clave', 'catalogo', 'estado',
@@ -296,7 +299,10 @@ begin
         format('%s bloqueo(s) temporales activos en el sistema. Para referencias: 8 fallos/jugador o 15/IP en 30 min activan 60 min de pausa.', v_bloqueos)),
       jsonb_build_object('clave', 'referencias', 'estado', case when v_refs >= 20 then 'aviso' else 'ok' end,
         'titulo', 'Referencias desconocidas recientes', 'detalle',
-        format('%s referencia(s) distintas en los últimos 10 min; la alarma salta desde 20.', v_refs))
+        format('%s referencia(s) distintas en los últimos 10 min; la alarma salta desde 20.', v_refs)),
+      jsonb_build_object('clave', 'pagos_cero', 'estado', case when v_pagos_cero > 0 then 'error' else 'ok' end,
+        'titulo', 'Pagos con monto cero', 'detalle',
+        format('%s pago(s) se guardaron con monto cero en los últimos 30 días. Revisa el texto original antes de aprobarlos.', v_pagos_cero))
     )
   );
 end;
@@ -333,6 +339,7 @@ begin
     'comisionUsdRegistrada', coalesce(sum(comision_usd) filter (where estado = 'completado'), 0),
     'pagosRecibidos', (select count(*) from pagos where recibido >= v_desde),
     'montoPagosBs', (select coalesce(sum(monto), 0) from pagos where recibido >= v_desde),
+    'pagosMontoCero', (select count(*) from pagos where monto <= 0 and recibido >= v_desde),
     'solicitudesPendientes', (select count(*) from pagos_solicitudes where estado = 'pendiente' and creado >= v_desde),
     'comisionesPendientesUsd', (select coalesce(sum(k.pendiente_usd
       + case when codigos_tasa() > 0 then k.por_convertir_bs / codigos_tasa() else 0 end), 0)
@@ -358,6 +365,12 @@ begin
           from recargas r
          where r.creado >= v_desde and r.estado = 'completado'
            and r.codigo_descuento is not null and not r.codigo_contado
+        union all
+        select p.recibido, 'error', 'pago_monto_cero',
+               'Pago recibido con monto cero',
+               format('Referencia terminada en …%s · origen %s. Revisa el texto original de MacroDroid antes de usarlo.', right(p.referencia, 5), p.origen)
+          from pagos p
+         where p.monto <= 0 and p.recibido >= v_desde
         union all
         select p.usado, 'error', 'pago_sin_recarga',
                'Pago usado sin pedido registrado',

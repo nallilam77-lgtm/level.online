@@ -3366,6 +3366,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         etiqueta: estado, claseEtiqueta: clase, abrir });
       cuerpo.append(el('span', '', `Referencia ${p.referencia} · ${bs(p.monto)} Bs`),
         el('span', '', `Llegó ${fecha(p.recibido)} · ${ORIGEN_PAGO[p.origen] || p.origen}${p.remitente ? ` · ${p.remitente}` : ''}`));
+      if (p.monto_texto) cuerpo.append(el('span', '', `Monto original recibido: ${p.monto_texto}`));
+      if (p.monto_texto) cuerpo.append(el('span', '', `Monto original recibido: ${p.monto_texto}`));
       if (p.tomado) cuerpo.append(el('span', '', `Apartado ${fecha(p.tomado)}${p.usado ? ` · usado ${fecha(p.usado)}` : ''}${p.juego ? ` · ${JUEGOS[p.juego] || p.juego}` : ''}`));
       else if (p.usado) cuerpo.append(el('span', '', `Usado ${fecha(p.usado)}`));
       if (p.id_pedido) {

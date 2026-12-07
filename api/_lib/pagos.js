@@ -13,6 +13,7 @@ import { limpiarMontoVES } from './recarga-comun.js';
 import { tokenDe } from './historial.js';
 import { cambiarPago } from './motor-pagos.js';
 import { guardarPagoManual, buscarParaSoltar, pedirSoltar } from './pagos-manual.js';
+import { registrarErrorRuntime } from './errores-runtime.js';
 
 // El pago que acaba de llegar es de un cliente que esperaba en "Revisar pagos": se le hace la recarga (en recargar.js,
 // que tiene 180 s; aquí la función de MacroDroid solo tiene 30). Nunca lanza.
@@ -99,8 +100,16 @@ export async function pagoRecibido(req, res) {
     console.error(`⚠️ pago_recibido: referencia inválida ("${recibido.referencia.slice(0, 40)}")`);
     return responder(400, { status: 'error', message: 'Referencia vacía o inválida' });
   }
-  if (!(monto >= 0) || !Number.isFinite(monto)) {
-    return responder(400, { status: 'error', message: 'Monto inválido' });
+  if (!(monto > 0) || !Number.isFinite(monto)) {
+    console.error('⚠️ pago_recibido: MacroDroid envió un monto cero o no interpretable; el pago no se guardó.');
+    registrarErrorRuntime({
+      endpoint: 'api/pago_recibido',
+      fase: 'parse_monto',
+      categoria: 'recarga',
+      codigoHttp: 400,
+      mensaje: `MacroDroid envió un monto cero o no interpretable; texto original: ${montoTexto || 'vacío'}. El pago no se guardó.`,
+    });
+    return responder(400, { status: 'error', message: 'Monto inválido o cero' });
   }
   const origen = ORIGENES.has(String(b.origen)) ? String(b.origen) : 'otro';
 
