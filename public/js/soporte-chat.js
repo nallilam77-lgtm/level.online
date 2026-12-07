@@ -115,15 +115,20 @@
       <div class="soporte-cuerpo" id="soporteCuerpo" hidden>
         <div class="soporte-mensajes" id="soporteMensajes" role="log" aria-live="polite"></div>
         <div class="soporte-pedidos" id="soportePedidos" hidden>
-          <p class="soporte-pedidos-titulo">¿Con cuál pedido necesitas ayuda?</p>
+          <p class="soporte-pedidos-titulo">Elige el pedido relacionado con tu consulta</p>
           <div class="soporte-pedidos-lista" id="soportePedidosLista"></div>
         </div>
         <form class="soporte-form" id="soporteForm">
+          <button type="button" class="soporte-adjuntar" id="soporteAdjuntar" aria-label="Adjuntar una imagen" title="Adjuntar una imagen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          </button>
+          <input id="soporteArchivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           <input class="soporte-input" id="soporteInput" maxlength="1000" autocomplete="off" placeholder="Escribe tu duda…" aria-label="Mensaje de soporte">
           <button type="submit" class="soporte-enviar" id="soporteEnviar" aria-label="Enviar mensaje">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13M13 6l6 6-6 6"/></svg>
           </button>
         </form>
+        <div class="soporte-operador" id="soporteOperador" role="status" hidden>Esperando operador...</div>
       </div>
       <p class="soporte-nota">Solo con tu cuenta Level Up · no escribas contraseñas · la IA responde lo que sabe y un administrador revisa lo que no.</p>`;
     document.body.appendChild(panel);
@@ -131,6 +136,12 @@
     panel.querySelector('#soporteCerrar').addEventListener('click', cerrar);
     panel.querySelector('#soporteEntrar').href = enlaceEntrar();
     panel.querySelector('#soporteForm').addEventListener('submit', enviar);
+    panel.querySelector('#soporteAdjuntar').addEventListener('click', () => $('soporteArchivo').click());
+    panel.querySelector('#soporteArchivo').addEventListener('change', (evento) => {
+      const archivo = evento.target.files?.[0];
+      evento.target.value = '';
+      if (archivo) enviarImagen(archivo).catch(() => {});
+    });
     return panel;
   }
 
@@ -148,7 +159,12 @@
     $('soporteEstado').textContent = 'En línea';
   }
 
-  function burbuja({ autor, texto, clase = '' }) {
+  function mostrarOperador(esperando) {
+    const indicador = $('soporteOperador');
+    if (indicador) indicador.hidden = !esperando;
+  }
+
+  function burbuja({ autor, texto, imagen, clase = '' }) {
     const div = document.createElement('div');
     div.className = `soporte-burbuja ${clase}`;
     const quien = document.createElement('span');
@@ -157,6 +173,20 @@
     const cuerpo = document.createElement('span');
     cuerpo.innerHTML = formato(texto);
     div.append(quien, cuerpo);
+    if (imagen) {
+      try {
+        const url = new URL(imagen);
+        if (url.protocol === 'https:') {
+          const foto = document.createElement('img');
+          foto.className = 'soporte-imagen';
+          foto.src = url.toString();
+          foto.alt = 'Imagen adjunta al mensaje';
+          foto.loading = 'lazy';
+          foto.referrerPolicy = 'no-referrer';
+          div.appendChild(foto);
+        }
+      } catch (e) { /* URL de imagen inválida: no se muestra */ }
+    }
     return div;
   }
 
@@ -232,19 +262,13 @@
       const lista = Array.isArray(r.datos.mensajes) ? r.datos.mensajes : [];
       const contenedor = $('soporteMensajes');
       contenedor.replaceChildren();
-      if (!lista.length) {
-        contenedor.append(burbuja({
-          autor: 'ia',
-          texto: '¡Hola! Pregúntame lo que necesites sobre recargas, pagos o pedidos. Si no puedo resolver algo, un administrador te contesta aquí.',
-          clase: 'soporte-vacio',
-        }));
-      } else {
-        lista.forEach((m) => contenedor.append(burbuja({
-          autor: m.autor,
-          texto: m.texto,
-          clase: m.autor === 'cliente' ? 'soporte-burbuja--cliente' : m.autor === 'admin' ? 'soporte-burbuja--asistente soporte-burbuja--admin' : 'soporte-burbuja--asistente',
-        })));
-      }
+      lista.forEach((m) => contenedor.append(burbuja({
+        autor: m.autor,
+        texto: m.texto,
+        imagen: m.imagen_url,
+        clase: m.autor === 'cliente' ? 'soporte-burbuja--cliente' : m.autor === 'admin' ? 'soporte-burbuja--asistente soporte-burbuja--admin' : 'soporte-burbuja--asistente',
+      })));
+      mostrarOperador(Boolean(r.datos.esperando_operador));
       bajar();
     } finally {
       cargandoHistorial = false;
@@ -290,9 +314,8 @@
     marcarElegido();
     const boton = document.querySelector(`.soporte-pedido[data-id="${CSS.escape(pedidoElegido)}"]`);
     if (boton) boton.classList.add('soporte-pedido--elegido');
-    const entrada = $('soporteInput');
-    entrada.value = `Tengo un problema con mi pedido de ${p.paquete}`;
-    entrada.focus({ preventScroll: true });
+    $('soportePedidos').hidden = true;
+    enviarMensaje(`Quiero ayuda con mi pedido de ${p.paquete}.`, { pedidoContexto: true, mostrarCliente: true }).catch(() => {});
   }
 
   async function abrir() {
@@ -306,8 +329,8 @@
     mostrarChat();
     pedidoElegido = '';
     marcarElegido();
+    $('soportePedidos').hidden = true;
     await cargarMensajes();
-    await cargarPedidos();
     if (temporizador) clearInterval(temporizador);
     temporizador = setInterval(() => {
       if (!panel || panel.hidden || document.visibilityState !== 'visible' || enviando) return;
@@ -328,13 +351,29 @@
     const entrada = $('soporteInput');
     const mensaje = entrada.value.trim();
     if (!mensaje) return;
+    const pedidoContexto = necesitaSelectorPedido(mensaje);
+    if (pedidoContexto) {
+      pedidoElegido = '';
+      await cargarPedidos();
+    }
+    await enviarMensaje(mensaje, { pedidoContexto });
+  }
 
+  function necesitaSelectorPedido(mensaje) {
+    const texto = String(mensaje).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const pedido = /\b(pedido|pedidos|orden|ordenes|compra|compras|recarga|recargas|tarjeta|gift\s*card|codigo)\b/.test(texto);
+    const problema = /\b(problema|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recibi|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|reembolso|devolucion)\b/.test(texto);
+    return pedido && problema;
+  }
+
+  async function enviarMensaje(mensaje, { pedidoContexto = false, mostrarCliente = true } = {}) {
+    if (enviando || $('soporteCuerpo').hidden) return;
     enviando = true;
-    entrada.disabled = true;
+    $('soporteInput').disabled = true;
     $('soporteEnviar').disabled = true;
     const contenedor = $('soporteMensajes');
-    contenedor.append(burbuja({ autor: 'cliente', texto: mensaje, clase: 'soporte-burbuja--cliente' }));
-    entrada.value = '';
+    if (mostrarCliente) contenedor.append(burbuja({ autor: 'cliente', texto: mensaje, clase: 'soporte-burbuja--cliente' }));
+    $('soporteInput').value = '';
     bajar();
     const escribiendo = burbuja({ autor: 'ia', texto: 'Escribiendo…', clase: 'soporte-escribiendo' });
     contenedor.append(escribiendo);
@@ -342,12 +381,13 @@
 
     try {
       const r = await llamar({
-        mensaje, pedido: pedidoElegido, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
+        mensaje, pedido: pedidoElegido, pedidoContexto, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
       });
       escribiendo.remove();
       if (r.sinSesion) { mostrarLogin(); return; }
       if (r.ok) {
         contenedor.append(burbuja({ autor: 'ia', texto: r.datos.respuesta, clase: 'soporte-burbuja--asistente' }));
+        mostrarOperador(Boolean(r.datos.esperando_operador));
       } else {
         const texto = r.datos?.respuesta || 'No pudimos enviar tu mensaje. Intenta de nuevo en unos minutos.';
         contenedor.append(burbuja({ autor: 'ia', texto, clase: 'soporte-escribiendo' }));
@@ -355,9 +395,76 @@
       bajar();
     } finally {
       enviando = false;
-      entrada.disabled = false;
+      $('soporteInput').disabled = false;
       $('soporteEnviar').disabled = false;
-      entrada.focus({ preventScroll: true });
+      $('soporteInput').focus({ preventScroll: true });
+    }
+  }
+
+  async function comprimirImagen(archivo) {
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size > 12 * 1024 * 1024) {
+      throw new Error('Elige una imagen JPG, PNG o WebP de hasta 12 MB.');
+    }
+    let bitmap;
+    try { bitmap = await createImageBitmap(archivo); } catch (e) { throw new Error('No pudimos leer esa imagen.'); }
+    const escala = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+    canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+    canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.78));
+    if (!blob || blob.size > 800 * 1024) throw new Error('La imagen quedó muy pesada. Prueba con otra de menor tamaño.');
+    const base64 = await new Promise((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => resolve(String(lector.result).split(',')[1] || '');
+      lector.onerror = reject;
+      lector.readAsDataURL(blob);
+    });
+    return { mime: blob.type || 'image/webp', base64 };
+  }
+
+  async function enviarImagen(archivo) {
+    if (enviando || $('soporteCuerpo').hidden) return;
+    enviando = true;
+    $('soporteInput').disabled = true;
+    $('soporteAdjuntar').disabled = true;
+    $('soporteEnviar').disabled = true;
+    const contenedor = $('soporteMensajes');
+    const pendiente = burbuja({ autor: 'cliente', texto: 'Enviando imagen…', clase: 'soporte-escribiendo' });
+    contenedor.append(pendiente);
+    bajar();
+    try {
+      const imagen = await comprimirImagen(archivo);
+      document.querySelectorAll('#soporteMensajes .soporte-imagen').forEach((foto) => foto.remove());
+      const r = await llamar({
+        accion: 'imagen',
+        imagen,
+        texto: $('soporteInput').value.trim(),
+        juego: nombreJuego(),
+        juegoId: paginaJuego(),
+      });
+      pendiente.remove();
+      if (r.sinSesion) { mostrarLogin(); return; }
+      if (!r.ok) {
+        contenedor.append(burbuja({ autor: 'ia', texto: r.datos?.respuesta || 'No pudimos enviar la imagen.', clase: 'soporte-escribiendo' }));
+        await cargarMensajes(true);
+        return;
+      }
+      $('soporteInput').value = '';
+      mostrarOperador(Boolean(r.datos.esperando_operador));
+      await cargarMensajes(true);
+    } catch (error) {
+      pendiente.remove();
+      contenedor.append(burbuja({ autor: 'ia', texto: error.message || 'No pudimos enviar la imagen.', clase: 'soporte-escribiendo' }));
+      await cargarMensajes(true).catch(() => {});
+    } finally {
+      enviando = false;
+      $('soporteInput').disabled = false;
+      $('soporteAdjuntar').disabled = false;
+      $('soporteEnviar').disabled = false;
+      $('soporteInput').focus({ preventScroll: true });
+      bajar();
     }
   }
 

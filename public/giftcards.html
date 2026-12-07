@@ -38,8 +38,8 @@
   <!-- Sesión con Google (va ANTES del resto: envuelve fetch para que la recarga lleve el token) -->
   <script src="/js/sesion.js?v=6" defer></script>
   <!-- Mini chat de soporte con sesión (el botón de WhatsApp abre este chat; js/soporte-chat.js) -->
-  <link rel="stylesheet" href="css/soporte-chat.css?v=3">
-  <script src="/js/soporte-chat.js?v=3" defer></script>
+  <link rel="stylesheet" href="css/soporte-chat.css?v=4">
+  <script src="/js/soporte-chat.js?v=4" defer></script>
   <script src="/js/mis-recargas.js?v=1" defer></script>
   <!-- "+N fichas 🎟️" del minijuego bajo el precio de cada paquete -->
   <script src="/js/fichas-tienda.js?v=2" defer></script>
@@ -256,6 +256,8 @@
     .grupo-cabecera:focus-visible { outline: 2px solid var(--game-accent-2); outline-offset: 2px; }
     .grupo-icono { flex: 0 0 auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(var(--game-accent-rgb), 0.18); box-shadow: inset 0 -3px 0 rgba(var(--game-accent-rgb), 0.35); color: var(--game-text); }
     .grupo-icono svg { width: 22px; height: 22px; display: block; filter: drop-shadow(0 0 6px rgba(var(--game-accent-2-rgb), 0.45)); }
+    .grupo-icono .grupo-imagen { display: block; width: 100%; height: 100%; padding: 3px; object-fit: contain; border-radius: inherit; }
+    .grupo-icono--imagen { overflow: hidden; }
     .grupo-textos { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .grupo-titulo { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; }
     .grupo-detalle { font-size: 12px; font-weight: 600; color: var(--text-muted); }
@@ -778,6 +780,25 @@
       { clave: 'disney', titulo: 'Disney' },
       { clave: 'otros', titulo: 'Otras tarjetas' },
     ];
+    const IMAGEN_MARCA = {
+      steam: '/img/productos/gidtcard/steam.webp?v=2',
+      xbox: '/img/productos/gidtcard/xbox.webp?v=2',
+      gamepass: '/img/productos/gidtcard/xbox%20game%20pass.webp?v=2',
+      itunes: '/img/productos/gidtcard/app%20store%20y%20itones.webp?v=2',
+      googleplay: '/giftcard.png?v=2',
+      disney: '/img/productos/gidtcard/disney.webp?v=2',
+    };
+
+    function imagenMarca(item) {
+      if (IMAGEN_MARCA[item.seccion]) return IMAGEN_MARCA[item.seccion];
+      const nombre = String(item.producto || '').toLowerCase();
+      if (/game\s*pass/.test(nombre)) return IMAGEN_MARCA.gamepass;
+      if (/steam/.test(nombre)) return IMAGEN_MARCA.steam;
+      if (/xbox/.test(nombre)) return IMAGEN_MARCA.xbox;
+      if (/itunes|app\s*store/.test(nombre)) return IMAGEN_MARCA.itunes;
+      if (/disney/.test(nombre)) return IMAGEN_MARCA.disney;
+      return '';
+    }
 
     function abrirGrupo(grupo, abrir) {
       grupo.classList.toggle('abierto', abrir);
@@ -849,12 +870,31 @@
         grupo.dataset.grupo = g.clave;
         grupo.innerHTML = `
           <button type="button" class="grupo-cabecera" aria-expanded="false" aria-controls="grupo-${g.clave}">
-            <span class="grupo-icono">${ICONO_TARJETA.replace('class="juego-icono" ', '')}</span>
+            <span class="grupo-icono"></span>
             <span class="grupo-textos"><span class="grupo-titulo"></span><span class="grupo-detalle"></span></span>
             <span class="grupo-flecha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           </button>
           <div class="grupo-cuerpo"><div class="grupo-recorte"><div class="catalog-grid" id="grupo-${g.clave}"></div></div></div>`;
         grupo.querySelector('.grupo-titulo').textContent = g.titulo;
+        const icono = grupo.querySelector('.grupo-icono');
+        const imagen = imagenMarca({ seccion: g.clave, producto: g.lista[0]?.producto });
+        if (imagen) {
+          const img = document.createElement('img');
+          img.className = 'grupo-imagen';
+          img.src = imagen;
+          img.alt = g.titulo;
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.onerror = () => {
+            img.remove();
+            icono.classList.remove('grupo-icono--imagen');
+            icono.insertAdjacentHTML('beforeend', ICONO_TARJETA.replace('class="juego-icono" ', ''));
+          };
+          icono.classList.add('grupo-icono--imagen');
+          icono.appendChild(img);
+        } else {
+          icono.insertAdjacentHTML('beforeend', ICONO_TARJETA.replace('class="juego-icono" ', ''));
+        }
         const detalle = grupo.querySelector('.grupo-detalle');
         const desde = g.lista.reduce((min, p) => (montoANumero(p.precio) < montoANumero(min.precio) ? p : min));
         const fuerte = document.createElement('strong');
@@ -882,7 +922,6 @@
           card.appendChild(div('product-badge', item.etiqueta));
         }
         const info = desglosarNombre(item.producto);
-        card.insertAdjacentHTML('beforeend', ICONO_TARJETA);
         card.append(div('robux-count', info.titulo), div('product-label', info.subtitulo));
         if (item.precioOriginal !== undefined) card.appendChild(div('price-original', formatoBs(item.precioOriginal)));
         const caja = div('price-box', '');

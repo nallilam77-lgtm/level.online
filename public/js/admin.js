@@ -871,6 +871,15 @@
           el('small', '', horaCorta(m.creado)));
         const texto = el('p'); texto.textContent = m.texto;
         li.append(texto);
+        if (m.imagen_url) {
+          const imagen = document.createElement('img');
+          imagen.className = 'soporte-mensaje-imagen';
+          imagen.src = m.imagen_url;
+          imagen.alt = 'Imagen adjunta por el cliente';
+          imagen.loading = 'lazy';
+          imagen.referrerPolicy = 'no-referrer';
+          li.append(imagen);
+        }
         lista.append(li);
       });
       if (!silencioso) cargarSoporte().catch(() => {});
