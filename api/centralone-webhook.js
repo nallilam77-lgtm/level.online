@@ -288,7 +288,9 @@ export default async function handler(req, res) {
     return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave: process.env.roblox_nuevo });
   }
   if (nuevoCodigo) {
-    return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido: idDelPerfil, secuencia, llave: llaveJuegosNuevos() });
+    return avisoRoblox(res, {
+      aviso, evento, ordenCentralOne, idPedido: idDelPerfil, secuencia, llave: llaveJuegosNuevos(), ocultarOrigen: true,
+    });
   }
   if (!partido && estadoPerfil === 'en_revision') {
     actualizarEstado(idDelPerfil, estadoPerfil, {
@@ -382,12 +384,13 @@ export default async function handler(req, res) {
 }
 
 // Pedido de un código de Roblox o de Gift Cards (Supabase). El código nunca se escribe en los logs.
-async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave }) {
+async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave, ocultarOrigen = false }) {
   if (!supabaseActivo()) {
     console.error('🚨 centralone-webhook: falta Supabase en Vercel (aviso de un pedido de código)');
     return res.status(503).json({ ok: false });
   }
-  const nota = (texto) => `${texto} (Central One ${ordenCentralOne})`.slice(0, 500);
+  const nota = (texto) => `${texto} (${ocultarOrigen ? 'referencia' : 'Central One'} ${ordenCentralOne})`.slice(0, 500);
+  const nombreServicio = ocultarOrigen ? 'El sistema' : 'Central One';
   if (evento === 'order.delivered' || evento === 'order.partially_delivered') {
     // El aviso trae los códigos (si no se apagó esa opción en el portal); si no, se piden a la API
     let codigo = primerCodigo(aviso.order?.codes);
@@ -403,21 +406,21 @@ async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secu
     } else {
       actualizarEstado(idPedido, 'en_revision', {
         noPisar: ['completado', 'reembolsado', 'problema'],
-        extra: { nota_admin: nota(`⚠️ Central One avisó ${evento} sin código: buscarlo en el portal y enviarlo por WhatsApp`) },
+        extra: { nota_admin: nota(`⚠️ ${nombreServicio} avisó ${evento} sin código: buscarlo en el panel y enviarlo por WhatsApp`) },
         referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
       });
     }
   } else if (evento === 'order.refunded') {
     actualizarEstado(idPedido, 'en_revision', {
       noPisar: ['problema'],
-      extra: { nota_admin: nota('⚠️ Central One REEMBOLSÓ el pedido: revisar si el código funcionó') },
+      extra: { nota_admin: nota(`⚠️ ${nombreServicio} registró un reembolso: revisar si el código funcionó`) },
       referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
     });
   } else {
     // failed / cancelled: Central One no cobró, pero el pago del cliente ya está usado
     actualizarEstado(idPedido, 'problema', {
       noPisar: ['reembolsado'],
-      extra: { nota_admin: nota(`❌ Central One avisó ${evento}: no se compró el código. Entregar a mano o devolver el pago`) },
+      extra: { nota_admin: nota(`❌ ${nombreServicio} avisó ${evento}: no se completó el código. Revisar la entrega o el pago`) },
       referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
     });
   }

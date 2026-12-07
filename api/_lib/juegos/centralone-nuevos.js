@@ -162,7 +162,7 @@ async function verificar(req, res) {
   if (recientes.length >= 10) return res.status(429).json({ valid: false, message: 'Demasiadas verificaciones. Espera un minuto.' });
   limitesVerificacion.set(ip, [...recientes, ahora]);
   if (limitesVerificacion.size > 5000) limitesVerificacion.delete(limitesVerificacion.keys().next().value);
-  if (!c.validaId) return res.status(200).json({ valid: true, verificado: false, message: 'Central One no puede confirmar este ID. Revisa que esté bien escrito.' });
+  if (!c.validaId) return res.status(200).json({ valid: true, verificado: false, message: 'No podemos confirmar si este ID existe. Revisa que esté bien escrito.' });
   try {
     const resultado = await validarJugador(juego, id);
     return res.status(200).json({
@@ -203,7 +203,7 @@ async function prepararProducto(juego, paquete, id) {
   const meta = await productosMeta(juego, [fila]);
   const producto = meta.get(fila.producto);
   if (!producto || !productoPublicado(juego, producto)) return { error: 'Ese paquete no está disponible. Recarga la página.' };
-  if (!CODIGO_PRODUCTO.test(String(fila.producto || ''))) return { error: 'El paquete no tiene un producto válido en Central One.' };
+  if (!CODIGO_PRODUCTO.test(String(fila.producto || ''))) return { error: 'El paquete no está disponible. Actualiza la página o contacta soporte.' };
   if (producto.requires_target === true && !id) return { error: 'Escribe el ID del jugador antes de continuar.' };
   const datos = await datosParaPedido({
     apiKey: llave(), productId: fila.producto, idJugador: id || '',
@@ -269,14 +269,14 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
     } else {
       for (const ref of referencias) await cambiarPago(ref, 'usado', { idPedido }).catch(() => {});
       pedidoDeEntrega(idPedido);
-      notaParaHistorial(`Pago completado, pero Central One rechazó el pedido (${orden.codigo}); revisar con soporte`);
+      notaParaHistorial(`Pago completado, pero no se pudo completar el pedido (${orden.codigo}); revisar con soporte`);
       return res.status(202).json({ status: 'error', pendiente: true, message: 'El pago quedó guardado para revisión por soporte.' });
     }
-    return res.status(400).json({ status: 'error', message: orden.errorCliente || 'El proveedor no aceptó el pedido. Tu pago no se usó.' });
+    return res.status(400).json({ status: 'error', message: 'No pudimos completar el pedido. Tu pago no se usó; revisa los datos o contacta soporte.' });
   }
   if (orden.tipo === 'incierto') {
     console.error(`⚠️ ${configDe(juego).nombre}, pedido ${idPedido}: ${orden.motivo}`);
-    return pendiente(`Central One no confirmó la orden (${orden.motivo}); revisar con la referencia Level Up ${pedidoId}`);
+    return pendiente(`No se confirmó el resultado de la recarga; revisar el pedido con referencia Level Up ${pedidoId}`);
   }
   if (codigoDigital) {
     const resultado = await esperarCodigo({
@@ -287,12 +287,12 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
       else {
         for (const ref of referencias) await cambiarPago(ref, 'usado', { idPedido }).catch(() => {});
         pedidoDeEntrega(idPedido);
-        notaParaHistorial(`Central One cerró el pedido de código como fallido; revisar manualmente`);
+        notaParaHistorial('El pedido de código no se completó; revisar manualmente');
         return res.status(202).json({ status: 'error', pendiente: true, message: 'El pago quedó guardado para revisión por soporte.' });
       }
-      return res.status(400).json({ status: 'error', message: 'El proveedor no pudo completar la compra. Tu pago no se usó.' });
+      return res.status(400).json({ status: 'error', message: 'No pudimos completar la compra. Tu pago no se usó.' });
     }
-    if (!resultado.codigo) return pendiente(`Código pendiente de Central One (${orden.orden.referencia}); enviar por el historial si no llega`);
+    if (!resultado.codigo) return pendiente(`Código pendiente; buscar el pedido ${orden.orden.referencia} y enviarlo por el historial si no llega`);
     await cerrarPagoExitoso();
     registrarPedido?.();
     await anotarDescuento();
@@ -304,7 +304,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
   const enCamino = !/^(completed|delivered)$/i.test(String(orden.orden.status || ''));
   return res.status(200).json({
     status: 'success', ...(enCamino && { entrega: 'en_camino' }),
-    message: enCamino ? '¡Pedido aceptado! Central One está realizando tu recarga.' : '¡Recarga completada!',
+    message: enCamino ? '¡Pedido recibido! Tu recarga está en camino.' : '¡Recarga completada!',
   });
 }
 
@@ -335,7 +335,7 @@ async function recargar(req, res) {
     const pre = await prepararProducto(juego, paquete, id);
     if (pre.error) return res.status(400).json({ status: 'error', message: pre.error });
     if (pre.producto.requires_target === true && !c.validaId && req.body?.confirmoIdNoVerificado !== true) {
-      return res.status(400).json({ status: 'error', message: 'Confirma que revisaste el ID: Central One no puede validarlo para este juego.' });
+      return res.status(400).json({ status: 'error', message: 'Confirma que revisaste el ID: no podemos comprobarlo para este juego.' });
     }
     if (c.validaId && pre.producto.requires_target === true) {
       const resultado = await validarJugador(juego, id);

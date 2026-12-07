@@ -1,5 +1,5 @@
-// Tiendas nuevas de Central One. La página solo recibe nombres, precios e imágenes;
-// nunca recibe product_id ni llaves del proveedor.
+// Lógica compartida de las tiendas adicionales. El navegador recibe nombres, precios e imágenes;
+// nunca recibe los identificadores internos de producto ni llaves privadas.
 (function () {
   const CONFIG = {
     arenabreakout: { nombre: 'Arena Breakout', zona: 'ARENA BREAKOUT', arte: '/arena%20breakout.jpg', logo: '/img/juegos/arenabreakout.png', validaId: false },
@@ -14,6 +14,9 @@
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];
   if (!config) return;
+  const panel = document.querySelector('.panel');
+  const topbar = document.querySelector('.topbar');
+  if (panel && topbar) panel.prepend(topbar);
 
   const $ = (id) => document.getElementById(id);
   const moneda = (n) => `${Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`;
@@ -31,6 +34,8 @@
   let pagoBanco = null;
   let descuento = null;
   let cargando = false;
+  let compraTerminada = false;
+  let complementoPendiente = '';
   let validacion = null;
 
   const nombre = $('nombreJuego');
@@ -53,6 +58,27 @@
   function mostrar(texto, tipo = '') {
     estado.textContent = texto;
     estado.className = `mensaje ${tipo}`.trim();
+  }
+
+  function actualizarPaso(paso) {
+    const orden = ['paquete', 'pago', 'confirmar'];
+    document.querySelectorAll('#stepper .stepper-item').forEach((item, index) => {
+      item.classList.toggle('active', orden[index] === paso);
+      item.classList.toggle('done', orden.indexOf(paso) > index);
+    });
+  }
+
+  function actualizarSticky() {
+    const label = $('stickyCtaLabel');
+    const value = $('stickyCtaValue');
+    const button = $('stickyCtaBtn');
+    if (!label || !value || !button) return;
+    label.textContent = seleccionado ? 'Paquete seleccionado' : 'Paso 1 de 3';
+    value.textContent = seleccionado
+      ? `${seleccionado.producto} · ${moneda(parsearPrecio(seleccionado.precio))}`
+      : 'Selecciona tu paquete';
+    button.textContent = seleccionado ? 'IR A PAGAR' : 'EMPEZAR';
+    button.disabled = cargando;
   }
 
   function urlFoto(item) {
@@ -121,7 +147,7 @@
     idWrap.hidden = !necesitaId;
     $('verificarId').hidden = !necesitaId || !config.validaId;
     aceptoIdWrap.hidden = !necesitaId || config.validaId;
-    $('confirmoIdTexto').textContent = `Entiendo que Central One no puede validar el ID de ${config.nombre}. Lo revisaré cuidadosamente antes de pagar.`;
+    $('confirmoIdTexto').textContent = `Entiendo que no podemos confirmar si existe este ID de ${config.nombre}. Lo revisaré antes de pagar.`;
     avisoId.hidden = !necesitaId || config.validaId;
     $('avisoCodigo').hidden = necesitaId;
     if (!necesitaId) {
@@ -131,8 +157,10 @@
       validacion = null;
     }
     $('notaValidacion').textContent = necesitaId
-      ? (config.validaId ? 'Verificaremos el ID antes de tomar tu pago.' : 'La recarga se enviará al ID que escribas; la API de Central One no ofrece validación para este juego.')
+      ? (config.validaId ? 'Comprobaremos el ID antes de tomar tu pago.' : 'La recarga se enviará al ID que escribas; revisa bien los números antes de pagar.')
       : 'Este paquete se entrega como código digital y no requiere ID de jugador.';
+    actualizarPaso('pago');
+    actualizarSticky();
     window.Fidelidad?.consultar({});
     validarEstado();
   }
@@ -141,7 +169,8 @@
     const hayId = !seleccionado?.requiereId || Boolean(idInput.value.trim());
     const avisoConfirmado = !seleccionado?.requiereId || config.validaId || aceptoId.checked;
     const validado = !config.validaId || !seleccionado?.requiereId || validacion?.verificado === true && validacion.valid === true;
-    botonComprar.disabled = cargando || !seleccionado || !hayId || !avisoConfirmado || !validado;
+    botonComprar.disabled = cargando || compraTerminada || !seleccionado || !hayId || !avisoConfirmado || !validado;
+    actualizarSticky();
   }
 
   async function cargarPrecios() {
@@ -165,7 +194,7 @@
       return false;
     }
     if (!config.validaId) {
-      mostrar('Central One no puede comprobar este ID. Revisa que esté bien escrito y confirma para continuar.', 'warning');
+      mostrar('No podemos confirmar si este ID existe. Revisa que esté bien escrito y confirma para continuar.', 'warning');
       return aceptoId.checked;
     }
     const boton = $('verificarId');
@@ -178,7 +207,7 @@
       const data = await res.json();
       validacion = data;
       if (data.verificado && data.valid) {
-        mostrar(data.player_name ? `ID verificado: ${data.player_name}` : 'ID verificado por Central One.', 'ok');
+        mostrar(data.player_name ? `ID confirmado: ${data.player_name}` : 'ID confirmado.', 'ok');
         window.Fidelidad?.consultar({});
         return true;
       }
@@ -222,7 +251,7 @@
   }
 
   async function comprar(extra = {}) {
-    if (cargando || !seleccionado) return;
+    if (cargando || compraTerminada || !seleccionado) return;
     if (!seleccionado.requiereId || !config.validaId) {
       if (!await comprobarId()) return;
     } else if (!validacion?.verificado || !validacion.valid) {
@@ -236,10 +265,12 @@
       return;
     }
     cargando = true;
+    actualizarPaso('confirmar');
     validarEstado();
     mostrar('Verificando el pago y enviando tu pedido…');
     try {
       const urlImagen = await subirComprobante(file.files[0]);
+      const tokenComplemento = extra.tokenComplemento || complementoPendiente;
       const body = {
         paquete: seleccionado.producto,
         id: seleccionado.requiereId ? idInput.value.trim() : '',
@@ -249,29 +280,38 @@
         ...(urlImagen && { urlImagen }),
         ...(descuento?.codigo() && { codigoDescuento: descuento.codigo() }),
         ...(window.Fidelidad?.firma() && { premioFidelidad: window.Fidelidad.firma() }),
-        ...(extra.tokenComplemento && { tokenComplemento: extra.tokenComplemento }),
+        ...(tokenComplemento && { tokenComplemento }),
       };
       const res = await fetch(`/api/recargar?juego=${encodeURIComponent(juego)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const data = await res.json();
       if (data.insuficiente && data.tokenComplemento) {
+        complementoPendiente = data.tokenComplemento;
         const nuevo = prompt(`Pago incompleto. Faltan ${moneda(data.faltante)}. Escribe los últimos 5 dígitos del pago complementario cuando lo realices:`);
         if (nuevo && /^\d{5}$/.test(nuevo.replace(/\D/g, ''))) {
           $('referencia').value = nuevo.replace(/\D/g, '');
+          cargando = false;
           return await comprar({ tokenComplemento: data.tokenComplemento });
         }
-        mostrar(data.message || 'Tu pago quedó guardado para completar después.', 'warning');
+        $('referencia').value = '';
+        mostrar('Tu pago quedó guardado. Paga la diferencia, escribe la nueva referencia y vuelve a confirmar aquí.', 'warning');
+        $('referencia').focus();
         return;
       }
       if (data.status === 'success' && data.code) {
+        compraTerminada = true;
+        complementoPendiente = '';
         $('codigoDigital').textContent = data.code;
         $('resultadoTitulo').textContent = 'Código digital listo';
         $('resultado').hidden = false;
         mostrar(data.message || 'Compra completada.', 'ok');
+        actualizarPaso('confirmar');
         return;
       }
       if (data.status === 'success' || data.pendiente || data.solicitudPago) {
+        compraTerminada = true;
+        complementoPendiente = '';
         $('resultadoTitulo').textContent = data.solicitudPago ? 'Pedido recibido' : 'Pedido en proceso';
         $('codigoDigital').textContent = data.message || 'No pagues de nuevo. Consulta el estado desde el inicio o tu perfil.';
         $('resultado').hidden = false;
@@ -294,6 +334,17 @@
   aceptoId.addEventListener('change', validarEstado);
   $('verificarId').addEventListener('click', comprobarId);
   botonComprar.addEventListener('click', () => comprar());
+  $('stickyCtaBtn').addEventListener('click', () => {
+    if (!seleccionado) {
+      tarjeta.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      return;
+    }
+    $('seccionPago').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'start' });
+    if (seleccionado.requiereId && !idInput.value.trim()) idInput.focus();
+    else if (config.validaId && seleccionado.requiereId && !validacion?.verificado) $('verificarId').focus();
+    else if (seleccionado.requiereId && !config.validaId && !aceptoId.checked) aceptoId.focus();
+    else $('referencia').focus();
+  });
   $('copiarCodigo').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText($('codigoDigital').textContent);
