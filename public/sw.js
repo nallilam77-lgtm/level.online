@@ -1,7 +1,7 @@
 // Service worker de Level Up (lo registra js/instalar-app.js). Solo hace tres cosas:
 //   1. Permite instalar la tienda como app (Android pide un service worker).
 //   2. Si el cliente abre una página SIN internet, muestra un aviso en vez del dinosaurio.
-//   3. Muestra los avisos de la Arena (Web Push de api/_lib/push.js) y al tocarlos abre la Arena.
+//   3. Muestra avisos Web Push de Arena y soporte; al tocarlos abre su destino.
 // NO guarda páginas, precios ni nada en caché: todo sale siempre de internet (los precios y pagos
 // tienen que ser los de ese momento). Las peticiones que no son de navegación ni se tocan.
 self.addEventListener('install', () => self.skipWaiting());
@@ -30,6 +30,13 @@ self.addEventListener('notificationclick', (evento) => {
   const url = new URL((evento.notification.data && evento.notification.data.url) || '/arena.html', self.location.origin).href;
   evento.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
     const abierta = ventanas.find((v) => v.url.startsWith(url));
-    return abierta ? abierta.focus() : self.clients.openWindow(url);
+    if (abierta) return abierta.focus();
+    if (evento.notification.tag === 'soporte-respuesta') {
+      const tienda = ventanas.find((v) => new URL(v.url).origin === self.location.origin);
+      if (tienda && 'navigate' in tienda) {
+        return tienda.navigate(url).then(() => tienda.focus());
+      }
+    }
+    return self.clients.openWindow(url);
   }));
 });

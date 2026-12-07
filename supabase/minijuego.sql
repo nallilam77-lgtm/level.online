@@ -83,7 +83,9 @@ declare
   v_filas  integer;
 begin
   -- Sin usuario (pedido sin sesión, supabase/tienda.sql) no hay fichas
-  if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox') then
+  if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'giftcards',
+                                               'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                                               'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     return new;
   end if;
 
@@ -196,7 +198,8 @@ with dadas as (
   insert into public.juego_movimientos (usuario, cambio, motivo, id_pedido)
   select r.usuario, greatest(1, floor(coalesce(r.precio, 0) / a.bs_por_ficha))::integer, 'recarga', r.id_pedido
     from public.recargas r cross join public.juego_ajustes a
-   where a.id = 1 and r.estado = 'completado' and r.juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox')
+    where a.id = 1 and r.estado = 'completado' and r.juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'giftcards',
+      'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings', 'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')
   on conflict (id_pedido, motivo) do nothing
   returning usuario, cambio
 )

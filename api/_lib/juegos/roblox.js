@@ -72,8 +72,19 @@ async function obtenerPreciosRoblox() {
   const filas = {};
   for (const f of datos.filas) {
     if (!f.activo || !(Number(f.precio) > 0) || !PAQUETE_VALIDO.test(String(f.paquete))) continue;
+    const cantidad = Number(f.cantidad) || 1;
+    if (cantidad !== 1) {
+      console.error(`Roblox: ${f.paquete} tiene cantidad ${cantidad}; el precio se oculta hasta corregirlo a 1 (se entrega un código por paquete).`);
+      continue;
+    }
     precios[f.paquete] = formatearVES(Number(f.precio));
-    filas[f.paquete] = { producto: PRODUCTO_VALIDO.test(String(f.producto || '')) ? f.producto : '', enStock: f.en_stock === true, precio: Number(f.precio) };
+    filas[f.paquete] = {
+      producto: PRODUCTO_VALIDO.test(String(f.producto || '')) ? f.producto : '',
+      enStock: f.en_stock === true,
+      precio: Number(f.precio),
+      precioCobro: Number(f.precio_cobro) > 0 ? Number(f.precio_cobro) : Number(f.precio),
+      cantidad,
+    };
   }
   return { status: 'success', precios, filas, centralOne: datos.centralOne };
 }
@@ -97,7 +108,11 @@ async function estadoStock({ precios, filas, centralOne }) {
 async function catalogoRoblox() {
   const datos = await obtenerPreciosRoblox();
   const estados = await estadoStock(datos);
-  return Object.entries(datos.precios).map(([producto, precio]) => ({ producto, precio, ...(estados[producto] && { stock: estados[producto] }) }));
+  return Object.entries(datos.precios).map(([producto]) => {
+    const fila = datos.filas[producto];
+    const precio = Number(fila?.precioCobro) > 0 ? Number(fila.precioCobro) : Number(fila?.precio) || 0;
+    return { producto, precio: formatearVES(precio), ...(estados[producto] && { stock: estados[producto] }) };
+  });
 }
 
 // =========================================================================
@@ -198,21 +213,22 @@ export async function recargar(req, res) {
     const fila = datosPrecios.filas[String(producto)];
     if (!fila) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está disponible. Recarga la página.' });
     const precioLista = fila.precio;
+    const precioCobro = fila.precioCobro;
     const respaldo = { producto: fila.producto, enStock: fila.enStock, centralOne: datosPrecios.centralOne };
 
     // Premio de cliente fiel (_lib/fidelidad.js): solo sin código
     let desc = null;
-    let montoACobrar;
+    let montoACobrar = precioCobro;
     let premio = 0;
     if (!req.body?.codigoDescuento) {
       premio = await porcentajePremio({ juego: 'roblox', firma: req.body?.premioFidelidad });
       if (premio) {
-        const conPremio = precioConDescuento(precioLista, { tipo: 'porcentaje', valor: premio });
-        if (conPremio > 0 && conPremio < precioLista) montoACobrar = conPremio; else premio = 0;
+        const conPremio = precioConDescuento(precioCobro, { tipo: 'porcentaje', valor: premio });
+        if (conPremio > 0 && conPremio < precioCobro) montoACobrar = conPremio; else premio = 0;
       }
     } else {
       // Código de descuento (opcional): se valida de nuevo aquí, antes de tocar el pago
-      const descuento = await aplicarDescuentoARecarga(req.body.codigoDescuento, precioLista);
+      const descuento = await aplicarDescuentoARecarga(req.body.codigoDescuento, precioCobro);
       if (descuento.error) return res.status(descuento.error.codigo).json(descuento.error.cuerpo);
       ({ desc, precio: montoACobrar } = descuento);
     }
@@ -224,11 +240,11 @@ export async function recargar(req, res) {
     const telefono = telefonoCliente(req.body?.telefono);
     await motorPagos();
     const data = await compraConSupabase({ idPedido, referencia: String(referencia), usuario, paquete: String(producto),
-      precio: montoACobrar ?? precioLista, claveHash: huella(clave), codigoDescuento: desc?.codigo || '', telefono, respaldo, inicio });
+      precio: montoACobrar, claveHash: huella(clave), codigoDescuento: desc?.codigo || '', telefono, respaldo, inicio });
 
     // Pago encontrado (entregado o insuficiente): +1 compra de la cuenta, el premio se gasta y +1 venta del producto
     if (data?.status === 'success' || data?.insuficiente || data?.pendiente) {
-      anotarRecarga({ juego: 'roblox', cuenta: usuario.toLowerCase(), paquete: String(producto), idPedido, premio, precioLista, precio: montoACobrar ?? precioLista });
+      anotarRecarga({ juego: 'roblox', cuenta: usuario.toLowerCase(), paquete: String(producto), idPedido, premio, precioLista, precio: montoACobrar });
     }
 
     // Una compra rechazada (pago no encontrado, ya usado...) cuenta como intento fallido. No cuentan: lo que

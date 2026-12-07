@@ -10,6 +10,15 @@ const JUEGOS = {
   mobilelegends: () => import('./mobilelegends.js'),
   // Gift Cards (Steam US/Global, Xbox, Game Pass, iTunes, Google Play, Disney): códigos de Central One
   giftcards: () => import('./giftcards.js'),
+  // Catálogo de recargas directas de Central One con interfaz y validación compartidas.
+  arenabreakout: () => import('./centralone-nuevos.js'),
+  arenabreakoutinfinite: () => import('./centralone-nuevos.js'),
+  pubgmobile: () => import('./centralone-nuevos.js'),
+  honorofkings: () => import('./centralone-nuevos.js'),
+  monsterhunteroutlanders: () => import('./centralone-nuevos.js'),
+  farlight: () => import('./centralone-nuevos.js'),
+  marvelrivals: () => import('./centralone-nuevos.js'),
+  lordsmobile: () => import('./centralone-nuevos.js'),
   // Recargas manuales: los tres comparten módulo y hoja (apps-script/manuales.gs)
   fcmobile: () => import('./manuales.js'),
   codmobile: () => import('./manuales.js'),

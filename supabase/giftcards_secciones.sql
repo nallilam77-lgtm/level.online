@@ -1,6 +1,6 @@
 -- GIFT CARDS: secciones de la página (Google Play, PlayStation...) y sección automática por el nombre.
--- Correr UNA vez en Supabase (SQL Editor). Es seguro repetirlo: no cambia títulos que ya existan.
--- Requiere supabase/secciones.sql (tabla precios_secciones y precios.seccion).
+-- Correr en Supabase (SQL Editor) después de precios.sql y secciones.sql.
+-- Para permitir precios, historial y fichas de Gift Cards, correr también giftcards_migracion.sql.
 
 insert into public.precios_secciones (juego, clave, titulo, orden) values
   ('giftcards', 'steam', 'Steam Wallet', 1),

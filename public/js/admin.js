@@ -13,6 +13,9 @@
   const JUEGOS = {
     freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
     fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
+    arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+    honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
   };
   const ESTADOS = {
     completado: 'Entregada', en_proceso: 'En proceso', pendiente: 'Recibido', incompleto: 'Pago incompleto',
@@ -1483,11 +1486,11 @@
   }
 
   // Pedidos que esperan stock: devolver el dinero (se anota) o cambiarlos por otro paquete (Vercel lo entrega)
-  const ESTADO_ESPERA = { esperando: ['Esperando stock', 'etiqueta--en_proceso'], entregando: ['Entregando…', 'etiqueta--en_proceso'], entregado: ['Entregado solo', 'etiqueta--completado'],
+  const ESTADO_ESPERA = { esperando: ['Esperando stock', 'etiqueta--en_proceso'], entregando: ['Entregando…', 'etiqueta--en_proceso'], revisar: ['Verificar en Central One', 'etiqueta--problema'], entregado: ['Entregado solo', 'etiqueta--completado'],
     vencido: ['24 h sin stock', 'etiqueta--problema'], reembolsado: ['Dinero devuelto', 'etiqueta--reembolsado'], cambiado: ['Cambiado', 'etiqueta--completado'] };
   function pintarEsperas(esperas) {
     $('tarjetaEsperas').hidden = !esperas.length;
-    const pendientes = esperas.filter((e) => ['esperando', 'entregando', 'vencido'].includes(e.estado)).length;
+    const pendientes = esperas.filter((e) => ['esperando', 'entregando', 'revisar', 'vencido'].includes(e.estado)).length;
     $('contadorEsperas').textContent = pendientes || '';
     $('contadorEsperas').hidden = !pendientes;
     const lista = $('listaEsperas');
@@ -1495,10 +1498,10 @@
     esperas.forEach((e) => {
       const [texto, clase] = ESTADO_ESPERA[e.estado] || [e.estado, ''];
       const { li, cuerpo } = filaCompacta({ clave: 'espera:' + e.id_pedido, hora: horaCorta(e.creado), titulo: `${e.paquete} → ID ${e.id_jugador}`,
-        monto: e.monto ? `${bs(e.monto)} Bs` : '', etiqueta: texto, claseEtiqueta: clase, abrir: e.estado === 'vencido' });
+        monto: e.monto ? `${bs(e.monto)} Bs` : '', etiqueta: texto, claseEtiqueta: clase, abrir: ['revisar', 'vencido'].includes(e.estado) });
       cuerpo.append(el('span', '', `Pedido ${e.id_pedido} · ref. ${e.referencias || '—'} · pagó ${fecha(e.creado)} · vence ${fecha(e.vence)}`));
       if (e.nota) cuerpo.append(el('span', 'precio-detalle', e.nota));
-      if (['esperando', 'vencido'].includes(e.estado)) {
+      if (['esperando', 'revisar', 'vencido'].includes(e.estado)) {
         const acciones = el('div', 'acciones-cuenta');
         const sel = el('select');
         sel.setAttribute('aria-label', 'Paquete para cambiar');
@@ -1507,7 +1510,8 @@
         });
         acciones.append(
           boton('💸 Ya devolví el dinero', 'btn-ver', async (b) => {
-            if (!confirm(`¿Ya le devolviste ${e.monto ? bs(e.monto) + ' Bs' : 'el dinero'} por Pago Móvil al cliente del pedido ${e.id_pedido}?`)) return;
+            const verificarPrimero = e.estado === 'revisar' ? ' Verifica primero en Central One que no exista una orden activa.' : '';
+            if (!confirm(`¿Ya le devolviste ${e.monto ? bs(e.monto) + ' Bs' : 'el dinero'} por Pago Móvil al cliente del pedido ${e.id_pedido}?${verificarPrimero}`)) return;
             b.disabled = true;
             const { error } = await cliente.rpc('admin_espera_reembolsar', { p_id: e.id_pedido, p_nota: null });
             if (error) { b.disabled = false; alert(textoError(error, 'No se pudo anotar.')); return; }
@@ -1515,7 +1519,8 @@
           }),
           sel,
           boton('🔁 Cambiar por este', 'btn-ver', async (b) => {
-            if (!sel.value || !confirm(`¿Entregar ${sel.value} al ID ${e.id_jugador} en lugar de ${e.paquete}?`)) return;
+            const verificarPrimero = e.estado === 'revisar' ? ' Verifica primero en Central One que la orden anterior no se haya creado ni siga activa.' : '';
+            if (!sel.value || !confirm(`¿Entregar ${sel.value} al ID ${e.id_jugador} en lugar de ${e.paquete}?${verificarPrimero}`)) return;
             b.disabled = true;
             b.textContent = 'Entregando…';
             try {
@@ -3287,7 +3292,12 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     notaOpciones: $('rapidaNotaOpciones'), lista: $('listaRapidaOpciones'), recargar: $('btnRapidaRecargar'),
     telefono: $('rapidaTelefono'),
   };
-  const NOMBRE_RAPIDA = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
+  const NOMBRE_RAPIDA = {
+    freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards',
+    arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+    honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
+  };
   // Hasta 50 Bs de MENOS se acepta en esta herramienta (el dueño asume la diferencia). La tienda de la página
   // sigue con su margen de ±1 Bs (el servidor lo decide; esto es solo para mostrarlo igual aquí).
   const RANGO_RAPIDA_BS = 50;

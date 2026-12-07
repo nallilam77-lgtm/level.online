@@ -191,7 +191,9 @@ declare
   v_manual integer;
   v_filas  integer;
 begin
-  if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox') then
+  if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'giftcards',
+                                               'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                                               'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     return new;
   end if;
   if new.estado = 'completado' and (tg_op = 'INSERT' or old.estado is distinct from 'completado') then

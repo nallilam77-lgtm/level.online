@@ -10,7 +10,7 @@
 //
 // Llave: la misma de las compras de cada juego (freefire_nuevo, blood_nuevo, mlbb_nuevo o blood_nuevo);
 // basta con el permiso catalog:read. Sin llave se usa el Apps Script viejo si SCRIPT_VALIDADOR_URL existe.
-import { catalogo } from './centralone.js';
+import { catalogo, llaveJuegosNuevos } from './centralone.js';
 import { llamarScript, LECTURA_APPS_SCRIPT, ErrorExterno } from './externo.js';
 
 const URL_API = 'https://portal.centraloneglobal.com/api/v1';
@@ -30,6 +30,14 @@ const JUEGOS = {
   bloodstrike: { nombre: 'Blood Strike', familia: 'bloodstrike', region: /^global$/i, preferido: /gold|oro/i, llave: () => process.env.blood_nuevo },
   // conZona: el producto pide dos datos de texto (ID y Zona ID). Cualquier región sirve para comprobar.
   mobilelegends: { nombre: 'Mobile Legends', familia: 'mobilelegends', region: /.*/, preferido: /diamond|diamante/i, conZona: true, soloFamiliaExacta: true, llave: () => process.env.mlbb_nuevo || process.env.blood_nuevo },
+  arenabreakout: { nombre: 'Arena Breakout', familia: 'arenabreakout', region: /^global$/i, preferido: /bond/i, excluir: /infinite/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  arenabreakoutinfinite: { nombre: 'Arena Breakout Infinite', familia: 'arenabreakoutinfinite', region: /^global$/i, preferido: /1000/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  pubgmobile: { nombre: 'PUBG Mobile', familia: 'pubgmobile', region: /^global$/i, preferido: /\buc\b/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  honorofkings: { nombre: 'Honor of Kings', familia: 'honorofkings', region: /^global$/i, preferido: /tokens/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  monsterhunteroutlanders: { nombre: 'Monster Hunter Outlanders', familia: 'monsterhunteroutlanders', region: /^latam$/i, preferido: /crimson crest/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  farlight: { nombre: 'Farlight 84', familia: 'farlight84', region: /^global$/i, preferido: /100/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  marvelrivals: { nombre: 'Marvel Rivals', familia: 'marvelrivals', region: /^global$/i, preferido: /100/i, llave: llaveJuegosNuevos, sinRespaldo: true },
+  lordsmobile: { nombre: 'Lords Mobile', familia: 'lordsmobile', region: /^global$/i, preferido: /395/i, llave: llaveJuegosNuevos, sinRespaldo: true },
 };
 
 // Campo donde va la Zona ID (igual que CAMPO_ZONA de centralone.js)
@@ -51,6 +59,7 @@ async function productoParaValidar(juego, apiKey) {
     if (!p?.requires_target || p.in_stock === false) return false;
     if ((descartados.get(p.product_id) || 0) > ahora) return false;
     if (!soloLetras(`${p.product_family_name} ${p.name}`).includes(juego.familia)) return false;
+    if (juego.excluir && juego.excluir.test(`${p.product_family_name} ${p.name}`)) return false;
     if (juego.soloFamiliaExacta && !esFamiliaExacta(p, juego.familia)) return false;
     const region = juego.familia === 'freefire' ? `${p.region || ''} ${p.name} ${p.product_family_name}` : String(p.region || '');
     if (!juego.region.test(region.trim())) return false;
@@ -83,14 +92,20 @@ export async function validarJugador(juego, id, zona = '') {
   const datos = JUEGOS[juego];
   if (!datos) throw new Error(`validador: juego desconocido "${juego}"`);
   const apiKey = String(datos.llave() || '').trim();
-  if (!apiKey) return validarConScript(juego, id, zona);
+  if (!apiKey) {
+    if (datos.sinRespaldo) {
+      console.error(`🚨 validador: falta la llave de Central One de ${datos.nombre} en Vercel`);
+      return { valid: true, verificado: false };
+    }
+    return validarConScript(juego, id, zona);
+  }
 
   const clave = `${juego}:${id}:${zona}`;
   const guardado = copias.get(clave);
   if (guardado && Date.now() - guardado.momento < COPIA_ID_MS) return guardado.resultado;
 
   const noComprobado = (motivo) => {
-    console.warn(`⚠️ validador: ${datos.nombre}: no se pudo comprobar el ID ${id} (${motivo})`);
+    console.warn(`⚠️ validador: ${datos.nombre}: no se pudo comprobar el ID (${motivo})`);
     return { valid: true, verificado: false };
   };
 

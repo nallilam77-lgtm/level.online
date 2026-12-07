@@ -4,6 +4,35 @@
    Paleta Level Up (.claude/UI_RULES.md): glass oscuro, cian y verde neón.
    ===================================================================== */
 
+:root {
+  --soporte-aviso-fondo: #e11d48;
+  --soporte-aviso-texto: #fff;
+  --soporte-aviso-borde: #0b1120;
+  --soporte-avisos-borde: rgba(34, 211, 238, 0.3);
+  --soporte-avisos-fondo: rgba(15, 23, 42, 0.9);
+}
+
+.whatsapp-float.soporte-tiene-nuevos::after,
+.whatsapp-soporte.soporte-tiene-nuevos::after,
+.floating-chat-btn.soporte-tiene-nuevos::after {
+  content: attr(data-soporte-no-leidos);
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 3;
+  min-width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  padding: 0 5px;
+  border: 2px solid var(--soporte-aviso-borde);
+  border-radius: 999px;
+  background: var(--soporte-aviso-fondo);
+  color: var(--soporte-aviso-texto);
+  font: 900 10px/1 'Montserrat', sans-serif;
+  pointer-events: none;
+}
+
 .soporte-chat {
   --soporte-fondo: #0b1120;
   --soporte-superficie: rgba(15, 23, 42, 0.92);
@@ -449,6 +478,8 @@ body.pagina-juego--ia .soporte-chat {
 }
 
 .soporte-nota {
+  display: grid;
+  gap: 6px;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--soporte-borde);
   color: var(--soporte-tenue);
@@ -457,6 +488,30 @@ body.pagina-juego--ia .soporte-chat {
   text-align: center;
   background: rgba(11, 17, 32, 0.96);
 }
+
+.soporte-nota p { margin: 0; }
+.soporte-avisos { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; }
+.soporte-avisos[hidden], .soporte-avisos-boton[hidden] { display: none !important; }
+.soporte-avisos-estado { color: var(--soporte-tenue); font-size: 10px; }
+.soporte-avisos-boton {
+  min-height: 44px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--soporte-avisos-borde);
+  border-radius: 999px;
+  background: var(--soporte-avisos-fondo);
+  color: var(--soporte-cian);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.soporte-avisos-boton svg { width: 15px; height: 15px; flex: none; }
+.soporte-avisos-boton:disabled { opacity: 0.6; cursor: wait; }
+.soporte-avisos-boton:focus-visible { outline: 2px solid var(--soporte-cian); outline-offset: 2px; }
 
 /* Modo ligero (css/ligero.css quita el desenfoque): fondo sólido y sin sombra grande */
 .ligero .soporte-chat { background-color: var(--soporte-fondo) !important; box-shadow: none !important; }

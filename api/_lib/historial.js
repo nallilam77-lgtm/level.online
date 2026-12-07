@@ -21,6 +21,10 @@ import { obtenerIp } from './limitador.js';
 import { CODIGO_DESCUENTO_VALIDO, normalizarCodigoDescuento } from './descuentos.js';
 
 const MANUALES = new Set(['fcmobile', 'codmobile', 'clashroyale']);
+const JUEGOS_CENTRALONE_NUEVOS = new Set([
+  'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+  'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile',
+]);
 export const ESTADOS = ['pendiente', 'en_proceso', 'completado', 'incompleto', 'en_revision', 'problema', 'reembolsado'];
 
 const contexto = new AsyncLocalStorage();
@@ -123,6 +127,10 @@ function cuentaVisible(juego, cuenta, body) {
   if (juego === 'roblox') return { cuenta: `Usuario ${corto(cuenta, 40)}`, id_jugador: corto(cuenta, 40) };
   // Gift card: no va a ninguna cuenta; si dejó WhatsApp, con quién hablar (si no, "Gift card")
   if (juego === 'giftcards') return { cuenta: /^(\+58)/.test(String(cuenta)) ? `WhatsApp ${cuenta}` : corto(cuenta || 'Gift card', 40) };
+  if (JUEGOS_CENTRALONE_NUEVOS.has(juego) && !String(body?.id || '').trim()) {
+    const tel = String(body?.telefono || '').replace(/\D/g, '');
+    return { cuenta: tel.length >= 10 ? `WhatsApp ${corto(tel, 15)}` : 'Código digital' };
+  }
   if (juego === 'mobilelegends') {
     const [id, zona] = String(cuenta).split(':');
     return { cuenta: `ID ${corto(id, 20)} (${corto(zona, 10)})`, id_jugador: corto(id, 20), zona: corto(zona, 10) };
@@ -145,7 +153,8 @@ async function guardarFila({ usuario: promesaUsuario, juego, body, pedido, respu
     precio: Number.isFinite(precio) && precio > 0 ? Math.round(precio * 100) / 100 : null,
     referencia: referencia ? referencia.slice(-6) : null,
     estado: estadoDeRespuesta(juego, cuerpo),
-    codigo: (juego === 'roblox' || juego === 'giftcards') && cuerpo.code ? corto(cuerpo.code, 80) : null,
+    codigo: (juego === 'roblox' || juego === 'giftcards' || JUEGOS_CENTRALONE_NUEVOS.has(juego)) && cuerpo.code
+      ? corto(cuerpo.code, 80) : null,
     clave_hash: cuerpo.tokenComplemento ? huella(cuerpo.tokenComplemento) : null,
     codigo_descuento: CODIGO_DESCUENTO_VALIDO.test(codigoDescuento) ? codigoDescuento : null,
     ...(nota && { nota_admin: nota }),
@@ -251,7 +260,12 @@ export async function prepararCompletarDesdePerfil(req, juego) {
 const ESPERAS_FILA_MS = [3000, 6000, 9000];
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function actualizarEstado(idPedido, estado, { noPisar = [], extra = {} } = {}) {
+export function actualizarEstado(idPedido, estado, {
+  noPisar = [],
+  extra = {},
+  referenciaCentralOne = '',
+  secuenciaCentralOne = 0,
+} = {}) {
   if (!supabaseActivo() || !ESTADOS.includes(estado) || !/^[A-Za-z0-9-]{8,80}$/.test(String(idPedido || ''))) return;
   const intactos = [estado, ...noPisar.filter((e) => ESTADOS.includes(e))];
   const id = encodeURIComponent(idPedido);
@@ -261,6 +275,10 @@ export function actualizarEstado(idPedido, estado, { noPisar = [], extra = {} } 
   waitUntil((async () => {
     for (let intento = 0; intento <= ESPERAS_FILA_MS.length; intento++) {
       if (intento) await esperar(ESPERAS_FILA_MS[intento - 1]);
+      if (referenciaCentralOne) {
+        const [evento] = (await leer('centralone_eventos', { referencia: referenciaCentralOne }, 'secuencia')) || [];
+        if (Number(evento?.secuencia) > Number(secuenciaCentralOne)) return;
+      }
       const cambiadas = await actualizar('recargas', `id_pedido=eq.${id}&estado=not.in.(${intactos.join(',')})`,
         { estado, ...extra, actualizado: new Date().toISOString() }, 'id_pedido');
       if (Array.isArray(cambiadas) && cambiadas.length) return;

@@ -1,4 +1,4 @@
-// API de Central One: recargas directas por ID (Free Fire, Blood Strike, Mobile Legends) y códigos de gift card (Roblox).
+// API de Central One: recargas directas por ID, códigos de Roblox/Gift Cards y las ocho tiendas nuevas.
 // (Los archivos con "_" dentro de /api no se publican como endpoints en Vercel.)
 // Docs: portal de Central One → Integración. Las llaves (variables blood_nuevo y roblox_nuevo) solo viven
 // en Vercel: la API no acepta llamadas desde el navegador (sin CORS) y autorizan a gastar todo el saldo.
@@ -11,6 +11,14 @@ const MAX_ANTIGUEDAD_AVISO_S = 300;
 
 const cabeceras = (apiKey) => ({ Authorization: `Bearer ${apiKey}` });
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Las ocho tiendas nuevas reutilizan las llaves existentes. Preferimos roblox_nuevo porque las
+// opciones de código requieren codes:read; Blood Strike/Free Fire quedan como respaldo para recargas directas.
+export function llaveJuegosNuevos() {
+  return [process.env.roblox_nuevo, process.env.blood_nuevo, process.env.freefire_nuevo]
+    .map((valor) => String(valor || '').trim())
+    .find(Boolean) || '';
+}
 
 // Catálogo con el precio de revendedor. Central One pide no consultarlo en cada compra (60 lecturas
 // por minuto por llave): copia de 15 min por instancia, y la copia anterior si la API no responde.
@@ -179,7 +187,7 @@ export async function leerCodigos(apiKey, idOrden) {
  *  - { pendiente }: no llegó a tiempo (o la llave no tiene codes:read). El pedido sigue en Central One y
  *                 el código llegará por el aviso order.delivered (api/centralone-webhook.js).
  */
-export async function esperarCodigo({ apiKey, idOrden, limite }) {
+export async function esperarCodigo({ apiKey, idOrden, limite, nombreJuego = 'Roblox' }) {
   const esperas = [2000, 3000, 4000, 5000, 5000, 7000, 8000, 10000, 10000, 10000, 10000];
   for (const espera of esperas) {
     if (Date.now() + espera + 8000 > limite) break;
@@ -199,7 +207,7 @@ export async function esperarCodigo({ apiKey, idOrden, limite }) {
     if (!lineas.some((l) => Number(l?.delivered_count) > 0)) continue;
     try {
       const r = await leerCodigos(apiKey, idOrden);
-      if (r.sinPermiso) return { pendiente: 'la llave de Roblox no tiene el permiso codes:read' };
+      if (r.sinPermiso) return { pendiente: `la llave de ${nombreJuego} no tiene el permiso codes:read` };
       if (r.codigo) return { codigo: r.codigo };
     } catch (error) {
       console.error(`⚠️ Central One: no se pudo leer el código del pedido ${idOrden}: ${error.message}`);

@@ -1,5 +1,5 @@
 // =========================================================================
-// PREMIO DE CLIENTE FIEL (Free Fire, Blood Strike, Mobile Legends y Roblox)
+// PREMIO DE CLIENTE FIEL (Free Fire, Blood Strike, Mobile Legends, Roblox y Gift Cards)
 // La 6.ª recarga de la misma CUENTA DE LEVEL UP (sesión con Google) lleva 1,5 % de descuento, y así
 // cada 6 (12.ª, 18.ª...). Suman todas las tiendas automáticas, con cualquier ID. Sin sesión no hay premio:
 // el aviso invita a iniciar sesión. La consulta lleva el token (public/js/sesion.js envuelve fetch).
@@ -9,7 +9,7 @@
 // Uso en la página:
 //   Fidelidad.iniciar({ juego: 'freefire', codigoActivo: () => !!descuento.codigo(),
 //                       dibujar: (catalogoConPremio | null) => ... })
-//   Fidelidad.consultar({ id, zona })   // al confirmar la cuenta
+//   Fidelidad.consultar({ id, zona })   // al confirmar la cuenta; Gift Cards consulta con {}
 //   Fidelidad.limpiar()                 // al cambiar la cuenta
 //   Fidelidad.catalogo()                // catálogo con el premio (o null)
 //   Fidelidad.firma()                   // va en la recarga como premioFidelidad

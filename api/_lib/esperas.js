@@ -5,10 +5,11 @@
 //   1. La tienda muestra "Quedan X" y "Agotado" con MARGEN_STOCK o menos (otros revendedores compran del mismo stock).
 //   2. apartar (POST /api/juego?juego=freefire&accion=apartar { paquete, clave }): al ir a pagar, el cliente aparta
 //      una unidad 10 min (precios_apartar). Si no quedan, la página no le deja pagar.
-//   3. Si aun así se agota con el pago ya verificado, la compra (juegos/freefire.js) llama a guardarEspera: el pedido
-//      queda "esperando" y revisarEsperas (cada minuto, desde el tic del Worker del juego) lo entrega cuando Central
-//      One repone. A las 24 h, "vencido": el administrador decide en el panel (devolver el dinero o cambiarlo por
-//      diamantes con cambiarEspera).
+//   3. Si se confirma falta de stock antes de crear una orden (o Central One la rechaza explícitamente),
+//      queda "esperando" y el tic lo entrega al reponerse el inventario.
+//   4. Si Central One ya aceptó una orden y luego notifica un fallo/resultado incierto, queda "revisar":
+//      no se crea otra Idempotency-Key a ciegas; el administrador verifica la orden antes de reintentar o reembolsar.
+//      Las esperas confirmadas vencen a las 24 h y se resuelven desde el panel.
 // El catálogo de los productos limitados se relee cada minuto mientras haya alguno a la venta o algo esperando.
 // =========================================================================
 import { createHash } from 'node:crypto';
@@ -64,14 +65,26 @@ export function usarApartado(clave) {
 }
 
 // ------------------------------------------------------------------ 3. espera
-/** Deja el pedido esperando stock. true si se guardó (si no, la compra lo manda a revisión como siempre). */
-export async function guardarEspera({ idPedido, juego, paquete, idJugador, referencias, monto }) {
+/** Deja el pedido esperando stock o en revisión. */
+export async function guardarEspera({
+  idPedido, juego, paquete, idJugador, referencias, monto,
+  estado = 'esperando',
+  nota = 'Sin stock en Central One al momento de la compra',
+}) {
   if (!supabaseActivo()) return false;
   try {
+    const [existente] = (await leerDonde(
+      'pedidos_espera',
+      `id_pedido=eq.${encodeURIComponent(idPedido)}`,
+      'estado',
+    )) || [];
+    if (['reembolsado', 'cambiado'].includes(existente?.estado)) return false;
+    // Un webhook de una compra ya aceptada exige revisión; no lo devolvemos a la cola automática.
+    if (existente?.estado === 'revisar' && estado !== 'revisar') return true;
     await guardar('pedidos_espera', {
       id_pedido: idPedido, juego, paquete, id_jugador: String(idJugador), referencias: String(referencias || '').slice(0, 120),
       monto: Number.isFinite(Number(monto)) ? Number(monto) : null, vence: new Date(Date.now() + ESPERA_HORAS * 3600_000).toISOString(),
-      estado: 'esperando', nota: 'Sin stock en Central One al momento de la compra',
+      estado, nota,
     }, 'id_pedido');
     return true;
   } catch (error) {
@@ -88,6 +101,24 @@ export async function revisarEsperas(limite) {
   try {
     const vencidas = await rpc('esperas_vencer', {});
     if (vencidas > 0) console.warn(`⏰ espera: ${vencidas} pedido(s) pasaron 24 h sin stock (decidir en el panel → Precios)`);
+    const paraRevisar = (await leerDonde('pedidos_espera', 'estado=eq.revisar&order=actualizado.asc&limit=100',
+      'id_pedido')) || [];
+    if (paraRevisar.length) {
+      const ids = paraRevisar.map((e) => String(e.id_pedido || '')).filter((id) => /^[A-Za-z0-9-]{8,80}$/.test(id));
+      const recargas = ids.length
+        ? await leerDonde('recargas', `id_pedido=in.(${ids.map(encodeURIComponent).join(',')})`, 'id_pedido,estado')
+        : [];
+      const estados = new Map((Array.isArray(recargas) ? recargas : []).map((r) => [r.id_pedido, r.estado]));
+      for (const e of paraRevisar) {
+        const estado = estados.get(e.id_pedido);
+        const final = estado === 'completado' ? 'entregado' : estado === 'reembolsado' ? 'reembolsado' : '';
+        if (final) await rpc('espera_fin', {
+          p_id: e.id_pedido, p_estado: final,
+          p_nota: final === 'entregado' ? 'Cerrado: la recarga quedó entregada.' : 'Cerrado: el reembolso quedó registrado.',
+          p_intento: 0,
+        }).catch((error) => console.warn(`⚠️ espera: no se pudo cerrar el registro de revisión ${e.id_pedido}:`, error.message));
+      }
+    }
     const esperando = (await leerDonde('pedidos_espera', 'estado=in.(esperando,entregando)&order=creado.asc&limit=20',
       'id_pedido,juego,paquete,id_jugador,estado,intento,actualizado')) || [];
     // Juegos con algo limitado a la venta o esperando: su catálogo se relee (máximo una vez por minuto)
@@ -121,9 +152,31 @@ export async function revisarEsperas(limite) {
         await rpc('espera_fin', { p_id: e.id_pedido, p_estado: 'entregado', p_nota: `Entregado al volver el stock (${(r.ordenes || []).map((o) => o.referencia).join(', ')})`, p_intento: intento }).catch(() => {});
         console.info(`📦 espera: ${e.id_pedido} (${e.paquete} → ${e.id_jugador}) entregado al volver el stock`);
       } else {
-        // Sin stock otra vez, rechazo o duda: sigue esperando (la próxima vez con otra Idempotency-Key)
-        await rpc('espera_fin', { p_id: e.id_pedido, p_estado: 'esperando', p_nota: `Intento ${intento}: ${r.motivo || r.estado}`, p_intento: r.estado === 'no_disponible' ? intento - 1 : intento }).catch(() => {});
-        if (r.estado === 'incierto') console.error(`❌ espera: ${e.id_pedido} quedó INCIERTO en Central One (revisar antes de repetir): ${r.motivo}`);
+        if (r.estado === 'incierto') {
+          const nota = `INCIERTO en Central One; no se repetirá automáticamente. Verifica la orden antes de reintentar: ${r.motivo || 'sin detalle'}`;
+          await rpc('espera_fin', { p_id: e.id_pedido, p_estado: 'revisar', p_nota: nota, p_intento: intento }).catch(() => {});
+          await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(e.id_pedido)}&estado=eq.en_proceso`, {
+            estado: 'en_revision', motivo_fallo: 'centralone_incierto', actualizado: new Date().toISOString(),
+            nota_admin: `⏳ Producto limitado: ${nota}`.slice(0, 500),
+          }).catch((error) => console.error(`⚠️ espera: no se pudo marcar para revisión ${e.id_pedido}:`, error.message));
+          const [estadoRecarga] = (await leer('recargas', { id_pedido: e.id_pedido }, 'estado').catch(() => [])) || [];
+          if (estadoRecarga?.estado === 'completado') {
+            await rpc('espera_fin', {
+              p_id: e.id_pedido, p_estado: 'entregado',
+              p_nota: 'Central One confirmó la entrega mientras se revisaba el resultado incierto.',
+              p_intento: intento,
+            }).catch(() => {});
+          }
+          console.error(`❌ espera: ${e.id_pedido} requiere revisar la orden incierta en Central One: ${r.motivo}`);
+          continue;
+        }
+        // "no_disponible" no creó orden; un rechazo es explícito. Ambos permiten conservar o avanzar
+        // el intento sin riesgo de duplicar un pedido aceptado.
+        await rpc('espera_fin', {
+          p_id: e.id_pedido, p_estado: 'esperando',
+          p_nota: `Intento ${intento}: ${r.motivo || r.estado}`,
+          p_intento: r.estado === 'no_disponible' ? intento - 1 : intento,
+        }).catch(() => {});
       }
     }
   } catch (error) {
@@ -146,7 +199,9 @@ export async function cambiarEspera(req, res) {
   const e = filas[0];
   if (!e || !['esperando', 'vencido'].includes(e.estado)) return res.status(409).json({ status: 'error', message: 'Ese pedido ya no está esperando.' });
   const tomado = await rpc('espera_tomar', { p_id: idPedido }).catch(() => null);
-  if (e.estado === 'esperando' && (!Array.isArray(tomado) || !tomado.length)) return res.status(409).json({ status: 'error', message: 'Ese pedido se está entregando ahora mismo.' });
+  if (['esperando', 'revisar'].includes(e.estado) && (!Array.isArray(tomado) || !tomado.length)) {
+    return res.status(409).json({ status: 'error', message: 'Ese pedido se está entregando ahora mismo o requiere actualizar la lista.' });
+  }
   if (e.estado === 'vencido') await actualizar('pedidos_espera', `id_pedido=eq.${encodeURIComponent(idPedido)}&estado=eq.vencido`, { estado: 'entregando', actualizado: new Date().toISOString() });
   const r = await entregarPaquete({
     juego: e.juego, paquete, idJugador: e.id_jugador, idPedido: `${idPedido}-c`, idFila: idPedido, soloEstado: true,
@@ -157,13 +212,21 @@ export async function cambiarEspera(req, res) {
     await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idPedido)}`, { paquete: `${paquete} (en vez de ${e.paquete})`.slice(0, 80) }).catch(() => {});
     return res.status(200).json({ status: 'success', message: `✅ Se entregó ${paquete} al ID ${e.id_jugador}.` });
   }
-  await rpc('espera_fin', { p_id: idPedido, p_estado: e.estado === 'vencido' ? 'vencido' : 'esperando', p_nota: `Cambio fallido: ${r.motivo || r.estado}`, p_intento: e.intento }).catch(() => {});
+  const estadoAnterior = e.estado === 'vencido' || e.estado === 'revisar' ? e.estado : 'esperando';
+  const notaFallo = `Cambio fallido: ${r.motivo || r.estado}`;
+  await rpc('espera_fin', { p_id: idPedido, p_estado: r.estado === 'incierto' ? 'revisar' : estadoAnterior, p_nota: notaFallo, p_intento: e.intento }).catch(() => {});
+  if (r.estado === 'incierto') {
+    await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idPedido)}&estado=eq.en_proceso`, {
+      estado: 'en_revision', motivo_fallo: 'centralone_incierto', actualizado: new Date().toISOString(),
+      nota_admin: `⏳ Cambio de paquete incierto: verifica la orden en Central One antes de reintentar. ${notaFallo}`.slice(0, 500),
+    }).catch(() => {});
+  }
   return res.status(502).json({ status: 'error', message: `No se pudo entregar ${paquete}: ${r.errorCliente || r.motivo || r.estado}` });
 }
 
 /**
- * Central One aceptó el pedido y después avisó que falló por falta de stock (webhook): si es un producto de stock
- * contado de Free Fire, el pedido pasa a esperar stock (el pago ya quedó usado con la compra). Nunca lanza.
+ * Central One aceptó el pedido y después avisó falta de stock (webhook): ya pudo existir una orden/cobro, así que
+ * se deja en "revisar" para evitar una segunda compra automática. Nunca lanza.
  */
 export async function esperarSiLimitado(idPedido) {
   try {
@@ -174,7 +237,11 @@ export async function esperarSiLimitado(idPedido) {
     if (!paq[0] || !paq[0].producto) return false;
     const cat = (await leerDonde('centralone_catalogo', `producto=eq.${paq[0].producto}`, 'stock')) || [];
     if (!cat[0] || cat[0].stock === null) return false;
-    const ok = await guardarEspera({ idPedido, juego: 'freefire', paquete: r.paquete, idJugador: r.id_jugador, referencias: r.referencia, monto: r.precio });
+    const ok = await guardarEspera({
+      idPedido, juego: 'freefire', paquete: r.paquete, idJugador: r.id_jugador,
+      referencias: r.referencia, monto: r.precio, estado: 'revisar',
+      nota: 'Central One notificó falta de stock después de aceptar la orden. Verifica el estado del pedido antes de repetirlo.',
+    });
     if (ok) console.warn(`⏳ espera: ${idPedido} (${r.paquete}) falló por falta de stock en Central One: queda esperando stock`);
     return ok;
   } catch (error) {

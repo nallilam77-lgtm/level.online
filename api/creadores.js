@@ -189,7 +189,10 @@ async function inscribir(req, res, usuario) {
 
 const NOMBRES_JUEGO = {
   freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
-  fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale',
+  fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
+  arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+  honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+  marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
 };
 
 function respuestaPanel(datos) {

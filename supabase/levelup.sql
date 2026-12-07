@@ -25,7 +25,9 @@
 create table if not exists public.recargas (
   id_pedido   text primary key,
   usuario     uuid not null references auth.users (id) on delete cascade,
-  juego       text not null check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale')),
+  juego       text not null check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                                             'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                                             'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')),
   cuenta      text not null,                       -- lo que ve el cliente: "ID 123456789", "WhatsApp +58 414-…"
   id_jugador  text,                                -- para "Repetir" y el premio de cliente fiel (automáticas)
   zona        text,                                -- Mobile Legends

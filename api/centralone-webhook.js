@@ -1,9 +1,9 @@
 import { waitUntil } from '@vercel/functions';
 import { llamarScript, leerCuerpoCrudo } from './_lib/externo.js';
-import { firmaCentralOneValida, primerCodigo, leerCodigos } from './_lib/centralone.js';
+import { firmaCentralOneValida, primerCodigo, leerCodigos, llaveJuegosNuevos } from './_lib/centralone.js';
 import { actualizarEstado } from './_lib/historial.js';
 import { anotarEnHojas } from './_lib/libro.js';
-import { supabaseActivo, guardar, leerDonde, actualizar } from './_lib/supabase.js';
+import { supabaseActivo, guardar, leerDonde, actualizar, rpc } from './_lib/supabase.js';
 
 // ---------------------------------------------------------------------------------------------------
 // STOCK Y PRECIOS AL INSTANTE (product.stock_changed / product.price_changed, desde 2026-11-14)
@@ -59,6 +59,7 @@ function llaveDelPedido(idPedido) {
   if (/^ml-/.test(idPedido)) return process.env.mlbb_nuevo || process.env.blood_nuevo;
   if (/^rbx-/.test(idPedido)) return process.env.roblox_nuevo;
   if (/^gft-/.test(idPedido)) return process.env.roblox_nuevo;
+  if (/^ngc?-(ab|abi|pubg|hok|mho|far|mr|lords)-/i.test(idPedido)) return llaveJuegosNuevos();
   return process.env.blood_nuevo;
 }
 async function falloDelPedido(aviso, idPedido) {
@@ -79,14 +80,17 @@ async function falloDelPedido(aviso, idPedido) {
   return f && CODIGO_FALLO.test(String(f.code)) ? { codigo: String(f.code), accion: CODIGO_FALLO.test(String(f.action || '')) ? String(f.action) : null } : null;
 }
 // Lo anota en el pedido (perfil del cliente y panel). Si la fila todavía no existe, se reintenta una vez.
-function anotarMotivo(aviso, idPedidoCO, idDelPerfil) {
+function anotarMotivo(aviso, idPedidoCO, idDelPerfil, partido = false, secuencia = 0, referencia = '') {
   if (!supabaseActivo()) return;
   waitUntil((async () => {
     const f = await falloDelPedido(aviso, idPedidoCO);
     if (!f) return;
+    const estadosQueNoPisar = 'problema,reembolsado';
     for (let intento = 0; intento < 2; intento++) {
       if (intento) await new Promise((r) => setTimeout(r, 6000));
-      const filas = await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idDelPerfil)}`,
+      const [evento] = referencia ? (await leer('centralone_eventos', { referencia }, 'secuencia')) || [] : [];
+      if (Number(evento?.secuencia) > Number(secuencia)) return;
+      const filas = await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idDelPerfil)}&estado=not.in.(${estadosQueNoPisar})`,
         { motivo_fallo: f.codigo, motivo_accion: f.accion }, 'id_pedido');
       if (Array.isArray(filas) && filas.length) {
         console.info(`🧾 Central One: el pedido ${idDelPerfil} falló por ${f.codigo} (${f.accion || 'sin acción'})`);
@@ -156,10 +160,13 @@ const ESTADO_VALIDO = /^[a-z_]{1,30}$/;
 const PEDIDO_ROBLOX = /^rbx-[0-9a-f-]{36}$/;
 const PEDIDO_GIFTCARDS = /^gft-[0-9a-f-]{36}$/;
 const PEDIDO_CODIGO = (id) => PEDIDO_ROBLOX.test(id) || PEDIDO_GIFTCARDS.test(id);
+const PEDIDO_NUEVO = /^ng-(?:ab|abi|pubg|hok|mho|far|mr|lords)-([0-9a-f-]{36})$/i;
+const PEDIDO_NUEVO_CODIGO = /^ngc-(?:pubg|hok)-([0-9a-f-]{36})$/i;
 // Idempotency-Key de una recarga de Free Fire (api/_lib/juegos/freefire.js): "ff-<idPedido>" o, si el
 // paquete son varios pedidos (220 = dos de 110), "ff-<idPedido>-1", "-2"…
 // Un reintento desde el panel (api/_lib/revision.js) agrega "-r<N>" antes de la parte: "ff-<id>-r1-2".
-const PEDIDO_FREEFIRE = /^ff-[0-9a-f-]{36}(-r[1-9])?(-[1-9])?$/;
+// El cambio de un paquete limitado agrega "-c": "ff-<id>-c" (api/_lib/esperas.js).
+const PEDIDO_FREEFIRE = /^ff-[0-9a-f-]{36}(-r[1-9])?(-[1-9])?(-c)?$/;
 // Idempotency-Key de una recarga de Mobile Legends (api/_lib/juegos/mobilelegends.js): "ml-<idPedido>"
 const PEDIDO_MLBB = /^ml-[0-9a-f-]{36}(-r[1-9])?$/;
 // Idempotency-Key de una recarga de Blood Strike (api/_lib/juegos/bloodstrike.js): el idPedido tal cual
@@ -241,26 +248,91 @@ export default async function handler(req, res) {
   if (!eventoDeCierre || !ORDEN_VALIDA.test(ordenCentralOne) || !ESTADO_VALIDO.test(estado)) {
     return res.status(200).json({ ok: true, ignorado: true });
   }
+  // Central One entrega webhooks fuera de orden. La secuencia se guarda por reference_code
+  // (no por recarga: un paquete Free Fire puede tener varias órdenes independientes).
+  const secuencia = Number.isSafeInteger(aviso.sequence) && aviso.sequence > 0 ? aviso.sequence : 0;
+  if (supabaseActivo()) {
+    try {
+      const reciente = await rpc('centralone_evento_reciente', {
+        p_referencia: ordenCentralOne,
+        p_secuencia: secuencia,
+      });
+      if (reciente !== true) {
+        console.info(`↩️ centralone-webhook: aviso anterior ignorado para ${ordenCentralOne} (secuencia ${secuencia})`);
+        return res.status(200).json({ ok: true, ignorado: 'aviso anterior' });
+      }
+    } catch (error) {
+      console.error('⚠️ centralone-webhook: no se pudo registrar la secuencia del aviso:', error.message);
+      return res.status(503).json({ ok: false });
+    }
+  }
 
   // Perfil del cliente con sesión (Supabase): el estado le llega en vivo. La fila usa el idPedido sin el
   // prefijo de la Idempotency-Key (ff-/ml-, y sin el -1/-2 de un paquete partido en dos pedidos)
   // (ni el "-r<N>" de un reintento hecho desde el panel de Revisión)
-  const idDelPerfil = PEDIDO_CODIGO(idPedido) ? idPedido : idPedido.replace(/^(ff|ml)-/, '').replace(/-[1-9]$/, '').replace(/-r[1-9]$/, '');
+  const nuevoDirecto = PEDIDO_NUEVO.exec(idPedido);
+  const nuevoCodigo = PEDIDO_NUEVO_CODIGO.exec(idPedido);
+  const idDelPerfil = PEDIDO_CODIGO(idPedido) ? idPedido
+    : nuevoDirecto ? nuevoDirecto[1]
+      : nuevoCodigo ? nuevoCodigo[1]
+    : idPedido.replace(/^(ff|ml)-/, '').replace(/-[1-9]$/, '').replace(/-r[1-9]$/, '').replace(/-c$/, '');
   // Paquete partido en dos pedidos (Free Fire "ff-<id>-1" / "-2"): cada aviso es de UNA mitad. "Entregado"
   // no pisa una falla de la otra mitad, y el reembolso de una sola mitad queda "en revisión" (no
   // "reembolsado": la otra mitad sí llegó y el pedido entero no se devolvió).
   const partido = /^ff-.+-[1-9]$/.test(idPedido);
   const estadoPerfil = ESTADO_EN_PERFIL[estado] || '';
   // Falló (entero o en parte): por qué, según Central One
-  if (estadoPerfil === 'en_revision') anotarMotivo(aviso, idPedido, idDelPerfil);
+  if (estadoPerfil === 'en_revision') anotarMotivo(aviso, idPedido, idDelPerfil, partido, secuencia, ordenCentralOne);
   // Roblox y Gift Cards: el código y la nota van junto con el estado (avisoRoblox), cada uno con su llave
   if (PEDIDO_CODIGO(idPedido)) {
-    return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido,
-      llave: /^gft-/.test(idPedido) ? process.env.roblox_nuevo : process.env.roblox_nuevo });
+    return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave: process.env.roblox_nuevo });
   }
-  if (!partido) actualizarEstado(idDelPerfil, estadoPerfil);
-  else if (estadoPerfil === 'completado') actualizarEstado(idDelPerfil, 'completado', { noPisar: ['en_revision', 'problema', 'reembolsado'] });
-  else if (estadoPerfil) actualizarEstado(idDelPerfil, 'en_revision', { noPisar: ['problema', 'reembolsado'] });
+  if (nuevoCodigo) {
+    return avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido: idDelPerfil, secuencia, llave: llaveJuegosNuevos() });
+  }
+  if (!partido && estadoPerfil === 'en_revision') {
+    actualizarEstado(idDelPerfil, estadoPerfil, {
+      noPisar: ['problema', 'reembolsado'],
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
+  } else if (!partido && estadoPerfil === 'completado') {
+    // Un fallo tardío no debe devolver una entrega a revisión ni borrar un reembolso confirmado.
+    actualizarEstado(idDelPerfil, estadoPerfil, {
+      noPisar: ['problema', 'reembolsado'],
+      extra: { motivo_fallo: null, motivo_accion: null },
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
+  } else if (!partido) {
+    actualizarEstado(idDelPerfil, estadoPerfil, { referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia });
+  } else if (estadoPerfil === 'completado') {
+    actualizarEstado(idDelPerfil, 'completado', {
+      noPisar: ['en_revision', 'problema', 'reembolsado'],
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
+  } else if (estadoPerfil) {
+    actualizarEstado(idDelPerfil, 'en_revision', {
+      noPisar: ['problema', 'reembolsado'],
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
+  }
+  // Las ocho tiendas nuevas guardan el historial en Supabase; no tienen libro de Apps Script.
+  if (nuevoDirecto) return res.status(200).json({ ok: true });
+  if (!partido && estadoPerfil === 'completado' && /^ff-/.test(idPedido)) {
+    waitUntil((async () => {
+      for (let intento = 0; intento < 5; intento++) {
+        const recargas = await leerDonde('recargas', `id_pedido=eq.${encodeURIComponent(idDelPerfil)}`, 'estado');
+        if (recargas?.[0]?.estado === 'completado') {
+          await actualizar('pedidos_espera', `id_pedido=eq.${encodeURIComponent(idDelPerfil)}&estado=eq.revisar`, {
+            estado: 'entregado',
+            nota: `Central One confirmó la entrega (${ordenCentralOne})`,
+            actualizado: new Date().toISOString(),
+          });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    })().catch((error) => console.error('⚠️ centralone-webhook: no se pudo cerrar la espera incierta:', error.message)));
+  }
 
   // Libro diario apagado en el panel (_lib/libro.js): el estado ya quedó en Supabase (actualizarEstado)
   if (!(await anotarEnHojas())) {
@@ -310,7 +382,7 @@ export default async function handler(req, res) {
 }
 
 // Pedido de un código de Roblox o de Gift Cards (Supabase). El código nunca se escribe en los logs.
-async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, llave }) {
+async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave }) {
   if (!supabaseActivo()) {
     console.error('🚨 centralone-webhook: falta Supabase en Vercel (aviso de un pedido de código)');
     return res.status(503).json({ ok: false });
@@ -323,15 +395,31 @@ async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, llav
     if (!codigo && apiKey) codigo = (await leerCodigos(apiKey, ordenCentralOne).catch(() => ({}))).codigo || '';
     if (codigo) {
       // Un pedido ya entregado en la página (completado) no cambia; si no, el código queda en el pedido
-      actualizarEstado(idPedido, 'completado', { extra: { codigo: codigo.slice(0, 80), nota_admin: nota('📲 El código llegó por el aviso: ENVIARLO POR WHATSAPP (está en el pedido)') } });
+      actualizarEstado(idPedido, 'completado', {
+        noPisar: ['reembolsado', 'problema'],
+        extra: { codigo: codigo.slice(0, 80), nota_admin: nota('📲 El código llegó por el aviso: ENVIARLO POR WHATSAPP (está en el pedido)'), motivo_fallo: null, motivo_accion: null },
+        referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+      });
     } else {
-      actualizarEstado(idPedido, 'en_revision', { noPisar: ['completado'], extra: { nota_admin: nota(`⚠️ Central One avisó ${evento} sin código: buscarlo en el portal y enviarlo por WhatsApp`) } });
+      actualizarEstado(idPedido, 'en_revision', {
+        noPisar: ['completado', 'reembolsado', 'problema'],
+        extra: { nota_admin: nota(`⚠️ Central One avisó ${evento} sin código: buscarlo en el portal y enviarlo por WhatsApp`) },
+        referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+      });
     }
   } else if (evento === 'order.refunded') {
-    actualizarEstado(idPedido, 'en_revision', { extra: { nota_admin: nota('⚠️ Central One REEMBOLSÓ el pedido: revisar si el código funcionó') } });
+    actualizarEstado(idPedido, 'en_revision', {
+      noPisar: ['problema'],
+      extra: { nota_admin: nota('⚠️ Central One REEMBOLSÓ el pedido: revisar si el código funcionó') },
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
   } else {
     // failed / cancelled: Central One no cobró, pero el pago del cliente ya está usado
-    actualizarEstado(idPedido, 'problema', { noPisar: ['completado'], extra: { nota_admin: nota(`❌ Central One avisó ${evento}: no se compró el código. Entregar a mano o devolver el pago`) } });
+    actualizarEstado(idPedido, 'problema', {
+      noPisar: ['reembolsado'],
+      extra: { nota_admin: nota(`❌ Central One avisó ${evento}: no se compró el código. Entregar a mano o devolver el pago`) },
+      referenciaCentralOne: ordenCentralOne, secuenciaCentralOne: secuencia,
+    });
   }
   return res.status(200).json({ ok: true });
 }

@@ -1,19 +1,14 @@
-// GIFT CARDS (desde 2026-12-02): tarjetas de regalo de Central One — Steam (US y Global), Xbox, Xbox Game
-// Pass, App Store & iTunes, Google Play y Disney (todas de EE. UU. y las Steam Global). Entrega como Roblox
-// (se compra en Central One y el CÓDIGO se le da al cliente en la página o al administrador en la recarga
-// rápida), pero SIN usuario ni ID: una gift card no va a ninguna cuenta de jugador (requires_target false).
-// TODO EN SUPABASE (paquetes y precios: tabla "precios", juego "giftcards"; stock: centralone_catalogo):
-//   - Precio automático: costo × dólar × (1 + % de ganancia) (precios_de, igual que las demás tiendas).
-//   - Sin códigos guardados: SIEMPRE se compra en Central One (llave giftcards_nuevo, con codes:read).
-//   - Pago: _lib/motor-pagos.js (apartar → usado; si no alcanza, "por completar" con la huella de una clave).
-//   - Las ventas quedan en "recargas" (Panel → Pedidos) con el código en la columna "codigo".
+// GIFT CARDS: paquetes/precios en Supabase (juego "giftcards"), stock en centralone_catalogo.
+// Usa la misma llave roblox_nuevo de Central One (misma cuenta, con codes:read). No pide usuario/ID:
+// el código se compra en Central One y se entrega en la página o al administrador en la recarga rápida.
+// El pedido queda en "recargas" con el código; las fichas y el descuento de cliente fiel usan la cuenta de Level Up.
 // Secciones por marca (precios_secciones): steam, xbox, gamepass, itunes, googleplay, disney.
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { obtenerIp, minutosBloqueado, registrarFallo } from '../limitador.js';
 import { conCache, cabecerasCachePrecios, ErrorExterno } from '../externo.js';
 import { PAQUETE_VALIDO, telefonoCliente } from '../validacion.js';
 import { crearAccionDescuento, aplicarDescuentoARecarga, registrarUsoDescuento, precioConDescuento } from '../descuentos.js';
-import { porcentajePremio, anotarRecarga, conDestacados } from '../fidelidad.js';
+import { porcentajePremio, anotarRecarga, crearAccionFidelidad, conDestacados } from '../fidelidad.js';
 import { formatearVES } from '../recarga-comun.js';
 import { datosParaPedido, crearPedidoCentralOne, esperarCodigo } from '../centralone.js';
 import { supabaseActivo, rpc, leer } from '../supabase.js';
@@ -44,7 +39,14 @@ async function paquetesSupabase() {
   if (!supabaseActivo()) throw new ErrorExterno('Supabase no está configurado');
   const { datos } = await conCache('precios:giftcards:supabase', () => rpc('precios_de', { p_juego: 'giftcards' }),
     { frescoMs: 30_000, respaldoMs: 10 * 60_000, esValido: Array.isArray });
-  return datos;
+  return datos.filter((f) => {
+    if (!f.activo || f.pausado) return false;
+    const cantidad = Number(f.cantidad) || 1;
+    if (!PRODUCTO_VALIDO.test(String(f.producto || ''))) return false;
+    if (cantidad === 1) return true;
+    console.error(`Gift Cards: ${f.paquete} tiene cantidad ${cantidad}; se oculta hasta corregirlo a 1 (se entrega un código por paquete).`);
+    return false;
+  });
 }
 
 // =========================================================================
@@ -88,10 +90,19 @@ async function catalogoGiftcards() {
   const filas = await paquetesSupabase();
   return conDestacados('giftcards', filas
     .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock)
-    .map((f) => ({ diamantes: f.paquete, producto: f.paquete, precio: formatearVES(Number(f.precio)), ...(f.seccion && { seccion: f.seccion }) })));
+    .map((f) => ({
+      diamantes: f.paquete,
+      producto: f.paquete,
+      precio: formatearVES(Number(f.precio_cobro) > 0 ? Number(f.precio_cobro) : Number(f.precio)),
+      ...(f.seccion && { seccion: f.seccion }),
+    })));
 }
 
-export const acciones = { precios, descuento: crearAccionDescuento('Gift Cards', catalogoGiftcards) };
+export const acciones = {
+  precios,
+  descuento: crearAccionDescuento('Gift Cards', catalogoGiftcards),
+  fidelidad: crearAccionFidelidad('giftcards', catalogoGiftcards),
+};
 
 // Solo los campos que usa la página.
 // clave: la del pago por completar; solo se devuelve si el pedido quedó guardado "por completar".
@@ -153,23 +164,21 @@ export async function recargar(req, res) {
     const fila = datosPrecios.find((f) => String(f.paquete).trim() === String(producto).trim());
     if (!fila) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está disponible. Recarga la página.' });
     const precioLista = Number(fila.precio);
+    const precioCobro = Number(fila.precio_cobro) > 0 ? Number(fila.precio_cobro) : precioLista;
     const respaldo = { producto: fila.producto, enStock: fila.en_stock };
 
-    // Premio de cliente fiel (_lib/fidelidad.js): solo sin código
+    // El descuento/premio mostrado usa el precio_cobro protegido que se valida también en el pago.
     let desc = null;
-    let montoACobrar;
+    let montoACobrar = precioCobro;
     let premio = 0;
-    if (!req.body?.codigoDescuento) {
-      premio = await porcentajePremio({ juego: 'giftcards', firma: req.body?.premioFidelidad });
-      if (premio) {
-        const conPremio = precioConDescuento(precioLista, { tipo: 'porcentaje', valor: premio });
-        if (conPremio > 0 && conPremio < precioLista) montoACobrar = conPremio; else premio = 0;
-      }
-    } else {
+    if (req.body?.codigoDescuento) {
       // Código de descuento (opcional): se valida de nuevo aquí, antes de tocar el pago
-      const descuento = await aplicarDescuentoARecarga(req.body.codigoDescuento, precioLista);
+      const descuento = await aplicarDescuentoARecarga(req.body.codigoDescuento, precioCobro);
       if (descuento.error) return res.status(descuento.error.codigo).json(descuento.error.cuerpo);
       ({ desc, precio: montoACobrar } = descuento);
+    } else {
+      premio = await porcentajePremio({ juego: 'giftcards', firma: req.body?.premioFidelidad });
+      if (premio) montoACobrar = precioConDescuento(precioCobro, { tipo: 'porcentaje', valor: premio });
     }
 
     const idPedido = req.idPedidoForzado || `gft-${randomUUID()}`;   // forzado: recarga rápida del panel
@@ -179,11 +188,11 @@ export async function recargar(req, res) {
     const telefono = telefonoCliente(req.body?.telefono);
     await motorPagos();
     const data = await compraConSupabase({ idPedido, referencia: String(referencia), paquete: String(producto),
-      precio: montoACobrar ?? precioLista, claveHash: huella(clave), codigoDescuento: desc?.codigo || '', telefono, respaldo, inicio });
+      precio: montoACobrar, claveHash: huella(clave), codigoDescuento: desc?.codigo || '', telefono, respaldo, inicio });
 
-    // Pago encontrado (entregado o insuficiente): +1 compra de la cuenta y el premio se gasta
+    // Pago encontrado (entregado o insuficiente): suma la compra a la cuenta y consume el premio que el cliente vio.
     if (data?.status === 'success' || data?.insuficiente || data?.pendiente) {
-      anotarRecarga({ juego: 'giftcards', cuenta: telefono || 'Gift card', paquete: String(producto), idPedido, premio, precioLista, precio: montoACobrar ?? precioLista });
+      anotarRecarga({ juego: 'giftcards', cuenta: telefono || 'Gift card', paquete: String(producto), idPedido, premio, precioLista, precio: montoACobrar });
     }
 
     // Una compra rechazada (pago no encontrado, ya usado...) cuenta como intento fallido. No cuentan: lo que
@@ -302,7 +311,7 @@ async function completarConSupabase({ idPedido, claveHash, referencia, telefono,
 async function entregarCodigo({ idPedido, paquete, referencias, liberar, respaldo, telefono, inicio }) {
   const apiKey = llaveGift();
   if (!apiKey) {
-    console.error('🚨 Gift Cards: falta la llave giftcards_nuevo en Vercel (no se puede comprar).');
+    console.error('🚨 Gift Cards: falta la llave roblox_nuevo en Vercel (no se puede comprar).');
     return noEntregado({ idPedido, motivo: 'falta la llave de Central One en Vercel', liberar, falloTecnico: true });
   }
   if (!PRODUCTO_VALIDO.test(String(respaldo?.producto || ''))) {

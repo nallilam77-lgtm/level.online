@@ -9,8 +9,9 @@
 //   (devuelve el mismo pedido); para volver a intentar algo rechazado hay que usar otro idPedido.
 // soloEstado: la fila de "recargas" ya existe (pedido en espera, _lib/esperas.js): solo se le cambia el estado al
 // entregarse (un fallo no la toca: sigue "en proceso" esperando). catalogoFresco: el stock leído hace menos de 1 min.
-// idFila: id_pedido de la fila en "recargas" (por defecto idPedido). Un reintento usa "<idFila>-r<N>" como
-// idPedido: el webhook le quita el "-r<N>" y actualiza la misma fila.
+// idFila: id_pedido de la fila en "recargas" (por defecto idPedido). Un reintento tras rechazo definitivo
+// usa "<idFila>-r<N>"; una respuesta incierta queda para revisión y nunca se repite con una llave nueva.
+// El webhook le quita el "-r<N>" y actualiza la misma fila.
 // Devuelve { estado: 'entregado' | 'en_proceso' | 'rechazo' | 'incierto' | 'no_disponible', motivo, ordenes }.
 // =========================================================================
 import { rpc, guardar, actualizar } from './supabase.js';
@@ -78,6 +79,12 @@ export async function entregarPaquete({ juego, paquete, idJugador, zona = '', id
   if (falla) {
     await fila('en_revision', `🏆 ${nota}: ${falla.motivo}`);
     return { estado: 'incierto', motivo: falla.motivo, ordenes };
+  }
+  const estadoFallido = ordenes.find((o) => /^(failed|cancelled|canceled|rejected|refunded|partially_completed|partially_delivered)$/i.test(String(o.status || '')));
+  if (estadoFallido) {
+    const motivo = `Central One ya tiene el pedido ${estadoFallido.referencia} en estado ${estadoFallido.status}; verificar antes de crear otro`;
+    await fila('en_revision', `🏆 ${nota}: ${motivo}`);
+    return { estado: 'incierto', motivo, ordenes };
   }
   const entregada = ordenes.every((o) => /^(completed|delivered)$/i.test(o.status));
   await fila(entregada ? 'completado' : 'en_proceso', `🏆 ${nota}: ${ordenes.map((o) => o.referencia).join(', ')}`);

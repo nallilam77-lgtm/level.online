@@ -1,6 +1,6 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 
-// Consultas por juego: /api/juego?juego=<freefire|bloodstrike|roblox>&accion=<precios|verificar>
+// Consultas por tienda: /api/juego?juego=<clave de api/_lib/juegos/index.js>&accion=<acción>
 //   - precios   (GET):  catálogo del juego, con caché.
 //   - verificar (POST): { id } -> valida el ID del jugador (Free Fire y Blood Strike).
 //   - traer_productos (POST, solo administrador): copia el catálogo de Central One del juego a Supabase.

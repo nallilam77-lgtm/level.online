@@ -11,6 +11,9 @@
   const JUEGOS = {
     freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
     fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
+    arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+    honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
   };
   const ESTADO_PEDIDO = {
     pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Entregada', incompleto: 'Pago incompleto',
@@ -21,6 +24,8 @@
   let enviando = false;
   let cargandoHistorial = false;
   let pedidoElegido = '';
+  let notificacionesNoLeidas = 0;
+  let temporizadorAvisos = null;
 
   const $ = (id) => document.getElementById(id);
   const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -130,12 +135,22 @@
           </button>
         </form>
       </div>
-      <p class="soporte-nota">Solo con tu cuenta Level Up · no escribas contraseñas · la IA responde lo que sabe y un administrador revisa lo que no.</p>`;
+      <div class="soporte-nota">
+        <p>Solo con tu cuenta Level Up · no escribas contraseñas · la IA responde lo que sabe y un administrador revisa lo que no.</p>
+        <div class="soporte-avisos" id="soporteAvisos" hidden>
+          <span class="soporte-avisos-estado" id="soporteAvisosEstado" role="status"></span>
+          <button type="button" class="soporte-avisos-boton" id="soporteActivarAvisos" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+            Activar avisos
+          </button>
+        </div>
+      </div>`;
     document.body.appendChild(panel);
 
     panel.querySelector('#soporteCerrar').addEventListener('click', cerrar);
     panel.querySelector('#soporteEntrar').href = enlaceEntrar();
     panel.querySelector('#soporteForm').addEventListener('submit', enviar);
+    panel.querySelector('#soporteActivarAvisos').addEventListener('click', activarAvisosPush);
     panel.querySelector('#soporteAdjuntar').addEventListener('click', () => $('soporteArchivo').click());
     panel.querySelector('#soporteArchivo').addEventListener('change', (evento) => {
       const archivo = evento.target.files?.[0];
@@ -162,6 +177,156 @@
   function mostrarOperador(esperando) {
     const indicador = $('soporteOperador');
     if (indicador) indicador.hidden = !esperando;
+  }
+
+  function mostrarEstadoAvisos(texto, mostrarBoton = false) {
+    const caja = $('soporteAvisos');
+    const estado = $('soporteAvisosEstado');
+    const boton = $('soporteActivarAvisos');
+    if (!caja || !estado || !boton) return;
+    caja.hidden = !texto && !mostrarBoton;
+    estado.textContent = texto;
+    boton.hidden = !mostrarBoton;
+  }
+
+  function pintarAvisoNoLeidos(cantidad) {
+    notificacionesNoLeidas = Math.max(0, Number(cantidad) || 0);
+    document.querySelectorAll('.whatsapp-float, .whatsapp-soporte, .floating-chat-btn').forEach((lanzador) => {
+      if (!lanzador.dataset.soporteNombreAria) {
+        lanzador.dataset.soporteNombreAria = lanzador.getAttribute('aria-label') || lanzador.title || 'Abrir soporte';
+      }
+      if (notificacionesNoLeidas) {
+        lanzador.classList.add('soporte-tiene-nuevos');
+        lanzador.dataset.soporteNoLeidos = notificacionesNoLeidos > 9 ? '9+' : String(notificacionesNoLeidas);
+        lanzador.setAttribute('aria-label', `${lanzador.dataset.soporteNombreAria}. ${notificacionesNoLeidas} respuesta${notificacionesNoLeidas === 1 ? '' : 's'} nueva${notificacionesNoLeidas === 1 ? '' : 's'} de soporte.`);
+      } else {
+        lanzador.classList.remove('soporte-tiene-nuevos');
+        delete lanzador.dataset.soporteNoLeidos;
+        lanzador.setAttribute('aria-label', lanzador.dataset.soporteNombreAria);
+      }
+    });
+  }
+
+  async function consultarAvisosSoporte() {
+    if (!window.Sesion || !window.Sesion.hay()) {
+      pintarAvisoNoLeidos(0);
+      return;
+    }
+    const r = await llamar({ accion: 'avisos' });
+    if (r.ok) pintarAvisoNoLeidos(r.datos.no_leidos);
+  }
+
+  function iniciarAvisosSoporte() {
+    if (!temporizadorAvisos) {
+      temporizadorAvisos = setInterval(() => {
+        if (document.visibilityState === 'visible') consultarAvisosSoporte().catch(() => {});
+      }, 30000);
+    }
+    consultarAvisosSoporte().catch(() => {});
+  }
+
+  function iniciarAvisosSiSesion() {
+    if (window.Sesion) {
+      if (window.Sesion.hay()) iniciarAvisosSoporte();
+      return;
+    }
+    let haySesionGuardada = false;
+    try {
+      haySesionGuardada = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+        .some((clave) => /^sb-.+-auth-token$/.test(clave || ''));
+    } catch (e) { /* sin almacenamiento: no hay sesión disponible */ }
+    if (!haySesionGuardada) return;
+    sesion().then((S) => {
+      if (S && S.hay()) iniciarAvisosSoporte();
+    }).catch(() => {});
+  }
+
+  function bytesDeClavePush(base64url) {
+    const base64 = String(base64url || '').replace(/-/g, '+').replace(/_/g, '/');
+    const binario = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+    return Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0));
+  }
+
+  async function guardarSuscripcionPush(suscripcion) {
+    const r = await llamar({ accion: 'push_guardar', suscripcion: suscripcion.toJSON() });
+    if (r.sinSesion) throw new Error('Inicia sesión otra vez para activar los avisos.');
+    if (!r.ok) throw new Error(r.datos?.respuesta || 'No pudimos guardar la suscripción.');
+  }
+
+  async function suscripcionSoporteActiva(suscripcion) {
+    const r = await llamar({ accion: 'push_estado', endpoint: suscripcion.endpoint });
+    if (r.sinSesion) return false;
+    if (!r.ok) throw new Error(r.datos?.respuesta || 'No pudimos consultar la suscripción.');
+    return Boolean(r.datos.activa);
+  }
+
+  async function revisarEstadoAvisosPush() {
+    const caja = $('soporteAvisos');
+    if (!caja) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      const esIphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      mostrarEstadoAvisos(esIphone
+        ? 'En iPhone, instala Level Up en la pantalla de inicio para recibir avisos.'
+        : 'Este navegador no admite notificaciones push.');
+      return;
+    }
+    const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !instalada) {
+      mostrarEstadoAvisos('En iPhone, agrega Level Up a la pantalla de inicio para recibir avisos.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      mostrarEstadoAvisos('Las notificaciones están bloqueadas en los permisos del navegador.');
+      return;
+    }
+    try {
+      const registro = await navigator.serviceWorker.register('/sw.js');
+      const suscripcion = await registro.pushManager.getSubscription();
+      if (Notification.permission === 'granted' && suscripcion) {
+        if (await suscripcionSoporteActiva(suscripcion)) {
+          mostrarEstadoAvisos('Avisos activados en este equipo.');
+        } else {
+          mostrarEstadoAvisos('Activa los avisos de soporte para recibir la respuesta aunque cierres la página.', true);
+        }
+      } else {
+        mostrarEstadoAvisos('Activa los avisos para saber cuando respondamos, incluso si cierras la página.', true);
+      }
+    } catch (error) {
+      console.warn('⚠️ soporte: no se pudo preparar la notificación push:', error.message);
+      mostrarEstadoAvisos('No se pudieron preparar los avisos en este equipo.', true);
+    }
+  }
+
+  async function activarAvisosPush() {
+    const boton = $('soporteActivarAvisos');
+    if (!boton || boton.disabled) return;
+    boton.disabled = true;
+    try {
+      if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+        throw new Error('Este navegador no admite notificaciones push.');
+      }
+      const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permiso !== 'granted') {
+        mostrarEstadoAvisos(permiso === 'denied'
+          ? 'Las notificaciones están bloqueadas en los permisos del navegador.'
+          : 'No se concedió permiso para mostrar avisos.', permiso !== 'denied');
+        return;
+      }
+      const respuesta = await fetch('/api/juego?accion=arena_config', { cache: 'no-store' });
+      const config = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok || config.status !== 'success' || !config.push) {
+        throw new Error('Las notificaciones no están disponibles en este momento.');
+      }
+      const registro = await navigator.serviceWorker.register('/sw.js');
+      const suscripcion = await registro.pushManager.getSubscription()
+        || await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDeClavePush(config.push) });
+      await guardarSuscripcionPush(suscripcion);
+      mostrarEstadoAvisos('Avisos activados en este equipo.');
+    } catch (error) {
+      mostrarEstadoAvisos(error.message || 'No se pudieron activar los avisos.', true);
+    } finally {
+      boton.disabled = false;
+    }
   }
 
   function burbuja({ autor, texto, imagen, clase = '' }) {
@@ -281,6 +446,7 @@
         clase: m.autor === 'cliente' ? 'soporte-burbuja--cliente' : m.autor === 'admin' ? 'soporte-burbuja--asistente soporte-burbuja--admin' : 'soporte-burbuja--asistente',
       })));
       mostrarOperador(Boolean(r.datos.esperando_operador));
+      pintarAvisoNoLeidos(0);
       bajar();
     } finally {
       cargandoHistorial = false;
@@ -343,6 +509,8 @@
     marcarElegido();
     $('soportePedidos').hidden = true;
     await cargarMensajes();
+    iniciarAvisosSoporte();
+    revisarEstadoAvisosPush().catch(() => {});
     if (temporizador) clearInterval(temporizador);
     temporizador = setInterval(() => {
       if (!panel || panel.hidden || document.visibilityState !== 'visible' || enviando) return;
@@ -483,6 +651,13 @@
   // Los enlaces de soporte abren este chat. Si el JavaScript no carga, el enlace
   // sigue siendo wa.me (respaldo). No se tocan el canal de WhatsApp ni los pagos de los creadores.
   document.addEventListener('click', (evento) => {
+    const botonAsistente = evento.target.closest('button.floating-chat-btn');
+    if (botonAsistente && notificacionesNoLeidas > 0) {
+      evento.preventDefault();
+      evento.stopImmediatePropagation();
+      abrir().catch(() => {});
+      return;
+    }
     const enlace = evento.target.closest('a[href*="wa.me/"], a.btn-whatsapp, a.btn-whatsapp-redirect, a.whatsapp-soporte, a.whatsapp-float');
     if (!enlace || enlace.classList.contains('btn-canal') || enlace.classList.contains('btn-retiro')
       || enlace.classList.contains('btn-whatsapp-creador') || enlace.hasAttribute('data-canal') || enlace.dataset.soporte === 'no') return;
@@ -495,6 +670,19 @@
   window.addEventListener('storage', (evento) => {
     if (evento.key && /^sb-.+-auth-token$/.test(evento.key) && panel && !panel.hidden) {
       abrir().catch(() => {});
+    } else if (evento.key && /^sb-.+-auth-token$/.test(evento.key)) {
+      iniciarAvisosSoporte();
     }
   });
+
+  window.addEventListener('focus', () => consultarAvisosSoporte().catch(() => {}));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') consultarAvisosSoporte().catch(() => {});
+  });
+
+  iniciarAvisosSiSesion();
+  if (new URLSearchParams(location.search).get('soporte') === '1') {
+    history.replaceState(null, '', location.pathname + location.hash);
+    abrir().catch(() => {});
+  }
 })();

@@ -16,7 +16,9 @@
 -- Los tres juegos pueden tener paquetes en "precios"
 alter table public.precios drop constraint if exists precios_juego_check;
 alter table public.precios add constraint precios_juego_check
-  check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale'));
+  check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                   'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                   'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile'));
 
 -- Igual que en supabase/precios.sql, con los tres juegos manuales en la lista
 create or replace function public.admin_precio_guardar(p_id bigint, p_juego text, p_paquete text, p_producto text,
@@ -32,7 +34,9 @@ declare
   v_id bigint;
 begin
   perform admin_revisar();
-  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale') then
+  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                     'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                     'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     raise exception 'Juego no válido.' using errcode = '22023';
   end if;
   if p_juego in ('fcmobile', 'codmobile', 'clashroyale') and v_producto is not null then
@@ -46,6 +50,11 @@ begin
   end if;
   if coalesce(p_cantidad, 1) < 1 or coalesce(p_cantidad, 1) > 10 then
     raise exception 'La cantidad va de 1 a 10.' using errcode = '22023';
+  end if;
+  if p_juego in ('roblox', 'giftcards', 'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile',
+                 'honorofkings', 'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')
+     and coalesce(p_cantidad, 1) <> 1 then
+    raise exception 'Estos juegos se venden como un producto por paquete (cantidad 1).' using errcode = '22023';
   end if;
   if p_precio_manual is not null and p_precio_manual <= 0 then
     raise exception 'El precio tiene que ser mayor que 0 (o déjalo vacío para calcularlo solo).' using errcode = '22023';

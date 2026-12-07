@@ -22,7 +22,9 @@
 -- Paquetes que se venden en cada tienda
 create table if not exists public.precios (
   id            bigint generated always as identity primary key,
-  juego         text not null check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox')),
+  juego         text not null check (juego in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                                               'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                                               'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')),
   paquete       text not null check (length(paquete) between 1 and 80),   -- lo que ve el cliente ("110 Diamantes")
   producto      text check (producto is null or producto ~ '^[0-9a-f-]{36}$'), -- product_id de Central One (null: códigos propios)
   cantidad      smallint not null default 1 check (cantidad between 1 and 10), -- "220 Diamantes" = 2 × el de 110
@@ -109,7 +111,9 @@ declare
   v_id bigint;
 begin
   perform admin_revisar();
-  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox') then
+  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                     'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                     'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     raise exception 'Juego no válido.' using errcode = '22023';
   end if;
   if length(v_paquete) < 1 or length(v_paquete) > 80 then
@@ -120,6 +124,11 @@ begin
   end if;
   if coalesce(p_cantidad, 1) < 1 or coalesce(p_cantidad, 1) > 10 then
     raise exception 'La cantidad va de 1 a 10.' using errcode = '22023';
+  end if;
+  if p_juego in ('roblox', 'giftcards', 'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile',
+                 'honorofkings', 'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')
+     and coalesce(p_cantidad, 1) <> 1 then
+    raise exception 'Estos juegos se venden como un producto por paquete (cantidad 1).' using errcode = '22023';
   end if;
   if p_precio_manual is not null and p_precio_manual <= 0 then
     raise exception 'El precio tiene que ser mayor que 0 (o déjalo vacío para calcularlo solo).' using errcode = '22023';
@@ -324,7 +333,9 @@ as $$
     -- Solo las puestas a mano: las demás las calcula la página con el precio que se ve (con descuento, el final)
     select j as juego, (select coalesce(jsonb_object_agg(x.paquete, x.fichas_manual), '{}'::jsonb)
                           from precios_de(j) x where x.activo and x.fichas_manual is not null) as paquetes
-      from unnest(array['freefire', 'bloodstrike', 'mobilelegends', 'roblox']) j
+      from unnest(array['freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'giftcards',
+                        'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                        'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile']) j
   ) t;
 $$;
 revoke execute on function public.fichas_por_paquete() from public, anon, authenticated;
@@ -406,7 +417,9 @@ declare
   v_manual integer;
   v_filas  integer;
 begin
-  if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox') then
+   if new.usuario is null or new.juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'giftcards',
+                                                'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                                                'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     return new;
   end if;
   if new.estado = 'completado' and (tg_op = 'INSERT' or old.estado is distinct from 'completado') then

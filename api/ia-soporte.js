@@ -185,6 +185,20 @@ const FLUJO_POR_ID = `FLUJO (la página ejecuta las acciones; escríbelas tal cu
 - Cuando tengas el ID (y el paquete, si lo dijo): genera [ACCION_VERIFICAR:id:paquete]. Ejemplo: [ACCION_VERIFICAR:123456789:100 Diamantes]. Si no dijo paquete, deja el último campo vacío: [ACCION_VERIFICAR:123456789:].
 - Si el ESTADO dice que el ID ya está confirmado y hay paquete elegido, y quiere pagar: genera [ACCION_PAGO].`;
 
+const GUIA_CENTRALONE_NO_VALIDADO = `CONOCIMIENTO DE LA TIENDA:
+- Usa solo los paquetes que aparecen en el catálogo en vivo; precio, región y stock pueden cambiar.
+- La recarga se envía al ID escrito por el cliente. Central One no ofrece validación de ID para este juego: no digas que el ID fue comprobado y recomienda revisarlo dentro del juego antes de pagar.
+- Pago Móvil: pagar el precio exacto y escribir los últimos 5 dígitos de la referencia. No pidas contraseña ni inicio de sesión.
+- Algunos productos pueden entregarse como código digital en pantalla; los productos directos se acreditan a la cuenta.
+- Si el pedido quedó en proceso, en revisión, el código no aparece o hay un problema de pago, deriva al administrador. No prometas reembolso ni repetición.`;
+
+const GUIA_CENTRALONE_PUBG = `CONOCIMIENTO DE PUBG MOBILE:
+- Usa solo los paquetes disponibles en el catálogo en vivo. UC, WOW Coins y pases que pidan ID se recargan directamente.
+- Central One ofrece validación del ID en los productos directos; la página verifica el ID antes de cobrar. Si un paquete es un código Midasbuy, no requiere ID y se entrega en pantalla para canjear.
+- Pago Móvil: pagar el precio exacto y escribir los últimos 5 dígitos de la referencia. No pidas contraseña ni inicio de sesión.
+- Si la verificación rechaza el ID, pide que lo copie de su perfil dentro del juego. No sugieras probar IDs al azar.
+- Si el pedido quedó en proceso, en revisión, el código no aparece o hay un problema de pago, deriva al administrador. No prometas reembolso ni repetición.`;
+
 const GUIAS = {
   freefire: `CONOCIMIENTO DE FREE FIRE:
 - La recarga es directa a la cuenta: el cliente solo da su ID de jugador (solo números). NUNCA pidas contraseña, correo, Facebook ni Google.
@@ -230,6 +244,16 @@ FLUJO (la página ejecuta las acciones; escríbelas tal cual, al final de tu men
 - Si el ESTADO dice que la cuenta ya está confirmada y hay paquete elegido, y quiere pagar: genera [ACCION_PAGO].
 - Si da un ID sin Zona, pídele la Zona: no inventes ninguna.
 - Ya pagó y no llegó, pago rechazado, reembolsos o cualquier problema con su dinero: muestra empatía y dile que abra el chat de soporte con su referencia y su código TXN (no prometas nada).`,
+
+  arenabreakout: GUIA_CENTRALONE_NO_VALIDADO,
+  arenabreakoutinfinite: GUIA_CENTRALONE_NO_VALIDADO,
+  pubgmobile: GUIA_CENTRALONE_PUBG,
+  honorofkings: `${GUIA_CENTRALONE_NO_VALIDADO}
+- Honor of Kings también tiene paquetes que son códigos de canje y no piden ID; la página los distingue y los muestra al terminar la compra.`,
+  monsterhunteroutlanders: GUIA_CENTRALONE_NO_VALIDADO,
+  farlight: GUIA_CENTRALONE_NO_VALIDADO,
+  marvelrivals: GUIA_CENTRALONE_NO_VALIDADO,
+  lordsmobile: GUIA_CENTRALONE_NO_VALIDADO,
 };
 
 // Mini chat de soporte (el botón de soporte de la página): no arma compras, solo ayuda y revisa pedidos.
@@ -237,6 +261,9 @@ FLUJO (la página ejecuta las acciones; escríbelas tal cual, al final de tu men
 const NOMBRE_JUEGO = {
     freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox',
     fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
+    arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+    honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
 };
 
 const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
@@ -519,6 +546,73 @@ async function soporte(req, res, b) {
     // Panel admin → Clientes → Soporte
     if (accion.startsWith('admin_')) return soporteAdmin(req, res, b);
 
+    // Contador sin marcar mensajes como leídos; el cliente puede consultar mientras el chat está cerrado.
+    if (accion === 'avisos') {
+        try {
+            const filas = await leerDonde(
+                'soporte_mensajes',
+                `usuario=eq.${usuario}&autor=eq.admin&leido_cliente=eq.false&order=creado.desc&limit=100`,
+                'id',
+            );
+            return res.status(200).json({ status: 'success', no_leidos: Array.isArray(filas) ? filas.length : 0 });
+        } catch (error) {
+            console.error('⚠️ soporte: no se pudo consultar el contador de avisos:', error.message);
+            return res.status(503).json({ status: 'error', respuesta: 'No se pudieron consultar tus avisos.' });
+        }
+    }
+
+    if (accion === 'push_estado') {
+        const endpoint = String(b.endpoint || '');
+        if (endpoint.length > 600 || !/^https:\/\/[^\s]{10,600}$/.test(endpoint)) {
+            return res.status(400).json({ status: 'error', respuesta: 'Suscripción no válida.' });
+        }
+        try {
+            const filas = await leerDonde(
+                'soporte_push',
+                `usuario=eq.${usuario}&endpoint=eq.${encodeURIComponent(endpoint)}&limit=1`,
+                'endpoint',
+            );
+            return res.status(200).json({ status: 'success', activa: Boolean(filas?.length) });
+        } catch (error) {
+            console.error('⚠️ soporte push: no se pudo consultar la suscripción:', error.message);
+            return res.status(503).json({ status: 'error', respuesta: 'No se pudo consultar el estado de los avisos.' });
+        }
+    }
+
+    if (accion === 'push_guardar') {
+        const suscripcion = b.suscripcion && typeof b.suscripcion === 'object' ? b.suscripcion : {};
+        const endpoint = String(suscripcion.endpoint || '');
+        const keys = suscripcion.keys || {};
+        const p256dh = String(keys.p256dh || '');
+        const auth = String(keys.auth || '');
+        if (endpoint.length > 600 || !/^https:\/\/[^\s]{10,600}$/.test(endpoint)
+            || !/^[A-Za-z0-9_-]{20,200}$/.test(p256dh)
+            || !/^[A-Za-z0-9_-]{8,100}$/.test(auth)) {
+            return res.status(400).json({ status: 'error', respuesta: 'Suscripción no válida.' });
+        }
+        try {
+            const anteriores = await leerDonde(
+                'soporte_push',
+                `usuario=eq.${usuario}&order=creado.desc&limit=10`,
+                'endpoint',
+            );
+            await guardar('soporte_push', {
+                usuario, endpoint, p256dh, auth, creado: new Date().toISOString(),
+            }, 'endpoint');
+            const conservar = new Set([endpoint, ...(Array.isArray(anteriores) ? anteriores.map((x) => x.endpoint) : [])].slice(0, 5));
+            for (const anterior of Array.isArray(anteriores) ? anteriores : []) {
+                if (!conservar.has(anterior.endpoint)) {
+                    await borrar('soporte_push', `usuario=eq.${usuario}&endpoint=eq.${encodeURIComponent(anterior.endpoint)}`)
+                        .catch((error) => console.warn('⚠️ soporte push: no se pudo retirar una suscripción vieja:', error.message));
+                }
+            }
+            return res.status(200).json({ status: 'success' });
+        } catch (error) {
+            console.error('⚠️ soporte push: no se pudo guardar la suscripción:', error.message);
+            return res.status(503).json({ status: 'error', respuesta: 'No se pudieron guardar los avisos en este equipo.' });
+        }
+    }
+
     // Últimos pedidos del cliente (para los botones de "¿con cuál pedido necesitas ayuda?")
     if (accion === 'pedidos') {
         try {
@@ -685,6 +779,14 @@ async function soporteAdmin(req, res, b) {
                 usuario, autor: 'admin', texto: texto.slice(0, 1000), leido_admin: true, leido_cliente: false,
             });
             await guardarEstadoOperador(usuario, false);
+            waitUntil(import('./_lib/push.js')
+                .then(({ avisarSoporte }) => avisarSoporte(usuario, {
+                    titulo: 'Respuesta de soporte',
+                    texto: 'El equipo de Level Up respondió tu conversación. Toca para leerla.',
+                    url: '/index.html?soporte=1',
+                    etiqueta: 'soporte-respuesta',
+                }))
+                .catch((error) => console.warn('⚠️ soporte: no se pudo enviar la notificación:', error.message)));
             return res.status(200).json({ status: 'success' });
         }
     } catch (error) {

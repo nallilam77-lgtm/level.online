@@ -16,6 +16,7 @@ import { pedirJSON, conCache } from './externo.js';
 import { supabaseActivo, guardar, actualizar, rpc, leer, esAdminToken } from './supabase.js';
 import { tokenDe } from './historial.js';
 import { formatearVES } from './recarga-comun.js';
+import { llaveJuegosNuevos } from './centralone.js';
 
 const URL_CATALOGO = 'https://portal.centraloneglobal.com/api/v1/catalog';
 const UUID = /^[0-9a-f-]{36}$/;
@@ -28,6 +29,14 @@ const LLAVES = {
   mobilelegends: () => process.env.mlbb_nuevo || process.env.blood_nuevo,
   roblox: () => process.env.roblox_nuevo,
   giftcards: () => process.env.roblox_nuevo,
+  arenabreakout: llaveJuegosNuevos,
+  arenabreakoutinfinite: llaveJuegosNuevos,
+  pubgmobile: llaveJuegosNuevos,
+  honorofkings: llaveJuegosNuevos,
+  monsterhunteroutlanders: llaveJuegosNuevos,
+  farlight: llaveJuegosNuevos,
+  marvelrivals: llaveJuegosNuevos,
+  lordsmobile: llaveJuegosNuevos,
 };
 
 // ¿El producto es de este juego? Por la familia de Central One (nunca por el SKU)
@@ -44,6 +53,15 @@ const DEL_JUEGO = {
   giftcards: (p) => !p.requires_target
     && ['US', 'GLOBAL'].includes(String(p.region || p.market || '').trim().toUpperCase())
     && !/roblox|freefire|bloodstrike|mobilelegends|bangbang|fcmobile|codmobile|clashroyale|callofduty/.test(sinAcentos(`${p.product_family_name} ${p.name}`)),
+  arenabreakout: (p) => /arena\s*breakout(?!\s*infinite)/i.test(String(p.product_family_name || '')),
+  arenabreakoutinfinite: (p) => /arena\s*breakout\s*infinite/i.test(String(p.product_family_name || '')),
+  pubgmobile: (p) => /pubg\s*mobile/i.test(String(p.product_family_name || '')),
+  honorofkings: (p) => /honor\s*of\s*kings/i.test(String(p.product_family_name || '')),
+  monsterhunteroutlanders: (p) => /monster\s*hunter\s*outlanders/i.test(String(p.product_family_name || ''))
+    && String(p.region || p.market || '').trim().toUpperCase() === 'LATAM',
+  farlight: (p) => /farlight\s*84/i.test(String(p.product_family_name || '')),
+  marvelrivals: (p) => /marvel\s*rivals/i.test(String(p.product_family_name || '')),
+  lordsmobile: (p) => /lords\s*mobile/i.test(String(p.product_family_name || '')),
 };
 
 const corto = (t, max) => String(t ?? '').slice(0, max);
@@ -187,7 +205,12 @@ async function seccionesDe(juego) {
 // administrador. Cada llave de Vercel puede ser de la misma cuenta o de otra: se pregunta una vez por llave
 // distinta y se dice qué tiendas la usan. Necesita el permiso balance:read en la llave (si no, lo avisa).
 // =========================================================================
-const NOMBRES = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
+const NOMBRES = {
+  freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards',
+  arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
+  honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
+  marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
+};
 
 export async function saldoCentralOne(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido' });

@@ -37,14 +37,16 @@
   <script src="/js/pago-pendiente.js?v=2" defer></script>
   <!-- Sesión con Google (va ANTES del resto: envuelve fetch para que la recarga lleve el token) -->
   <script src="/js/sesion.js?v=6" defer></script>
+  <link rel="stylesheet" href="/css/fidelidad.css?v=2">
+  <script src="/js/fidelidad.js?v=5" defer></script>
   <!-- Mini chat de soporte con sesión (el botón de WhatsApp abre este chat; js/soporte-chat.js) -->
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
-  <link rel="stylesheet" href="/css/soporte-chat.css?v=7">
+  <link rel="stylesheet" href="/css/soporte-chat.css?v=8">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=7" defer></script>
+  <script src="/js/soporte-chat.js?v=9" defer></script>
   <script src="/js/mis-recargas.js?v=1" defer></script>
   <!-- "+N fichas 🎟️" del minijuego bajo el precio de cada paquete -->
-  <script src="/js/fichas-tienda.js?v=2" defer></script>
+  <script src="/js/fichas-tienda.js?v=3" defer></script>
   <!-- Código de descuento (compartido con las demás tiendas) -->
   <script src="/js/descuento.js" defer></script>
   <script src="/js/datos-pago.js?v=6" defer></script>
@@ -606,6 +608,7 @@
       </div>
       <div id="descuentoEstado" class="descuento-estado" role="status" aria-live="polite"></div>
     </div>
+    <div id="idStatus"></div>
 
     <div class="step-title anim-slide-up delay-3" id="stepTitlePaquete"><span class="step-num">1</span> ELIGE TU MARCA Y TARJETA</div>
     <div class="catalog-grid anim-slide-up delay-3" id="catalogContainer">
@@ -930,8 +933,20 @@
     // Código de descuento (js/descuento.js)
     const descuento = CodigoDescuento.iniciar({
       juego: 'giftcards',
-      alAplicar: (catalogo) => { if (catalogo) renderizarCatalogo(catalogo); },
-      alQuitar: () => { if (catalogoSinDescuento) renderizarCatalogo(catalogoSinDescuento); },
+      alAplicar: (catalogo) => { if (catalogo) renderizarCatalogo(catalogo); Fidelidad.mostrar(); },
+      alQuitar: () => {
+        const base = Fidelidad.catalogo() || catalogoSinDescuento;
+        if (base) renderizarCatalogo(base);
+        Fidelidad.mostrar();
+      },
+    });
+    Fidelidad.iniciar({
+      juego: 'giftcards',
+      codigoActivo: () => !!descuento.codigo(),
+      dibujar: (catalogo) => {
+        if (Array.isArray(catalogo)) renderizarCatalogo(catalogo);
+        else if (catalogoSinDescuento) renderizarCatalogo(catalogoSinDescuento);
+      },
     });
 
     // "Mis recargas" de este equipo (js/mis-recargas.js)
@@ -1261,6 +1276,7 @@
             producto: paqueteSeleccionado.producto,
             url_capture: captureUrl,
             ...(descuento.codigo() && { codigoDescuento: descuento.codigo() }),
+            premioFidelidad: Fidelidad.firma(),
             telefono: window.WhatsappCliente?.valor() || '',
           }),
         });
@@ -1416,7 +1432,7 @@
     };
 
     cargarDatosBancarios();
-    cargarCatalogo();
+    cargarCatalogo().then(() => Fidelidad.consultar({}));
   </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 import { conHistorial, prepararCompletarDesdePerfil } from './_lib/historial.js';
 
-// Recargas: POST /api/recargar?juego=<freefire|bloodstrike|roblox> (maxDuration 180 en vercel.json).
+// Recargas: POST /api/recargar?juego=<clave de api/_lib/juegos/index.js> (maxDuration 180 en vercel.json).
 // Cada módulo de api/_lib/juegos/ valida sus datos y mantiene sus propios tiempos y reglas de
 // reintento (Roblox nunca reintenta la compra), así que el enrutador solo decide a quién llamar.
 // Con sesión iniciada (cabecera Authorization), conHistorial guarda la recarga en el perfil del cliente

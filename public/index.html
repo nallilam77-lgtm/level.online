@@ -70,6 +70,14 @@
       --whatsapp: #25d366;
       --whatsapp-rgb: 37, 211, 102;
       --papel: #ffffff;   /* fondo del póster: rellena el marco si la imagen se achica en pantallas bajas */
+      --game-arena-breakout: #c7a86c; --game-arena-breakout-rgb: 199, 168, 108;
+      --game-arena-breakout-infinite: #29c8c0; --game-arena-breakout-infinite-rgb: 41, 200, 192;
+      --game-pubg: #f5a623; --game-pubg-rgb: 245, 166, 35;
+      --game-honor: #d9a441; --game-honor-rgb: 217, 164, 65;
+      --game-monster-hunter: #83c9a8; --game-monster-hunter-rgb: 131, 201, 168;
+      --game-farlight: #f07857; --game-farlight-rgb: 240, 120, 87;
+      --game-marvel-rivals: #ef4455; --game-marvel-rivals-rgb: 239, 68, 85;
+      --game-lords-mobile: #bd9c58; --game-lords-mobile-rgb: 189, 156, 88;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -485,6 +493,14 @@
     .card--fcmobile { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
     .card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
     .card--clashroyale { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
+    .card--arenabreakout { --card-accent: var(--game-arena-breakout); --card-accent-rgb: var(--game-arena-breakout-rgb); }
+    .card--arenabreakoutinfinite { --card-accent: var(--game-arena-breakout-infinite); --card-accent-rgb: var(--game-arena-breakout-infinite-rgb); }
+    .card--pubgmobile { --card-accent: var(--game-pubg); --card-accent-rgb: var(--game-pubg-rgb); }
+    .card--honorofkings { --card-accent: var(--game-honor); --card-accent-rgb: var(--game-honor-rgb); }
+    .card--monsterhunteroutlanders { --card-accent: var(--game-monster-hunter); --card-accent-rgb: var(--game-monster-hunter-rgb); }
+    .card--farlight { --card-accent: var(--game-farlight); --card-accent-rgb: var(--game-farlight-rgb); }
+    .card--marvelrivals { --card-accent: var(--game-marvel-rivals); --card-accent-rgb: var(--game-marvel-rivals-rgb); }
+    .card--lordsmobile { --card-accent: var(--game-lords-mobile); --card-accent-rgb: var(--game-lords-mobile-rgb); }
     
     .img-container { position: absolute; top: 8px; left: 8px; right: 8px; bottom: 36px; border-radius: 10px; overflow: hidden; }
     .img-container::after {
@@ -609,9 +625,9 @@
   <script src="/js/sesion.js?v=6" defer></script>
   <!-- Mini chat de soporte con sesión (el botón de WhatsApp abre este chat; js/soporte-chat.js) -->
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
-  <link rel="stylesheet" href="/css/soporte-chat.css?v=7">
+  <link rel="stylesheet" href="/css/soporte-chat.css?v=8">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=7" defer></script>
+  <script src="/js/soporte-chat.js?v=9" defer></script>
   <script src="/js/instalar-app.js?v=1" defer></script>
   <link rel="stylesheet" href="css/ranking.css?v=1">
   <script src="/js/ranking.js?v=2" defer></script>
@@ -692,6 +708,14 @@
     <a href="roblox.html">🧱 Roblox</a>
     <a href="bloodstrike.html">🎯 Blood Strike</a>
     <a href="mobilelegends.html">💎 Mobile Legends</a>
+    <a href="arena-breakout.html">⚔️ Arena Breakout</a>
+    <a href="arena-breakout-infinite.html">🛡️ Arena Breakout Infinite</a>
+    <a href="pubgmobile.html">🎯 PUBG Mobile</a>
+    <a href="honorofkings.html">👑 Honor of Kings</a>
+    <a href="monsterhunteroutlanders.html">🐉 Monster Hunter Outlanders</a>
+    <a href="farlight.html">🚀 Farlight 84</a>
+    <a href="marvelrivals.html">🦸 Marvel Rivals</a>
+    <a href="lordsmobile.html">🏰 Lords Mobile</a>
     <a href="fcmobile.html">⚽ FC Mobile</a>
     <a href="codmobile.html">🎖️ COD Mobile</a>
     <a href="clashroyale.html">👑 Clash Royale</a>
@@ -781,6 +805,38 @@
         <a href="#" class="card card--mobilelegends" onclick="interceptarJuego(event, 'mobilelegends.html')">
           <div class="img-container"><img src="mobilelegends.jpg" alt="Mobile Legends" loading="lazy" onerror="this.remove()"></div>
           <h3>Mobile Legends</h3>
+        </a>
+        <a href="#" class="card card--arenabreakout" onclick="interceptarJuego(event, 'arena-breakout.html')">
+          <div class="img-container"><img src="arena breakout.jpg" alt="Arena Breakout" loading="lazy" onerror="this.remove()"></div>
+          <h3>Arena Breakout</h3>
+        </a>
+        <a href="#" class="card card--arenabreakoutinfinite" onclick="interceptarJuego(event, 'arena-breakout-infinite.html')">
+          <div class="img-container"><img src="Arena Breakout Infinite.jpg" alt="Arena Breakout Infinite" loading="lazy" onerror="this.remove()"></div>
+          <h3>Arena Breakout Infinite</h3>
+        </a>
+        <a href="#" class="card card--pubgmobile" onclick="interceptarJuego(event, 'pubgmobile.html')">
+          <div class="img-container"><img src="pubg.jpg" alt="PUBG Mobile" loading="lazy" onerror="this.remove()"></div>
+          <h3>PUBG Mobile</h3>
+        </a>
+        <a href="#" class="card card--honorofkings" onclick="interceptarJuego(event, 'honorofkings.html')">
+          <div class="img-container"><img src="Honor of Kings.jpg" alt="Honor of Kings" loading="lazy" onerror="this.remove()"></div>
+          <h3>Honor of Kings</h3>
+        </a>
+        <a href="#" class="card card--monsterhunteroutlanders" onclick="interceptarJuego(event, 'monsterhunteroutlanders.html')">
+          <div class="img-container"><img src="Monster Hunter Outlanders.jpg" alt="Monster Hunter Outlanders" loading="lazy" onerror="this.remove()"></div>
+          <h3>Monster Hunter Outlanders</h3>
+        </a>
+        <a href="#" class="card card--farlight" onclick="interceptarJuego(event, 'farlight.html')">
+          <div class="img-container"><img src="Farlight .jpg" alt="Farlight 84" loading="lazy" onerror="this.remove()"></div>
+          <h3>Farlight 84</h3>
+        </a>
+        <a href="#" class="card card--marvelrivals" onclick="interceptarJuego(event, 'marvelrivals.html')">
+          <div class="img-container"><img src="Marvel Rivals.jpg" alt="Marvel Rivals" loading="lazy" onerror="this.remove()"></div>
+          <h3>Marvel Rivals</h3>
+        </a>
+        <a href="#" class="card card--lordsmobile" onclick="interceptarJuego(event, 'lordsmobile.html')">
+          <div class="img-container"><img src="Lords Mobile.jpg" alt="Lords Mobile" loading="lazy" onerror="this.remove()"></div>
+          <h3>Lords Mobile</h3>
         </a>
         <!-- Recargas manuales (public/fcmobile.jpg, codmobile.jpg y clashroyale.jpg). ?v=1: Cloudflare guardó un día el 404 de
              antes de que existieran; si cambias una imagen, sube el número. -->

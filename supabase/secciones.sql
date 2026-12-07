@@ -11,10 +11,10 @@
 --    p. ej. los tokens Evo). La tienda muestra "Quedan X" y, con 2 o menos (margen para otros revendedores),
 --    "Agotado". Al ir a pagar, el cliente APARTA una unidad 10 minutos (precios_apartar): dos clientes de la
 --    tienda no pagan por la última. Máximo 2 apartados vigentes por conexión.
--- 3. PEDIDOS EN ESPERA: si aun así el producto se agota con el pago ya verificado, el pedido no va a revisión:
---    queda "esperando" stock (pedidos_espera) y Vercel lo entrega solo cuando Central One repone (lo revisa
---    cada minuto). A las 24 h sin reposición queda "vencido" y el administrador decide en el panel: devolver el
---    dinero o cambiarlo por diamantes.
+-- 3. PEDIDOS EN ESPERA: si se confirma falta de stock antes de crear una orden (o Central One la rechaza
+--    explícitamente), queda "esperando" y Vercel lo entrega al reponerse. A las 24 h queda "vencido".
+--    Si Central One ya aceptó y luego manda un fallo/resultado incierto, queda "revisar": nunca se compra
+--    automáticamente con otra Idempotency-Key hasta que el administrador verifique la orden.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -186,7 +186,7 @@ create table if not exists public.pedidos_espera (
   creado      timestamptz not null default now(),
   vence       timestamptz not null,                -- creado + 24 h
   estado      text not null default 'esperando'
-              check (estado in ('esperando', 'entregando', 'entregado', 'vencido', 'reembolsado', 'cambiado')),
+              check (estado in ('esperando', 'entregando', 'revisar', 'entregado', 'vencido', 'reembolsado', 'cambiado')),
   intento     smallint not null default 0,         -- veces que se intentó al volver el stock (cambia la Idempotency-Key)
   nota        text,
   actualizado timestamptz not null default now()
@@ -199,7 +199,7 @@ drop policy if exists "admin ve los pedidos en espera" on public.pedidos_espera;
 create policy "admin ve los pedidos en espera" on public.pedidos_espera for select to authenticated using ((select public.es_admin()));
 
 -- Toma un pedido para entregarlo (dos minutos a la vez no lo toman los dos). Los "entregando" de hace más de 10 min
--- (se cortó la función) se pueden volver a tomar: el intento nuevo usa otra Idempotency-Key solo si el anterior falló.
+-- (se cortó la función) se pueden volver a tomar: los inciertos van a "revisar" y nunca reciben otra llave automáticamente.
 create or replace function public.espera_tomar(p_id text)
 returns setof pedidos_espera
 language sql
@@ -207,7 +207,7 @@ security definer
 set search_path = public
 as $$
   update pedidos_espera set estado = 'entregando', actualizado = now()
-   where id_pedido = p_id and (estado = 'esperando' or (estado = 'entregando' and actualizado < now() - interval '10 minutes'))
+   where id_pedido = p_id and (estado in ('esperando', 'revisar') or (estado = 'entregando' and actualizado < now() - interval '10 minutes'))
   returning *
 $$;
 
@@ -218,7 +218,7 @@ security definer
 set search_path = public
 as $$
   with u as (update pedidos_espera set estado = p_estado, nota = left(p_nota, 500), intento = greatest(intento, coalesce(p_intento, 0)), actualizado = now()
-              where id_pedido = p_id and p_estado in ('esperando', 'entregado', 'vencido', 'cambiado') returning 1)
+               where id_pedido = p_id and p_estado in ('esperando', 'revisar', 'entregado', 'reembolsado', 'vencido', 'cambiado') returning 1)
   select exists (select 1 from u)
 $$;
 
@@ -248,7 +248,7 @@ as $$
 begin
   perform admin_revisar();
   update pedidos_espera set estado = 'reembolsado', nota = coalesce(nota || ' · ', '') || coalesce(nullif(left(trim(p_nota), 200), ''), 'Dinero devuelto'), actualizado = now()
-   where id_pedido = p_id and estado in ('esperando', 'vencido');
+    where id_pedido = p_id and estado in ('esperando', 'revisar', 'vencido');
   if not found then return false; end if;
   update recargas set estado = 'reembolsado', actualizado = now() where id_pedido = p_id;
   return true;
@@ -298,7 +298,9 @@ declare
   v_id bigint;
 begin
   perform admin_revisar();
-  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox') then
+  if p_juego not in ('freefire', 'bloodstrike', 'mobilelegends', 'roblox', 'fcmobile', 'codmobile', 'clashroyale', 'giftcards',
+                     'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+                     'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile') then
     raise exception 'Juego no válido.' using errcode = '22023';
   end if;
   if length(v_paquete) < 1 or length(v_paquete) > 80 then
@@ -309,6 +311,11 @@ begin
   end if;
   if coalesce(p_cantidad, 1) < 1 or coalesce(p_cantidad, 1) > 10 then
     raise exception 'La cantidad va de 1 a 10.' using errcode = '22023';
+  end if;
+  if p_juego in ('roblox', 'giftcards', 'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile',
+                 'honorofkings', 'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile')
+     and coalesce(p_cantidad, 1) <> 1 then
+    raise exception 'Estos juegos se venden como un producto por paquete (cantidad 1).' using errcode = '22023';
   end if;
   if p_precio_manual is not null and p_precio_manual <= 0 then
     raise exception 'El precio tiene que ser mayor que 0 (o déjalo vacío para calcularlo solo).' using errcode = '22023';
@@ -377,7 +384,7 @@ begin
     ),
     'esperas', (
       select coalesce(jsonb_agg(to_jsonb(e) order by e.creado desc), '[]'::jsonb) from (
-        select * from pedidos_espera where juego = p_juego and (estado in ('esperando', 'entregando', 'vencido') or creado > now() - interval '3 days')
+        select * from pedidos_espera where juego = p_juego and (estado in ('esperando', 'entregando', 'revisar', 'vencido') or creado > now() - interval '3 days')
          order by creado desc limit 50
       ) e
     )

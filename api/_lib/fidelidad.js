@@ -5,8 +5,8 @@
 //
 // Premio: la recarga número RECARGAS_POR_PREMIO (6.ª, 12.ª, 18.ª...) de la misma CUENTA DE LEVEL UP
 // (cliente con sesión de Google, desde 2026-11-13; antes era por ID del juego) lleva PREMIO % de
-// descuento (fijo). Suman las recargas de las 4 tiendas automáticas, con cualquier ID. Sin sesión no se
-// cuenta ni hay premio. El usuario sale del token de la recarga (usuarioActual de _lib/historial.js).
+// descuento (fijo). Se puede usar en las 4 tiendas con ID y Gift Cards. Sin sesión no se cuenta ni hay premio.
+// El usuario sale del token de la recarga (usuarioActual de _lib/historial.js).
 // Tabla "fidelidad", una fila por cuenta: juego = ALCANCE ('cuenta') y cuenta = SHA-256 del UUID:
 // { juego, cuenta, recargas, premio, actualizado } (las filas viejas por juego + ID quedan sin uso).
 // El +1 lo hace la función SQL fidelidad_anotar en un solo paso (dos compras a la vez no se pisan).

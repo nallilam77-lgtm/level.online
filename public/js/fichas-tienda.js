@@ -1,5 +1,5 @@
 // =========================================================================
-// FICHAS DEL MINIJUEGO EN LAS TIENDAS (Free Fire, Blood Strike, Mobile Legends y Roblox)
+// FICHAS DEL MINIJUEGO EN LAS TIENDAS (Free Fire, Blood Strike, Mobile Legends, Roblox y Gift Cards)
 // Debajo del precio de cada paquete muestra "+N 🎟️": las fichas de Lluvia de Diamantes que da esa
 // recarga. Si el administrador le puso fichas a mano a ese paquete (admin.html → Precios), esas; si no,
 // 1 por cada bsPorFicha Bs del precio que se ve, mínimo 1 (igual que el disparador juego_fichas_por_recarga).
@@ -10,7 +10,9 @@
 // =========================================================================
 (function () {
   const CLAVE = 'levelup_ajustes_fichas';
-  const JUEGO = (location.pathname.match(/\/(freefire|bloodstrike|mobilelegends|roblox)(\.html)?$/) || [])[1] || '';
+  const RUTAS = { 'arena-breakout': 'arenabreakout', 'arena-breakout-infinite': 'arenabreakoutinfinite' };
+  const ruta = location.pathname.split('/').pop().replace(/\.html?$/i, '');
+  const JUEGO = RUTAS[ruta] || (/^(freefire|bloodstrike|mobilelegends|roblox|giftcards|pubgmobile|honorofkings|monsterhunteroutlanders|farlight|marvelrivals|lordsmobile)$/.test(ruta) ? ruta : '');
   let bsPorFicha = 0;
   let aMano = {};   // { "110 Diamantes": 2 } de este juego
 
