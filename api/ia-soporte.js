@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { pedirJSON, TIEMPO_LIMITE_MS } from './_lib/externo.js';
 import { obtenerIp, permitirUso } from './_lib/limitador.js';
 import { supabaseActivo, guardar, leer, leerDonde, actualizar, borrar, rpc, usuarioDelToken, esAdminToken } from './_lib/supabase.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 const STORAGE_BUCKET = 'soporte';
 const IMAGEN_MAX_BYTES = 800 * 1024;
@@ -891,6 +892,7 @@ ${guia}`;
         return res.status(200).json({ status: "success", respuesta: textoRespuesta, respaldoWhatsapp: !exito });
     } catch (error) {
         console.error("Error global en el servidor:", error);
+        registrarErrorRuntime({ endpoint: 'api/ia-soporte', fase: 'handler', categoria: 'interna', codigoHttp: 500, mensaje: error.message });
         return res.status(200).json({ status: "success", respuesta: "Hubo un pequeño problema. Intenta de nuevo en un momento.", respaldoWhatsapp: true });
     }
 }

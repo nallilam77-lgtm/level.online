@@ -115,7 +115,9 @@
     // Minijuego: el ranking y las fichas por partida / Bs por ficha (vienen con admin_precios)
     if (b.dataset.seccion === 'juego') { cargarJuego(); cargarPrecios().catch(() => {}); }
     if (b.dataset.seccion === 'espacio') cargarEspacio();
-    if (b.dataset.seccion === 'operaciones') cargarOperaciones();
+    if (b.dataset.seccion === 'operaciones') cargarOperaciones().catch(() => {
+      $('listaSalud').replaceChildren(el('li', 'vacio', 'No se pudo completar la revisión. Intenta de nuevo.'));
+    });
     if (b.dataset.seccion === 'cuentas') cargarCuentas();
     if (b.dataset.seccion === 'soporte') cargarSoporte().catch(() => {});
     if (b.dataset.seccion === 'creadores') { cargarCodigos(); cargarInscripciones(); }
@@ -549,15 +551,92 @@
     }
   }
 
+  const ETIQUETA_ERROR_RUNTIME = {
+    abierto: ['Abierto', 'etiqueta--problema'],
+    revisando: ['En revisión', 'etiqueta--pendiente'],
+    resuelto: ['Resuelto', 'etiqueta--completado'],
+  };
+  function pintarErroresRuntime(data) {
+    const lista = $('listaErroresRuntime');
+    lista.replaceChildren();
+    const errores = Array.isArray(data) ? data : [];
+    if (!errores.length) {
+      lista.append(el('li', 'vacio', '✅ No hay errores en este filtro.'));
+      return;
+    }
+    for (const e of errores) {
+      const [estadoTexto, estadoClase] = ETIQUETA_ERROR_RUNTIME[e.estado] || ['Abierto', 'etiqueta--problema'];
+      const { li, cuerpo } = filaCompacta({
+        clave: `error-runtime:${e.fingerprint}`,
+        hora: horaCorta(e.ultima),
+        titulo: `${e.endpoint} · ${e.fase} · ${e.categoria}`,
+        monto: `${Number(e.ocurrencias || 1)}×`,
+        etiqueta: estadoTexto,
+        claseEtiqueta: estadoClase,
+        abrir: e.estado === 'abierto',
+      });
+      cuerpo.append(
+        el('span', '', e.mensaje || 'Sin detalle'),
+        el('span', '', `Primero: ${fecha(e.primera)} · Último: ${fecha(e.ultima)} · Versión: ${e.version || 'desconocida'}`),
+        el('strong', '', `Sugerencia: ${e.sugerencia || 'Revisar los Logs de Vercel.'}`),
+      );
+      if (e.nota_admin) cuerpo.append(el('span', '', `Nota: ${e.nota_admin}`));
+      const acciones = el('div', 'acciones-cuenta');
+      const cambiar = async (accion) => {
+        let nota = null;
+        if (accion === 'resuelto') {
+          nota = prompt('¿Qué solución aplicaste? (opcional)', e.nota_admin || '');
+          if (nota === null) return;
+        }
+        const { error } = await cliente.rpc('admin_error_runtime_resolver', {
+          p_fingerprint: e.fingerprint, p_accion: accion, p_nota: nota,
+        });
+        if (error) { alert(textoError(error, 'No se pudo actualizar el error.')); return; }
+        await Promise.all([cargarErroresRuntime(), cargarAuditoriaRuntime()]);
+      };
+      if (e.estado === 'abierto') acciones.append(
+        boton('👀 Revisando', 'btn-ver', (b) => { b.disabled = true; cambiar('revisando').catch(() => alert('No se pudo actualizar este error.')).finally(() => { b.disabled = false; }); }),
+      );
+      if (e.estado !== 'resuelto') acciones.append(
+        boton('✅ Marcar resuelto', 'btn-ver', (b) => { b.disabled = true; cambiar('resuelto').catch(() => alert('No se pudo actualizar este error.')).finally(() => { b.disabled = false; }); }),
+      );
+      if (e.estado === 'resuelto') acciones.append(
+        boton('↩️ Reabrir', 'btn-ver', (b) => { b.disabled = true; cambiar('reabrir').catch(() => alert('No se pudo reabrir este error.')).finally(() => { b.disabled = false; }); }),
+      );
+      cuerpo.append(acciones);
+      lista.append(li);
+    }
+  }
+
+  async function cargarErroresRuntime() {
+    const { data, error } = await cliente.rpc('admin_errores_runtime', {
+      p_estado: $('filtroErroresRuntime').value || 'abierto', p_limite: 50,
+    });
+    const lista = $('listaErroresRuntime');
+    if (error) {
+      lista.replaceChildren(el('li', 'vacio', 'No se pudo cargar. Ejecuta la versión actualizada de supabase/operaciones_admin.sql.'));
+      return;
+    }
+    pintarErroresRuntime(data);
+  }
+
+  async function cargarAuditoriaRuntime() {
+    const { data, error } = await cliente.rpc('admin_operaciones_auditoria', { p_limite: 50 });
+    if (error) { $('listaAuditoria').replaceChildren(el('li', 'vacio', 'No se pudo cargar la auditoría.')); return; }
+    pintarAuditoria(data);
+  }
+
   async function cargarOperaciones() {
     $('listaSalud').replaceChildren(el('li', 'vacio', 'Revisando…'));
     $('listaConciliacion').replaceChildren(el('li', 'vacio', 'Conciliando…'));
     $('listaAuditoria').replaceChildren(el('li', 'vacio', 'Cargando auditoría…'));
+    $('listaErroresRuntime').replaceChildren(el('li', 'vacio', 'Agrupando errores…'));
     const dias = Number($('periodoConciliacion').value) || 1;
-    const [salud, conciliacion, auditoria, version, preciosVercel] = await Promise.all([
+    const [salud, conciliacion, auditoria, errores, version, preciosVercel] = await Promise.all([
       cliente.rpc('admin_operaciones_salud'),
       cliente.rpc('admin_conciliacion', { p_dias: dias }),
       cliente.rpc('admin_operaciones_auditoria', { p_limite: 50 }),
+      cliente.rpc('admin_errores_runtime', { p_estado: $('filtroErroresRuntime').value || 'abierto', p_limite: 50 }),
       fetch('/api/version', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null),
       fetch('/api/juego?juego=freefire&accion=precios', { cache: 'no-store' }).then(async (r) => ({
         ok: r.ok, data: await r.json().catch(() => ({})),
@@ -585,6 +664,8 @@
     else pintarConciliacion(conciliacion.data);
     if (auditoria.error) $('listaAuditoria').replaceChildren(el('li', 'vacio', 'No se pudo cargar la auditoría.'));
     else pintarAuditoria(auditoria.data);
+    if (errores.error) $('listaErroresRuntime').replaceChildren(el('li', 'vacio', 'No se pudo cargar. Ejecuta la versión actualizada de supabase/operaciones_admin.sql.'));
+    else pintarErroresRuntime(errores.data);
     $('opVersion').textContent = version?.version
       ? `Vercel activo: ${String(version.version).slice(0, 12)} · revisado ${fecha(salud.data?.revisado)}`
       : 'No se pudo confirmar la versión activa de Vercel.';
@@ -593,6 +674,7 @@
     $('listaSalud').replaceChildren(el('li', 'vacio', 'No se pudo completar la revisión. Intenta de nuevo.'));
   }));
   $('periodoConciliacion').addEventListener('change', () => cargarOperaciones().catch(() => {}));
+  $('filtroErroresRuntime').addEventListener('change', () => cargarErroresRuntime().catch(() => {}));
 
   // Avisos del vigilante en este equipo (Web Push; sw.js los muestra). Misma suscripción que la Arena.
   const base64aBytes = (b64) => Uint8Array.from(atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

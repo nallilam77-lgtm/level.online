@@ -6,6 +6,7 @@
 // Sin URL o sin llave secreta, supabaseActivo() es false y nada de esto se usa (la tienda sigue igual).
 // Ninguna función de aquí debe frenar una recarga: cada llamada tiene tiempo límite y quien la usa
 // atrapa el error.
+import { waitUntil } from '@vercel/functions';
 
 const TIEMPO_MS = 2500;
 
@@ -21,15 +22,43 @@ function cabecerasServidor(extra = {}) {
   return { apikey: llave, ...(llave.startsWith('sb_') ? {} : { Authorization: `Bearer ${llave}` }), 'Content-Type': 'application/json', ...extra };
 }
 
+function anotarFalloSupabase(ruta, mensaje, codigoHttp = null) {
+  const rutaRpc = ruta.split('?')[0];
+  if (rutaRpc === '/rest/v1/rpc/registrar_error_runtime') return;
+  const fase = rutaRpc.replace(/^\/rest\/v1\//, '').slice(0, 100) || 'peticion';
+  try {
+    waitUntil(import('./errores-runtime.js').then(({ guardarErrorRuntime }) =>
+      guardarErrorRuntime({ endpoint: 'supabase', fase, categoria: 'supabase', codigoHttp, mensaje })
+    ).catch(() => {}));
+  } catch { /* fuera del contexto de Vercel: conservar el error original */ }
+}
+
 async function pedir(ruta, { method = 'GET', body, headers, tiempoMs = TIEMPO_MS } = {}) {
-  const respuesta = await fetch(base() + ruta, {
-    method, headers: cabecerasServidor(headers), signal: AbortSignal.timeout(tiempoMs),
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
+  let respuesta;
+  try {
+    respuesta = await fetch(base() + ruta, {
+      method, headers: cabecerasServidor(headers), signal: AbortSignal.timeout(tiempoMs),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  } catch (error) {
+    anotarFalloSupabase(ruta, error.message);
+    throw error;
+  }
   const texto = await respuesta.text();
   // Sin el cuerpo completo en el error: podría traer datos del cliente
-  if (!respuesta.ok) throw new Error(`Supabase ${respuesta.status} en ${ruta.split('?')[0]}: ${texto.slice(0, 120)}`);
-  return texto ? JSON.parse(texto) : null;
+  if (!respuesta.ok) {
+    const error = new Error(`Supabase ${respuesta.status} en ${ruta.split('?')[0]}: ${texto.slice(0, 120)}`);
+    if (respuesta.status >= 500 || [401, 403, 404, 429].includes(respuesta.status)) {
+      anotarFalloSupabase(ruta, error.message, respuesta.status);
+    }
+    throw error;
+  }
+  try {
+    return texto ? JSON.parse(texto) : null;
+  } catch (error) {
+    anotarFalloSupabase(ruta, `Respuesta JSON inválida: ${error.message}`, respuesta.status);
+    throw error;
+  }
 }
 
 const filtro = (campos) => Object.entries(campos).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join('&');

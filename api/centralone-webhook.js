@@ -4,6 +4,7 @@ import { firmaCentralOneValida, primerCodigo, leerCodigos, llaveJuegosNuevos } f
 import { actualizarEstado } from './_lib/historial.js';
 import { anotarEnHojas } from './_lib/libro.js';
 import { supabaseActivo, guardar, leerDonde, actualizar, rpc } from './_lib/supabase.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 // ---------------------------------------------------------------------------------------------------
 // STOCK Y PRECIOS AL INSTANTE (product.stock_changed / product.price_changed, desde 2026-11-14)
@@ -187,6 +188,7 @@ export default async function handler(req, res) {
   const secreto = (process.env.CENTRALONE_WEBHOOK_SECRET || '').trim();
   if (!secreto) {
     console.error('🚨 centralone-webhook: falta CENTRALONE_WEBHOOK_SECRET en Vercel');
+    registrarErrorRuntime({ endpoint: 'api/centralone-webhook', fase: 'configuracion', categoria: 'config', codigoHttp: 503, mensaje: 'Falta CENTRALONE_WEBHOOK_SECRET en Vercel.' });
     return res.status(503).json({ ok: false });
   }
 
@@ -355,6 +357,7 @@ export default async function handler(req, res) {
   const faltan = hojas.filter((h) => !(process.env[h.variable] || '').trim());
   if (faltan.length) {
     console.error(`🚨 centralone-webhook: falta ${faltan.map((h) => h.variable).join(' y ')} en Vercel (aviso del pedido ${ordenCentralOne})`);
+    registrarErrorRuntime({ endpoint: 'api/centralone-webhook', fase: 'cierre', categoria: 'config', codigoHttp: 503, mensaje: `Falta configuración de Apps Script para ${faltan.map((h) => h.juego).join(', ')}.` });
     return res.status(503).json({ ok: false });
   }
   const cuerpo = {
@@ -376,6 +379,7 @@ export default async function handler(req, res) {
   const reintentar = resultados.filter((x) => x.fallo || x.r?.ocupado);
   if (reintentar.length) {
     console.error(`❌ centralone-webhook: no se pudo anotar el pedido ${ordenCentralOne} (${estado}) en ${reintentar.map((x) => `${x.juego} (${x.fallo || 'ocupado'})`).join(', ')}. Central One lo reintentará.`);
+    registrarErrorRuntime({ endpoint: 'api/centralone-webhook', fase: 'estado_fazer', categoria: 'apps_script', codigoHttp: 503, mensaje: reintentar.map((x) => `${x.juego}: ${x.fallo || 'ocupado'}`).join('; ') });
     return res.status(503).json({ ok: false });
   }
   resultados.filter((x) => x.r?.status !== 'success').forEach((x) => console.error(`⚠️ centralone-webhook: ${x.juego} respondió "${x.r?.message || 'respuesta inválida'}" a estado_fazer (pedido ${ordenCentralOne}, ${estado})`));
@@ -387,6 +391,7 @@ export default async function handler(req, res) {
 async function avisoRoblox(res, { aviso, evento, ordenCentralOne, idPedido, secuencia, llave, ocultarOrigen = false }) {
   if (!supabaseActivo()) {
     console.error('🚨 centralone-webhook: falta Supabase en Vercel (aviso de un pedido de código)');
+    registrarErrorRuntime({ endpoint: 'api/centralone-webhook', fase: 'codigo_digital', categoria: 'config', codigoHttp: 503, mensaje: 'Falta configuración Supabase en Vercel.' });
     return res.status(503).json({ ok: false });
   }
   const nota = (texto) => `${texto} (${ocultarOrigen ? 'referencia' : 'Central One'} ${ordenCentralOne})`.slice(0, 500);

@@ -425,3 +425,153 @@ end;
 $$;
 revoke execute on function public.admin_operaciones_auditoria(integer) from public, anon;
 grant execute on function public.admin_operaciones_auditoria(integer) to authenticated, service_role;
+
+-- Errores técnicos agrupados: el servidor manda solo mensajes ya redactados y nunca datos del pedido.
+create table if not exists public.errores_runtime (
+  fingerprint  text primary key check (fingerprint ~ '^[a-f0-9]{32}$'),
+  endpoint     text not null,
+  fase         text not null,
+  categoria    text not null check (categoria in ('supabase', 'apps_script', 'centralone', 'gemini', 'webhook', 'recarga', 'proveedor', 'config', 'interna')),
+  codigo_http  smallint check (codigo_http is null or codigo_http between 0 and 599),
+  mensaje      text not null check (length(mensaje) <= 400),
+  ocurrencias  integer not null default 1 check (ocurrencias > 0),
+  primera      timestamptz not null default now(),
+  ultima       timestamptz not null default now(),
+  version      text,
+  sugerencia   text not null,
+  estado       text not null default 'abierto' check (estado in ('abierto', 'revisando', 'resuelto')),
+  nota_admin   text check (nota_admin is null or length(nota_admin) <= 500),
+  revisado     timestamptz,
+  revisado_por uuid
+);
+create index if not exists errores_runtime_orden on public.errores_runtime (estado, ultima desc);
+alter table public.errores_runtime enable row level security;
+revoke all on public.errores_runtime from public, anon, authenticated;
+
+-- Solo Vercel puede anotar; la llave de servicio nunca llega al navegador.
+create or replace function public.registrar_error_runtime(p_evento jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_endpoint text;
+  v_fase text;
+  v_categoria text;
+  v_codigo integer;
+  v_mensaje text;
+  v_version text;
+  v_fingerprint text;
+  v_sugerencia text;
+begin
+  if jsonb_typeof(p_evento) <> 'object' then return null; end if;
+  v_endpoint := left(regexp_replace(coalesce(p_evento->>'endpoint', 'api/desconocida'), '[^A-Za-z0-9_./-]', '_', 'g'), 80);
+  v_fase := left(regexp_replace(coalesce(p_evento->>'fase', 'general'), '[[:cntrl:]]', ' ', 'g'), 100);
+  v_categoria := coalesce(p_evento->>'categoria', 'interna');
+  if v_categoria not in ('supabase', 'apps_script', 'centralone', 'gemini', 'webhook', 'recarga', 'proveedor', 'config', 'interna') then
+    v_categoria := 'interna';
+  end if;
+  begin v_codigo := nullif(p_evento->>'codigoHttp', '')::integer; exception when others then v_codigo := null; end;
+  if v_codigo is not null and (v_codigo < 0 or v_codigo > 599) then v_codigo := null; end if;
+  v_mensaje := left(regexp_replace(coalesce(p_evento->>'mensaje', 'Error sin detalle'), '[[:cntrl:]]', ' ', 'g'), 400);
+  v_mensaje := regexp_replace(v_mensaje, '(?i)(bearer[[:space:]]+)[^[:space:]]+', '\1[secreto]', 'g');
+  v_mensaje := left(regexp_replace(v_mensaje, '\m[0-9]{5,30}\M', '[número]', 'g'), 400);
+  v_version := left(regexp_replace(coalesce(p_evento->>'version', 'desconocida'), '[^A-Za-z0-9._-]', '_', 'g'), 80);
+  v_fingerprint := md5(concat_ws('|', v_endpoint, v_fase, v_categoria, coalesce(v_codigo::text, ''), v_mensaje));
+
+  v_sugerencia := case
+    when v_categoria = 'supabase' then 'Confirma que SUPABASE_URL y SUPABASE_SECRET_KEY sean del mismo proyecto; revisa permiso/RPC y estado del servicio.'
+    when v_categoria = 'apps_script' then 'Revisa URL /exec, TOKEN_VERCEL y permisos del script. No repitas una operación de compra si su resultado es incierto.'
+    when v_categoria = 'centralone' then 'Revisa saldo, permisos de la llave y el pedido en Central One. Verifica primero el estado antes de reintentar.'
+    when v_categoria = 'gemini' then 'Revisa cuota, disponibilidad y GEMINI_MODEL; el chat debe conservar su respuesta de respaldo.'
+    when v_categoria = 'webhook' then 'Comprueba secreto, secuencia y respuesta del webhook. No hagas una compra manual hasta verificar el pedido.'
+    when v_categoria = 'config' then 'Comprueba las variables de entorno y vuelve a desplegar si cambiaste alguna.'
+    when v_categoria = 'recarga' and v_fase ilike '%cierre%' then 'El pago pudo quedar usado. Revisa el pedido y su estado antes de repetir o entregar.'
+    when v_categoria = 'recarga' then 'Abre Revisión y confirma el estado real del pago/proveedor antes de actuar.'
+    else 'Abre los Logs de Vercel en la misma hora y fase; corrige la causa y confirma que no afecte un pago en curso.'
+  end;
+
+  insert into public.errores_runtime
+    (fingerprint, endpoint, fase, categoria, codigo_http, mensaje, ocurrencias, version, sugerencia)
+  values
+    (v_fingerprint, v_endpoint, v_fase, v_categoria, v_codigo, v_mensaje, 1, v_version, v_sugerencia)
+  on conflict (fingerprint) do update set
+    endpoint = excluded.endpoint,
+    fase = excluded.fase,
+    categoria = excluded.categoria,
+    codigo_http = excluded.codigo_http,
+    mensaje = excluded.mensaje,
+    ocurrencias = errores_runtime.ocurrencias + 1,
+    ultima = now(),
+    version = excluded.version,
+    sugerencia = excluded.sugerencia,
+    estado = case when errores_runtime.estado <> 'abierto' then 'abierto' else errores_runtime.estado end,
+    nota_admin = case when errores_runtime.estado <> 'abierto' then null else errores_runtime.nota_admin end,
+    revisado = case when errores_runtime.estado <> 'abierto' then null else errores_runtime.revisado end,
+    revisado_por = case when errores_runtime.estado <> 'abierto' then null else errores_runtime.revisado_por end;
+  return v_fingerprint;
+end;
+$$;
+revoke execute on function public.registrar_error_runtime(jsonb) from public, anon, authenticated;
+grant execute on function public.registrar_error_runtime(jsonb) to service_role;
+
+create or replace function public.admin_errores_runtime(p_estado text default 'abierto', p_limite integer default 50)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  perform admin_revisar();
+  if coalesce(p_estado, '') not in ('abierto', 'revisando', 'resuelto', 'todos') then
+    raise exception 'Filtro de errores no válido.' using errcode = '22023';
+  end if;
+  return (
+    select coalesce(jsonb_agg(to_jsonb(x) order by x.ultima desc), '[]'::jsonb)
+      from (
+        select fingerprint, endpoint, fase, categoria, codigo_http, mensaje, ocurrencias,
+               primera, ultima, version, sugerencia, estado, nota_admin, revisado, revisado_por
+          from errores_runtime
+         where p_estado = 'todos' or estado = p_estado
+         order by case estado when 'abierto' then 0 when 'revisando' then 1 else 2 end, ultima desc
+         limit least(greatest(coalesce(p_limite, 50), 1), 100)
+      ) x
+  );
+end;
+$$;
+revoke execute on function public.admin_errores_runtime(text, integer) from public, anon;
+grant execute on function public.admin_errores_runtime(text, integer) to authenticated, service_role;
+
+create or replace function public.admin_error_runtime_resolver(p_fingerprint text, p_accion text, p_nota text default null)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_nota text := nullif(trim(coalesce(p_nota, '')), '');
+begin
+  perform admin_revisar();
+  if coalesce(p_fingerprint, '') !~ '^[a-f0-9]{32}$' or coalesce(p_accion, '') not in ('revisando', 'resuelto', 'reabrir') then
+    raise exception 'Acción o error inválido.' using errcode = '22023';
+  end if;
+  if v_nota is not null and length(v_nota) > 500 then
+    raise exception 'La nota es muy larga (máximo 500).' using errcode = '22023';
+  end if;
+  update errores_runtime
+     set estado = case when p_accion = 'reabrir' then 'abierto' else p_accion end,
+         nota_admin = coalesce(v_nota, nota_admin),
+         revisado = now(),
+         revisado_por = auth.uid()
+   where fingerprint = p_fingerprint;
+  if not found then return false; end if;
+  insert into admin_auditoria (actor, rol, entidad, entidad_id, accion, detalle)
+  values (auth.uid(), coalesce(auth.role(), 'admin'), 'errores_runtime', p_fingerprint,
+          'cambio_estado_error', jsonb_build_object('estado', case when p_accion = 'reabrir' then 'abierto' else p_accion end));
+  return true;
+end;
+$$;
+revoke execute on function public.admin_error_runtime_resolver(text, text, text) from public, anon;
+grant execute on function public.admin_error_runtime_resolver(text, text, text) to authenticated, service_role;

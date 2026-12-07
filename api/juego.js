@@ -1,4 +1,5 @@
 import { cargarJuego } from './_lib/juegos/index.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 // Consultas por tienda: /api/juego?juego=<clave de api/_lib/juegos/index.js>&accion=<acción>
 //   - precios   (GET):  catálogo del juego, con caché.
@@ -57,6 +58,7 @@ export default async function handler(req, res) {
   } catch (error) {
     // Fallo al cargar el módulo del juego u otro error no controlado por la acción
     console.error(`Error en api/juego (${req.query.juego}/${req.query.accion}):`, error.message);
+    registrarErrorRuntime({ endpoint: 'api/juego', fase: 'router', categoria: 'interna', codigoHttp: 500, mensaje: error.message });
     return res.status(500).json({ status: "error", message: "Falla interna del servidor." });
   }
 }

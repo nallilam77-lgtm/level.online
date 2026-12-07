@@ -1,5 +1,6 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 import { conHistorial, prepararCompletarDesdePerfil } from './_lib/historial.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 const JUEGOS_NUEVOS_DESACTIVADOS = new Set([
   'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
@@ -39,6 +40,7 @@ export default async function handler(req, res) {
   } catch (error) {
     // Fallo al cargar el módulo del juego (cada recarga maneja sus propios errores)
     console.error(`Error en api/recargar (${req.query.juego}):`, error.message);
+    registrarErrorRuntime({ endpoint: 'api/recargar', fase: 'router', categoria: 'interna', codigoHttp: 500, mensaje: error.message });
     return res.status(500).json({ status: "error", message: "Falla interna del servidor." });
   }
 }

@@ -10,6 +10,7 @@
 
 import { pagoEnSupabase } from './motor-pagos.js';
 import { waitUntil } from '@vercel/functions';
+import { registrarErrorRuntime } from './errores-runtime.js';
 
 export const TIEMPO_LIMITE_MS = 8000;
 
@@ -93,6 +94,20 @@ export async function pedirJSON(url, { metodo = 'POST', cuerpo, reintentos = 0, 
   const final = ultimoError || new ErrorExterno('Tiempo agotado');
   final.intentos = intentos;
   if (intentos > 1) final.message = `${final.message} (tras ${intentos} intentos)`;
+  let categoria = 'proveedor';
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes('script.google')) categoria = 'apps_script';
+    else if (host.includes('centralone')) categoria = 'centralone';
+    else if (host.includes('generativelanguage.googleapis')) categoria = 'gemini';
+  } catch { /* no registrar URL inválida */ }
+  registrarErrorRuntime({
+    endpoint: `externo/${categoria}`,
+    fase: 'peticion_http',
+    categoria,
+    codigoHttp: final.estadoHttp,
+    mensaje: final.message,
+  });
   throw final;
 }
 

@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=85" defer></script>
+  <script src="/js/admin.js?v=86" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -931,6 +931,19 @@
           <h2>Actividad y auditoría</h2>
           <p class="nota">Cambios de estado de pagos y recargas, cambios de códigos y pagos a creadores. Se guardan datos mínimos; no se registran referencias completas, IP ni contraseñas.</p>
           <ul class="pedidos" id="listaAuditoria"><li class="vacio">Cargando…</li></ul>
+        </div>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Errores automáticos</h2>
+            <select id="filtroErroresRuntime" aria-label="Filtrar errores automáticos">
+              <option value="abierto">Abiertos</option>
+              <option value="revisando">En revisión</option>
+              <option value="resuelto">Resueltos</option>
+              <option value="todos">Todos</option>
+            </select>
+          </div>
+          <p class="nota">Agrupa fallos repetidos y propone qué revisar. Se guardan mensajes técnicos redactados, fase y versión; no recupera logs antiguos de Vercel ni ejecuta cambios por su cuenta.</p>
+          <ul class="pedidos" id="listaErroresRuntime"><li class="vacio">Cargando…</li></ul>
         </div>
       </section>
 

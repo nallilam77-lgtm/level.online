@@ -1,5 +1,6 @@
 import { llamarScript, leerCuerpoCrudo } from './_lib/externo.js';
 import { firmaFazerValida } from './_lib/fazer.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 // Webhook de FazerCards: POST https://levelupstore.online/api/fazer-webhook
 // (configurar en el panel de FazerCards: Settings → Webhook; el secreto que genera va en FAZER_WEBHOOK_SECRET).
@@ -25,7 +26,9 @@ export default async function handler(req, res) {
   const URL_GOOGLE_SCRIPT = process.env.SCRIPT_RECARGAS_URL;
   const URL_BLOOD = process.env.SCRIPT_BLOOD;
   if (!secreto || !URL_GOOGLE_SCRIPT) {
-    console.error(`🚨 fazer-webhook: falta ${['FAZER_WEBHOOK_SECRET', 'SCRIPT_RECARGAS_URL'].filter((v) => !(process.env[v] || '').trim()).join(' y ')} en Vercel`);
+    const faltan = ['FAZER_WEBHOOK_SECRET', 'SCRIPT_RECARGAS_URL'].filter((v) => !(process.env[v] || '').trim());
+    console.error(`🚨 fazer-webhook: falta ${faltan.join(' y ')} en Vercel`);
+    registrarErrorRuntime({ endpoint: 'api/fazer-webhook', fase: 'configuracion', categoria: 'config', codigoHttp: 503, mensaje: `Faltan variables: ${faltan.join(', ')}.` });
     return res.status(503).json({ ok: false });
   }
 

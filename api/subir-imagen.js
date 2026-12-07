@@ -1,6 +1,7 @@
 import { llamarScript, ESCRITURA_APPS_SCRIPT } from './_lib/externo.js';
 import { textoParaHoja } from './_lib/validacion.js';
 import { obtenerIp, permitirUso } from './_lib/limitador.js';
+import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 const TIPOS_IMAGEN = /^image\/(png|jpe?g|webp|gif|heic|heif)$/;
 
@@ -51,6 +52,7 @@ export default async function handler(req, res) {
   // Sin Apps Script configurado la compra sigue, solo que sin comprobante guardado
   if (!process.env.SCRIPT_RECARGAS_URL) {
     console.error("❌ Falta la variable de entorno SCRIPT_RECARGAS_URL (subir-imagen)");
+    registrarErrorRuntime({ endpoint: 'api/subir-imagen', fase: 'configuracion', categoria: 'config', codigoHttp: 503, mensaje: 'Falta SCRIPT_RECARGAS_URL.' });
     return res.status(200).json({ status: "success", url: "Servidor sin configurar - Continuó sin comprobante" });
   }
 

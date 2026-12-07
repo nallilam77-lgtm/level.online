@@ -5,6 +5,7 @@
 // falla, la hoja ya lo tiene.
 import { waitUntil } from '@vercel/functions';
 import { supabaseActivo, guardar } from './supabase.js';
+import { registrarErrorRuntime } from './errores-runtime.js';
 
 const corto = (t, max) => (t === undefined || t === null || t === '' ? null : String(t).slice(0, max));
 
@@ -21,9 +22,21 @@ function juegoDelScript(url) {
 /** cuerpo: lo que se manda a Apps Script (informeError de _lib/reporte.js, accion "registrar_error"). */
 export function anotarIncidencia(urlScript, cuerpo) {
   if (!supabaseActivo() || cuerpo?.accion !== 'registrar_error') return;
+  const juego = juegoDelScript(urlScript);
+  const motivo = String(cuerpo.motivo || 'Incidencia de recarga');
+  const texto = motivo.toLowerCase();
+  const categoria = /central one|centralone/.test(texto) ? 'centralone'
+    : /supabase|rpc|postgrest/.test(texto) ? 'supabase'
+      : /apps script|script\.google|token_vercel/.test(texto) ? 'apps_script' : 'recarga';
+  registrarErrorRuntime({
+    endpoint: `recarga/${juego || 'desconocido'}`,
+    fase: cuerpo.fase || 'recarga',
+    categoria,
+    mensaje: motivo,
+  });
   const fila = {
     id_pedido: corto(cuerpo.idPedido, 80),
-    juego: juegoDelScript(urlScript),
+    juego,
     fase: corto(cuerpo.fase, 120),
     motivo: corto(cuerpo.motivo, 600),
     estado_pago: corto(cuerpo.estadoPago, 400),
