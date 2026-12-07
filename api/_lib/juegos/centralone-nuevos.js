@@ -9,7 +9,7 @@ import { validarJugador } from '../validador.js';
 import { crearAccionDescuento, aplicarDescuentoARecarga, registrarUsoDescuento } from '../descuentos.js';
 import { premioParaRecarga, anotarRecarga, crearAccionFidelidad, conDestacados } from '../fidelidad.js';
 import { catalogo, datosParaPedido, crearPedidoCentralOne, esperarCodigo, llaveJuegosNuevos } from '../centralone.js';
-import { supabaseActivo } from '../supabase.js';
+import { supabaseActivo, leerDonde } from '../supabase.js';
 import { motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 import { formatearVES, limpiarMontoVES } from '../recarga-comun.js';
 import { pedidoDeEntrega, notaParaHistorial } from '../historial.js';
@@ -87,15 +87,40 @@ function productoPublicado(juego, producto) {
 
 async function productosMeta(juego, filas) {
   const apiKey = llave();
-  if (!apiKey) return new Map();
+  const productos = new Map();
+  const ids = [...new Set(filas.map((f) => String(f.producto || '')).filter((id) => CODIGO_PRODUCTO.test(id)))];
+  if (!ids.length) return productos;
   try {
-    const items = await catalogo(apiKey);
-    return new Map(items.filter((p) => filas.some((f) => f.producto === p.product_id))
-      .map((p) => [p.product_id, p]));
+    if (apiKey) {
+      const items = await catalogo(apiKey);
+      for (const p of items) {
+        if (ids.includes(p.product_id)) productos.set(p.product_id, { ...p, catalogoLive: true });
+      }
+    }
   } catch (error) {
     console.error(`⚠️ Central One: no se pudo consultar el catálogo de ${configDe(juego)?.nombre}: ${error.message}`);
-    return new Map();
   }
+  // Para mostrar precios se puede usar el nombre/familia guardado en Supabase si la consulta actual
+  // falla. La compra vuelve a exigir el producto presente en el catálogo en vivo antes de tomar el pago.
+  const faltan = ids.filter((id) => !productos.has(id));
+  if (faltan.length) {
+    try {
+      const filasBD = await leerDonde('centralone_catalogo', `producto=in.(${faltan.join(',')})`, 'producto,nombre,familia,region,en_stock');
+      for (const f of Array.isArray(filasBD) ? filasBD : []) {
+        const familia = String(f.familia || '');
+        const nombre = String(f.nombre || '');
+        const esCodigo = (juego === 'honorofkings' && /token\s*redeem\s*code/i.test(familia))
+          || (juego === 'pubgmobile' && /midasbuy/i.test(nombre));
+        productos.set(f.producto, {
+          product_id: f.producto, name: nombre, product_family_name: familia, region: f.region || '',
+          in_stock: f.en_stock === true, requires_target: !esCodigo, catalogoLive: false,
+        });
+      }
+    } catch (error) {
+      console.error(`⚠️ ${configDe(juego)?.nombre}: no se pudo leer el catálogo guardado (${error.message})`);
+    }
+  }
+  return productos;
 }
 
 async function filasDe(juego) {
@@ -203,6 +228,7 @@ async function prepararProducto(juego, paquete, id) {
   const meta = await productosMeta(juego, [fila]);
   const producto = meta.get(fila.producto);
   if (!producto || !productoPublicado(juego, producto)) return { error: 'Ese paquete no está disponible. Recarga la página.' };
+  if (producto.catalogoLive !== true) return { error: 'No pudimos actualizar el catálogo ahora. Tu pago no se usó; intenta de nuevo más tarde.' };
   if (!CODIGO_PRODUCTO.test(String(fila.producto || ''))) return { error: 'El paquete no está disponible. Actualiza la página o contacta soporte.' };
   if (producto.requires_target === true && !id) return { error: 'Escribe el ID del jugador antes de continuar.' };
   const datos = await datosParaPedido({
