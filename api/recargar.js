@@ -1,6 +1,11 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 import { conHistorial, prepararCompletarDesdePerfil } from './_lib/historial.js';
 
+const JUEGOS_NUEVOS_DESACTIVADOS = new Set([
+  'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
+  'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile',
+]);
+
 // Recargas: POST /api/recargar?juego=<clave de api/_lib/juegos/index.js> (maxDuration 180 en vercel.json).
 // Cada módulo de api/_lib/juegos/ valida sus datos y mantiene sus propios tiempos y reglas de
 // reintento (Roblox nunca reintenta la compra), así que el enrutador solo decide a quién llamar.
@@ -22,6 +27,9 @@ export default async function handler(req, res) {
     }
 
     const clave = String(req.query.juego ?? 'freefire');
+    if (JUEGOS_NUEVOS_DESACTIVADOS.has(clave)) {
+      return res.status(404).json({ status: 'error', message: 'Juego no disponible.' });
+    }
     // Completar un pago insuficiente desde el perfil (cuenta de Level Up): se comprueba el dueño del pedido
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.completarPedido !== undefined) {
       const rechazo = await prepararCompletarDesdePerfil(req, clave);

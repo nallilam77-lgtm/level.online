@@ -15,6 +15,16 @@
   "crons": [
     { "path": "/api/ia-soporte?accion=limpiar", "schedule": "5 4 * * *" }
   ],
+  "redirects": [
+    { "source": "/arena-breakout.html", "destination": "/index.html", "permanent": false },
+    { "source": "/arena-breakout-infinite.html", "destination": "/index.html", "permanent": false },
+    { "source": "/pubgmobile.html", "destination": "/index.html", "permanent": false },
+    { "source": "/honorofkings.html", "destination": "/index.html", "permanent": false },
+    { "source": "/monsterhunteroutlanders.html", "destination": "/index.html", "permanent": false },
+    { "source": "/farlight.html", "destination": "/index.html", "permanent": false },
+    { "source": "/marvelrivals.html", "destination": "/index.html", "permanent": false },
+    { "source": "/lordsmobile.html", "destination": "/index.html", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/precios", "destination": "/api/juego?juego=freefire&accion=precios" },
     { "source": "/api/precios-bloodstrike", "destination": "/api/juego?juego=bloodstrike&accion=precios" },
