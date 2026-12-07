@@ -42,7 +42,10 @@
   function leerTodo() {
     try {
       const datos = JSON.parse(localStorage.getItem(CLAVE) || '[]');
-      return Array.isArray(datos) ? datos.filter((r) => r && typeof r === 'object' && typeof r.juego === 'string') : [];
+      if (!Array.isArray(datos)) return [];
+      const lista = datos.filter((r) => r && typeof r === 'object' && typeof r.juego === 'string' && r.estado !== 'problema');
+      if (lista.length !== datos.length) escribirTodo(lista);
+      return lista;
     } catch (e) { return []; }
   }
   function escribirTodo(lista) {
@@ -52,6 +55,13 @@
 
   function guardar(datos) {
     if (!config || !datos || !datos.paquete) return null;
+    if (datos.estado === 'problema') {
+      const idPedido = String(datos.idPedido || '');
+      const lista = leerTodo().filter((r) => !idPedido || r.idPedido !== idPedido);
+      escribirTodo(lista);
+      pintar();
+      return null;
+    }
     const recarga = {
       clave: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
       juego: config.juego, nombreJuego: config.nombreJuego, fecha: Date.now(),
@@ -75,6 +85,11 @@
     const r = lista.find((x) => x.clave === clave);
     if (!r) return;
     Object.assign(r, cambios);
+    if (r.estado === 'problema') {
+      escribirTodo(lista.filter((x) => x.clave !== clave));
+      pintar();
+      return;
+    }
     escribirTodo(lista);
   }
 

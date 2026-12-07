@@ -17,7 +17,7 @@
 -- único, una venta no se puede contar dos veces.
 --
 -- Contadores (igual que en la hoja):
---   usos, ventas_bs, comision_usd   SOLO SUBEN (lo que el creador ve que se ha movido con su código).
+--   usos, ventas_bs, comision_usd   SOLO SUBEN salvo la corrección administrativa de pedidos no entregados.
 --   pendiente_usd                   lo que falta por pagarle: sube con cada venta, vuelve a 0 al pagarle.
 --   La comisión NUNCA se recalcula desde ventas_bs: ventas_bs cuenta desde siempre y la comisión
 --   solo desde que empezó el programa del 1,5 % (2026-10-13).
@@ -53,7 +53,8 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  if new.usos < old.usos or new.ventas_bs < old.ventas_bs or new.comision_usd < old.comision_usd then
+  if (new.usos < old.usos or new.ventas_bs < old.ventas_bs or new.comision_usd < old.comision_usd)
+     and current_setting('levelup.codigos_reversion', true) is distinct from 'on' then
     raise exception 'usos, ventas_bs y comision_usd de un código solo pueden subir (%)', old.codigo
       using errcode = '23514';
   end if;
@@ -199,8 +200,8 @@ $$;
 revoke execute on function public.admin_revisar() from public, anon;
 grant execute on function public.admin_revisar() to authenticated, service_role;
 
--- Cuenta la venta en su código cuando el pedido queda entregado ("completado") o recibido en las
--- tiendas manuales ("pendiente"). Nunca frena el pedido: si algo falla, solo deja un aviso en el registro.
+-- Cuenta la venta solo cuando el pedido está entregado ("completado"). Nunca cuenta solicitudes
+-- pendientes de verificación ni pedidos con problemas: la referencia puede ser falsa.
 create or replace function public.codigos_contar_venta()
 returns trigger
 language plpgsql
@@ -213,7 +214,7 @@ declare
   v_bs numeric;
   v_usd numeric;
 begin
-  if new.codigo_descuento is null or new.codigo_contado or new.estado not in ('completado', 'pendiente') then
+  if new.codigo_descuento is null or new.codigo_contado or new.estado is distinct from 'completado' then
     return null;
   end if;
   begin
@@ -287,7 +288,7 @@ begin
         select r.creado, to_char(r.creado at time zone 'America/Caracas', 'DD/MM/YYYY HH24:MI') as fecha,
                r.juego, coalesce(r.precio, 0) as "ventaBs", round(r.comision_usd, 2) as "comisionUsd"
           from recargas r
-         where r.codigo_descuento = k.codigo and r.codigo_contado
+         where r.codigo_descuento = k.codigo and r.codigo_contado and r.estado = 'completado'
          order by r.creado desc limit 10
       ) m
     )

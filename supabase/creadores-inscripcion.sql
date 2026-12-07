@@ -105,7 +105,8 @@ security definer
 set search_path = public
 as $$
   select count(*)::int from recargas
-   where codigo_descuento = p_codigo and codigo_contado and creado >= p_ini and creado < p_fin;
+   where codigo_descuento = p_codigo and codigo_contado and estado = 'completado'
+     and creado >= p_ini and creado < p_fin;
 $$;
 revoke execute on function public.creadores_ventas_entre(text, timestamptz, timestamptz) from public, anon, authenticated;
 
@@ -416,7 +417,7 @@ begin
         select r.creado, to_char(r.creado at time zone 'America/Caracas', 'DD/MM/YYYY HH24:MI') as fecha,
                r.juego, coalesce(r.precio, 0) as "ventaBs", round(r.comision_usd, 2) as "comisionUsd"
           from recargas r
-         where r.codigo_descuento = k.codigo and r.codigo_contado
+         where r.codigo_descuento = k.codigo and r.codigo_contado and r.estado = 'completado'
          order by r.creado desc limit 10
       ) m
     )

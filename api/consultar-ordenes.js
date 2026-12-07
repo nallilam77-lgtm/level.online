@@ -13,8 +13,8 @@ const ESTADOS = {
 // La hoja (SCRIPT_RECARGAS_VERIFICACION) ya no se consulta: los pedidos anteriores al 13-nov no salen.
 // Los IDs de Roblox se guardan en minúsculas; los demás son números.
 async function recargasEnSupabase(playerId) {
-    const filas = await leer('recargas', { id_jugador: String(playerId).toLowerCase() }, 'paquete,estado,creado,motivo_fallo,nota_admin&order=creado.desc&limit=5');
-    return (Array.isArray(filas) ? filas : []).map((f) => {
+    const filas = await leer('recargas', { id_jugador: String(playerId).toLowerCase() }, 'paquete,estado,creado,motivo_fallo,nota_admin&order=creado.desc&limit=30');
+    return (Array.isArray(filas) ? filas : []).filter((f) => f.estado !== 'problema').slice(0, 5).map((f) => {
         let [estado, clase] = ESTADOS[f.estado] || ['En revisión', 'pending'];
         // Pago que no llegó y está en "Revisar pagos" del panel (_lib/pagos-manual.js). La nota no sale de aquí.
         if (f.estado === 'pendiente' && String(f.nota_admin || '').startsWith('🖐️ Pago por verificar')) estado = 'Pendiente';   // el cliente no sabe que se revisa a mano

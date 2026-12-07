@@ -246,9 +246,10 @@
     const { data, error } = await cliente.from('recargas')
       .select('id_pedido,juego,cuenta,id_jugador,zona,paquete,precio,referencia,estado,codigo,creado,motivo_fallo,nota_admin')
       .eq('usuario', usuario.id)
+      .neq('estado', 'problema')
       .order('creado', { ascending: false }).limit(MAX_RECARGAS);
     if (error) throw error;
-    recargas = data || [];
+    recargas = (data || []).filter((r) => r.estado !== 'problema');
     await cargarPorCompletar().catch(() => {});
     pintarRecargas();
   }
@@ -260,6 +261,11 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'recargas', filter: `usuario=eq.${usuario.id}` }, (cambio) => {
         const nueva = cambio.new;
         if (!nueva || !nueva.id_pedido) return;
+        if (nueva.estado === 'problema') {
+          recargas = recargas.filter((r) => r.id_pedido !== nueva.id_pedido);
+          cargarPorCompletar().catch(() => {}).finally(() => pintarRecargas());
+          return;
+        }
         const i = recargas.findIndex((r) => r.id_pedido === nueva.id_pedido);
         if (i >= 0) recargas[i] = Object.assign({}, recargas[i], nueva);
         else recargas.unshift(nueva);
