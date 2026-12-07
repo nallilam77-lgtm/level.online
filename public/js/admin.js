@@ -806,6 +806,7 @@
   // navegador nunca escribe en soporte_mensajes). La lista y la conversación salen de supabase/soporte.sql.
   let soporteConversaciones = [];
   let soporteUsuario = null;
+  let soporteFiltroActual = 'todos';
 
   async function pedirSoporte(cuerpo) {
     const { data: s } = await cliente.auth.getSession();
@@ -821,32 +822,62 @@
 
   function contadorSoporte() {
     const sinLeer = soporteConversaciones.reduce((n, c) => n + (Number(c.no_leidos) || 0), 0);
+    const esperando = soporteConversaciones.filter((c) => c.esperando_operador).length;
     $('contadorSoporte').hidden = !sinLeer;
     $('contadorSoporte').textContent = sinLeer ? String(sinLeer) : '';
+    $('contadorChatsNoLeidos').textContent = String(sinLeer);
+    $('contadorChatsTodos').textContent = String(soporteConversaciones.length);
+    $('contadorChatsEsperando').textContent = String(esperando);
+    $('contadorChatsLeidos').textContent = String(soporteConversaciones.filter((c) => !(Number(c.no_leidos) > 0)).length);
   }
 
   function pintarSoporte() {
     const lista = $('listaSoporte');
     lista.replaceChildren();
     contadorSoporte();
-    if (!soporteConversaciones.length) { lista.append(el('li', 'vacio', 'Nadie ha escrito por el chat de soporte.')); return; }
-    soporteConversaciones.forEach((c) => {
-      const li = el('li', 'pedido');
-      const cabeza = el('div', 'pedido-cabeza');
+    const visibles = soporteConversaciones.filter((c) => {
+      if (soporteFiltroActual === 'no_leidos') return Number(c.no_leidos) > 0;
+      if (soporteFiltroActual === 'esperando') return Boolean(c.esperando_operador);
+      if (soporteFiltroActual === 'leidos') return !(Number(c.no_leidos) > 0);
+      return true;
+    });
+    if (!visibles.length) {
+      lista.append(el('li', 'soporte-filtro-vacio', soporteConversaciones.length
+        ? 'No hay conversaciones en este filtro.'
+        : 'Nadie ha escrito por el chat de soporte.'));
+      return;
+    }
+    visibles.forEach((c) => {
+      const sinLeer = Number(c.no_leidos) || 0;
+      const li = el('li', `soporte-item${sinLeer ? ' soporte-item--no-leidos' : ''}${c.esperando_operador ? ' soporte-item--esperando' : ''}`);
+      const cabeza = el('div', 'soporte-item-cabeza');
       cabeza.append(el('strong', '', c.nombre || 'Cliente'));
-      if (Number(c.no_leidos) > 0) cabeza.append(el('span', 'etiqueta etiqueta--revisar', `${Number(c.no_leidos)} sin leer`));
-      li.append(cabeza,
-        el('span', '', c.ultimo || ''),
-        el('span', '', `${horaCorta(c.ultimo_creado)} · ${Number(c.total) || 0} mensaje${Number(c.total) === 1 ? '' : 's'}`));
-      const acciones = el('div', 'acciones-cuenta');
-      const abrir = el('button', 'btn-ver', 'Abrir chat');
+      const etiquetas = el('div', 'soporte-item-etiquetas');
+      if (sinLeer) etiquetas.append(el('span', 'soporte-item-etiqueta soporte-item-etiqueta--nuevo', `${sinLeer} sin leer`));
+      if (c.esperando_operador) etiquetas.append(el('span', 'soporte-item-etiqueta soporte-item-etiqueta--esperando', 'Esperando operador'));
+      cabeza.append(etiquetas);
+      const total = Number(c.total) || 0;
+      const pie = el('div', 'soporte-item-pie');
+      pie.append(el('span', '', `${horaCorta(c.ultimo_creado)} · ${total} mensaje${total === 1 ? '' : 's'}`));
+      const abrir = el('button', 'btn-ver', 'Abrir conversación');
       abrir.type = 'button';
       abrir.addEventListener('click', () => abrirSoporte(c).catch(() => {}));
-      acciones.append(abrir);
-      li.append(acciones);
+      pie.append(abrir);
+      li.append(cabeza, el('p', 'soporte-item-preview', c.ultimo || 'Mensaje adjunto'), pie);
       lista.append(li);
     });
   }
+
+  document.querySelectorAll('[data-soporte-filtro]').forEach((boton) => {
+    boton.addEventListener('click', () => {
+      soporteFiltroActual = boton.dataset.soporteFiltro || 'todos';
+      document.querySelectorAll('[data-soporte-filtro]').forEach((otro) => {
+        otro.setAttribute('aria-pressed', String(otro === boton));
+        otro.classList.toggle('activo', otro === boton);
+      });
+      pintarSoporte();
+    });
+  });
 
   async function cargarSoporte() {
     try {
@@ -864,11 +895,17 @@
     try {
       const datos = await pedirSoporte({ accion: 'admin_conversacion', usuario: soporteUsuario });
       const lista = $('listaSoporteMensajes');
+      const mantenerAbajo = !silencioso || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 60;
       lista.replaceChildren();
+      $('estadoSoporteConversacion').hidden = !datos.esperando_operador;
       (Array.isArray(datos.mensajes) ? datos.mensajes : []).forEach((m) => {
         const li = el('li', 'soporte-mensaje' + (m.autor === 'cliente' ? ' soporte-mensaje--cliente' : m.autor === 'admin' ? ' soporte-mensaje--admin' : ''));
-        li.append(el('strong', '', m.autor === 'cliente' ? 'Cliente' : m.autor === 'admin' ? 'Administrador' : 'IA'),
-          el('small', '', horaCorta(m.creado)));
+        const metadatos = el('div', 'soporte-mensaje-cabeza');
+        metadatos.append(
+          el('strong', '', m.autor === 'cliente' ? 'Cliente' : m.autor === 'admin' ? 'Administrador' : 'IA'),
+          el('small', '', horaCorta(m.creado)),
+        );
+        li.append(metadatos);
         const texto = el('p'); texto.textContent = m.texto;
         li.append(texto);
         if (m.imagen_url) {
@@ -878,11 +915,23 @@
           imagen.alt = 'Imagen adjunta por el cliente';
           imagen.loading = 'eager';
           imagen.referrerPolicy = 'no-referrer';
+          imagen.tabIndex = 0;
+          imagen.setAttribute('role', 'button');
+          imagen.setAttribute('aria-label', 'Abrir imagen adjunta en tamaño grande');
           imagen.onerror = () => imagen.remove();
+          const abrirImagen = () => window.LevelUpVisorImagen?.abrir(m.imagen_url, imagen.alt);
+          imagen.addEventListener('click', abrirImagen);
+          imagen.addEventListener('keydown', (evento) => {
+            if (evento.key === 'Enter' || evento.key === ' ') {
+              evento.preventDefault();
+              abrirImagen();
+            }
+          });
           li.append(imagen);
         }
         lista.append(li);
       });
+      if (mantenerAbajo) lista.scrollTop = lista.scrollHeight;
       if (!silencioso) cargarSoporte().catch(() => {});
     } catch (error) {
       if (!silencioso) $('mensajeSoporte').textContent = 'No se pudo cargar la conversación.';
@@ -893,15 +942,16 @@
     soporteUsuario = String(conversacion.usuario || '');
     $('tituloSoporteConversacion').textContent = 'Chat con ' + (conversacion.nombre || 'el cliente');
     $('tarjetaSoporteConversacion').hidden = false;
+    $('seccion-soporte').classList.add('soporte-conversacion-abierta');
     $('mensajeSoporte').textContent = '';
     await cargarSoporteConversacion();
-    $('listaSoporteMensajes').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   $('btnSoporteRefrescar').addEventListener('click', () => cargarSoporte().catch(() => {}));
   $('btnSoporteVolver').addEventListener('click', () => {
     soporteUsuario = null;
     $('tarjetaSoporteConversacion').hidden = true;
+    $('seccion-soporte').classList.remove('soporte-conversacion-abierta');
   });
   $('formSoporteResponder').addEventListener('submit', async (ev) => {
     ev.preventDefault();

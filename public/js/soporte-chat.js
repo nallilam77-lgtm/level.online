@@ -183,7 +183,18 @@
           foto.alt = 'Imagen adjunta al mensaje';
           foto.loading = 'eager';
           foto.referrerPolicy = 'no-referrer';
+          foto.tabIndex = 0;
+          foto.setAttribute('role', 'button');
+          foto.setAttribute('aria-label', 'Abrir imagen adjunta en tamaño grande');
           foto.onerror = () => foto.remove();
+          const abrirImagen = () => window.LevelUpVisorImagen?.abrir(url.toString(), foto.alt);
+          foto.addEventListener('click', abrirImagen);
+          foto.addEventListener('keydown', (evento) => {
+            if (evento.key === 'Enter' || evento.key === ' ') {
+              evento.preventDefault();
+              abrirImagen();
+            }
+          });
           div.appendChild(foto);
         }
       } catch (e) { /* URL de imagen inválida: no se muestra */ }

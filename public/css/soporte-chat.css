@@ -236,7 +236,10 @@ body.pagina-juego--ia .soporte-chat {
   border: 1px solid var(--soporte-borde);
   border-radius: 10px;
   background: var(--soporte-fondo);
+  cursor: zoom-in;
 }
+
+.soporte-imagen:focus-visible { outline: 2px solid var(--soporte-cian); outline-offset: 2px; }
 
 .soporte-escribiendo {
   align-self: flex-start;

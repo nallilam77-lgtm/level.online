@@ -651,7 +651,20 @@ async function soporteAdmin(req, res, b) {
 
     try {
         if (accion === 'admin_lista') {
-            return res.status(200).json({ status: 'success', conversaciones: await rpc('soporte_admin_lista', {}) });
+            const filas = await rpc('soporte_admin_lista', {});
+            const conversaciones = Array.isArray(filas) ? filas : [];
+            const usuarios = conversaciones.map((c) => String(c.usuario || '')).filter((id) => UUID.test(id));
+            const estados = usuarios.length
+                ? await leerDonde('soporte_conversaciones', `usuario=in.(${usuarios.join(',')})`, 'usuario,esperando_operador')
+                : [];
+            const porUsuario = new Map((Array.isArray(estados) ? estados : []).map((e) => [String(e.usuario), Boolean(e.esperando_operador)]));
+            return res.status(200).json({
+                status: 'success',
+                conversaciones: conversaciones.map((c) => ({
+                    ...c,
+                    esperando_operador: porUsuario.get(String(c.usuario)) || false,
+                })),
+            });
         }
         if (accion === 'admin_conversacion') {
             const usuario = String(b.usuario ?? '');

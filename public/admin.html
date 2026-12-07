@@ -15,12 +15,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/sesion.css?v=1">
-  <link rel="stylesheet" href="css/admin.css?v=32">
+  <link rel="stylesheet" href="css/admin.css?v=33">
+  <link rel="stylesheet" href="css/visor-imagen.css?v=2">
   <!-- Panel en Supabase (desde 2026-11-13; el de Firebase se quitó): entra con Google y solo si la cuenta
        está en la tabla "administradores" (supabase/tienda.sql). Todo lo protege la base (RLS), no esta página.
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
-  <script src="/js/admin.js?v=82" defer></script>
+  <script src="/js/visor-imagen.js?v=1" defer></script>
+  <script src="/js/admin.js?v=83" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -709,19 +711,36 @@
             <button type="button" class="btn-ver" id="btnSoporteRefrescar">Refrescar</button>
           </div>
           <p class="nota">Los clientes escriben por el botón de la página con su cuenta. La IA responde lo simple; lo que no puede resolver queda aquí para que lo veas.</p>
-          <ul class="pedidos" id="listaSoporte"><li class="vacio">Cargando…</li></ul>
+          <div class="soporte-filtros" role="group" aria-label="Filtrar conversaciones">
+            <button type="button" class="soporte-filtro" data-soporte-filtro="no_leidos" aria-pressed="false">
+              No leídos <span class="soporte-filtro-contador" id="contadorChatsNoLeidos">0</span>
+            </button>
+            <button type="button" class="soporte-filtro activo" data-soporte-filtro="todos" aria-pressed="true">
+              Todos <span class="soporte-filtro-contador" id="contadorChatsTodos">0</span>
+            </button>
+            <button type="button" class="soporte-filtro" data-soporte-filtro="esperando" aria-pressed="false">
+              Esperando operador <span class="soporte-filtro-contador" id="contadorChatsEsperando">0</span>
+            </button>
+            <button type="button" class="soporte-filtro" data-soporte-filtro="leidos" aria-pressed="false">
+              Leídos <span class="soporte-filtro-contador" id="contadorChatsLeidos">0</span>
+            </button>
+          </div>
+          <ul class="lista-soporte" id="listaSoporte"><li class="vacio">Cargando…</li></ul>
         </div>
 
         <div class="tarjeta" id="tarjetaSoporteConversacion" hidden>
           <div class="fila-titulo">
             <h2 id="tituloSoporteConversacion">Conversación</h2>
+            <span class="soporte-estado-chat" id="estadoSoporteConversacion" hidden>Esperando operador</span>
             <button type="button" class="btn-ver" id="btnSoporteVolver">← Todos los chats</button>
           </div>
-          <ul class="pedidos soporte-conversacion" id="listaSoporteMensajes"></ul>
-          <form class="campo" id="formSoporteResponder">
+          <ul class="soporte-conversacion" id="listaSoporteMensajes"></ul>
+          <form class="campo soporte-respuesta-form" id="formSoporteResponder">
             <label for="soporteRespuesta">Respuesta del administrador (llega al chat del cliente)</label>
             <textarea id="soporteRespuesta" rows="3" maxlength="1000" placeholder="Escribe la respuesta…" required></textarea>
-            <button type="submit" class="btn btn--chico" id="btnSoporteResponder">Responder</button>
+            <div class="soporte-respuesta-acciones">
+              <button type="submit" class="btn btn--chico" id="btnSoporteResponder">Responder</button>
+            </div>
           </form>
           <p class="mensaje-form" id="mensajeSoporte" role="status"></p>
         </div>
