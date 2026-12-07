@@ -831,6 +831,25 @@
     $('contadorChatsLeidos').textContent = String(soporteConversaciones.filter((c) => !(Number(c.no_leidos) > 0)).length);
   }
 
+  function pintarTextoSoporte(contenedor, valor) {
+    const texto = String(valor ?? '');
+    const negritas = /\*\*([^*\n]+)\*\*/g;
+    const ponerTexto = (parte) => {
+      const lineas = parte.split('\n');
+      lineas.forEach((linea, indice) => {
+        if (linea) contenedor.append(document.createTextNode(linea));
+        if (indice < lineas.length - 1) contenedor.append(document.createElement('br'));
+      });
+    };
+    let cursor = 0;
+    for (const coincidencia of texto.matchAll(negritas)) {
+      ponerTexto(texto.slice(cursor, coincidencia.index));
+      contenedor.append(el('strong', '', coincidencia[1]));
+      cursor = coincidencia.index + coincidencia[0].length;
+    }
+    ponerTexto(texto.slice(cursor));
+  }
+
   function pintarSoporte() {
     const lista = $('listaSoporte');
     lista.replaceChildren();
@@ -863,7 +882,9 @@
       abrir.type = 'button';
       abrir.addEventListener('click', () => abrirSoporte(c).catch(() => {}));
       pie.append(abrir);
-      li.append(cabeza, el('p', 'soporte-item-preview', c.ultimo || 'Mensaje adjunto'), pie);
+      const vista = el('p', 'soporte-item-preview');
+      pintarTextoSoporte(vista, c.ultimo || 'Mensaje adjunto');
+      li.append(cabeza, vista, pie);
       lista.append(li);
     });
   }
@@ -906,7 +927,8 @@
           el('small', '', horaCorta(m.creado)),
         );
         li.append(metadatos);
-        const texto = el('p'); texto.textContent = m.texto;
+        const texto = el('p');
+        pintarTextoSoporte(texto, m.texto);
         li.append(texto);
         if (m.imagen_url) {
           const imagen = document.createElement('img');

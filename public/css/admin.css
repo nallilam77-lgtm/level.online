@@ -279,14 +279,15 @@ a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; ju
 .opcion-recarga small { color: var(--text-muted); white-space: nowrap; }
 
 /* Soporte (mini chat de la página): conversación y respuesta del administrador */
-.soporte-conversacion { display: grid; gap: 10px; width: 100%; min-width: 0; max-height: min(56vh, 640px); margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden; list-style: none; align-content: start; scroll-behavior: smooth; }
-.soporte-mensaje { display: grid; gap: 3px; min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid var(--border-glass); border-radius: 12px; background: var(--bg-deep); overflow: hidden; }
+.soporte-conversacion { display: grid; grid-auto-rows: max-content; gap: 10px; width: 100%; min-width: 0; max-height: min(56vh, 640px); margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden; list-style: none; align-content: start; scroll-behavior: smooth; }
+.soporte-mensaje { display: grid; grid-auto-rows: max-content; gap: 6px; width: 100%; height: auto; min-height: min-content; min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid var(--border-glass); border-radius: 12px; background: var(--bg-deep); overflow: visible; }
 .soporte-mensaje--cliente { border-color: rgba(34, 211, 238, 0.35); }
 .soporte-mensaje--admin { border-color: rgba(57, 255, 20, 0.4); }
 .soporte-mensaje small { color: var(--text-muted); font-size: 11px; }
 .soporte-mensaje strong { color: var(--accent-cyan); font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; }
 .soporte-mensaje--admin strong { color: var(--accent-neon); }
 .soporte-mensaje p { min-width: 0; max-width: 100%; margin: 0; color: var(--text-main); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
+.soporte-mensaje p strong { color: inherit; font: inherit; font-weight: 900; text-transform: none; letter-spacing: normal; }
 .soporte-mensaje-imagen { display: block; width: auto; max-width: min(320px, 100%); height: auto; max-height: min(280px, 42vh); min-width: 0; object-fit: contain; border: 1px solid var(--border-glass); border-radius: 10px; background: var(--bg-base); cursor: zoom-in; }
 .soporte-mensaje-imagen:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
 
@@ -319,13 +320,13 @@ a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; ju
 .soporte-item-etiqueta--nuevo { background: var(--accent-cyan-suave); color: var(--accent-cyan); }
 .soporte-item-etiqueta--esperando { background: var(--accent-neon-suave); color: var(--accent-neon); }
 .soporte-item-preview { display: -webkit-box; min-width: 0; margin: 0; overflow: hidden; color: var(--text-main); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.soporte-item-preview strong { color: var(--accent-cyan); font-weight: 900; }
 .soporte-item-pie { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-muted); font-size: 11px; }
 .soporte-item-pie .btn-ver { min-height: 36px; }
 .soporte-filtro-vacio { padding: 18px 12px; border: 1px dashed var(--border-glass); border-radius: 12px; color: var(--text-muted); text-align: center; font-size: 12px; }
 
 .soporte-estado-chat { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 9px; border: 1px solid var(--accent-neon-borde); border-radius: 999px; background: var(--accent-neon-suave); color: var(--accent-neon); font-size: 10px; font-weight: 800; }
 .soporte-estado-chat[hidden] { display: none; }
-.soporte-mensaje { gap: 6px; }
 .soporte-mensaje-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
 .soporte-mensaje-cabeza strong { min-width: 0; overflow-wrap: anywhere; }
 .soporte-mensaje-cabeza small { flex: 0 0 auto; white-space: nowrap; }
