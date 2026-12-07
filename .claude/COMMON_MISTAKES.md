@@ -281,3 +281,11 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Síntoma**: el cliente recargó con el pago real (llegó tarde por la macro) y después se soltó su solicitud de "Revisar pagos" SIN referencia completa: dos recargas por un pago (ID 8081285854, 110 Diamantes, 19-20/11).
 **Causa**: la revisión antes de soltar solo miraba la tabla `pagos`, y la limpieza diaria ya había pasado el pago usado a `pagos_usados`.
 **Regla**: toda revisión de "¿ya llegó/se usó un pago con estos 5 números?" mira `pagos` **y** `pagos_usados` **y** las `recargas` hechas con esos 5 números (`_lib/pagos-manual.js`). Y en el panel: si la macro trae el pago de alguien que espera en "Revisar pagos", NO marcarlo usado a mano: soltar la solicitud con esa referencia completa. El vigilante (`supabase/vigilante.sql`) avisa de ambos casos.
+
+## 21. URLs firmadas de Supabase Storage y derivación del chat
+
+**Síntoma**: las imágenes privadas de soporte aparecen rotas, o cualquier mensaje general de compra termina en "esperando operador".
+**Causas y reglas**:
+- Storage puede devolver `signedURL` como ruta relativa `/object/sign/...`; antes de enviarla al navegador debe construirse como `<SUPABASE_URL>/storage/v1/object/sign/...`. Verifica la URL final en los dos consumidores (mini chat y panel admin), no solo que exista `imagen_url`.
+- Si Gemini falla, no equivale automáticamente a que el caso necesite una persona: ofrece una pregunta aclaratoria. Deriva solo ante solicitud explícita, problema de pago, problema concreto de pedido que no se pudo resolver, o instrucción explícita de derivación en la respuesta.
+- Las burbujas e imágenes deben tener `min-width: 0`, `max-width: 100%` y `overflow-wrap: anywhere`; el indicador de operador no debe ir superpuesto al área desplazable ni a los controles.

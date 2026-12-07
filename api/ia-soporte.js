@@ -71,9 +71,17 @@ async function urlImagenFirmada(objeto) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expiresIn: 900 }),
     });
-    const url = new URL(respuesta.signedURL || respuesta.signedUrl, BASE_SUPABASE()).toString();
-    urlsFirmadas.set(objeto, { url, vence: Date.now() + 14 * 60_000 });
-    return url;
+    const rutaFirmada = String(respuesta?.signedURL || respuesta?.signedUrl || '').trim();
+    if (!rutaFirmada) throw new Error('Storage no devolvió la URL firmada');
+    const base = new URL(BASE_SUPABASE());
+    const url = new URL(rutaFirmada, `${base.origin}/`);
+    if (url.origin !== base.origin) throw new Error('Storage devolvió una URL de origen inesperado');
+    if (!url.pathname.startsWith('/storage/v1/')) {
+        url.pathname = `/storage/v1/${url.pathname.replace(/^\/+/, '')}`;
+    }
+    const finalUrl = url.toString();
+    urlsFirmadas.set(objeto, { url: finalUrl, vence: Date.now() + 14 * 60_000 });
+    return finalUrl;
 }
 
 function inicioDiaCaracas() {
@@ -233,6 +241,7 @@ const NOMBRE_JUEGO = {
 
 const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
 - Ayuda con recargas, precios, pagos, estados de pedido, códigos y cómo usar la tienda.
+- Si el cliente hace una consulta general o una petición de compra poco clara (por ejemplo, "quiero diamantes"), pregunta primero qué juego, paquete o cantidad busca; considera posibles errores de escritura y no lo derives por eso.
 - Solo cuando el cliente mencione una duda o problema con uno de sus pedidos se carga la lista reciente; usa SOLO esos datos y nunca inventes estados ni tiempos.
 - ESPERA DE UN PEDIDO: explícale en palabras simples por qué está así (según el estado y cuánto lleva "hace X min"). Recibido o En proceso = el pago ya está registrado y el pedido se está procesando; si pasa mucho tiempo, dile que lo revisa un administrador aquí. En revisión = lo estamos revisando. Pago incompleto = falta pagar la diferencia en la página (tiene 48 horas). Con problema = hubo un inconveniente.
 - PAGOS Y DINERO (pagó y no llegó, pago rechazado, reembolso, cobro doble, pagó de menos): NO lo resuelves tú. Dile que lo envías al administrador, que queda en este chat y que te responde aquí. Pide la referencia (últimos 5 dígitos) y el código TXN si lo tiene. Nunca prometas reembolsos ni cambios manuales.
@@ -384,18 +393,58 @@ function guardarSoporte({ usuario, juegoId, mensaje, respuesta }) {
 }
 
 function problemaConPedido(texto) {
-    const normalizado = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const normalizado = textoNormalizado(texto);
     const mencionaPedido = /\b(pedido|pedidos|orden|ordenes|compra|compras|recarga|recargas|tarjeta|gift\s*card|codigo)\b/.test(normalizado)
         || /\bmi\s+(pedido|orden|compra|recarga|tarjeta|codigo)\b/.test(normalizado);
     const expresaAyuda = /\b(problema|problemas|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recib[ií]|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|reembolso|devolucion)\b/.test(normalizado);
     return mencionaPedido && expresaAyuda;
 }
 
+function textoNormalizado(texto) {
+    return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function problemaDePago(texto) {
+    const mensaje = textoNormalizado(texto);
+    return /\b(me cobraron|cobro doble|doble cobro|pago rechazado|pago no aparece|pago no llega|pague y no|pague pero|referencia.*(error|mal|rechaz)|reembolso|devolucion|me descontaron|me debitaron|monto incorrecto|pago incompleto|pague de mas|no se reflejo el pago)\b/.test(mensaje);
+}
+
+function problemaDePedido(texto) {
+    const mensaje = textoNormalizado(texto);
+    const mencionaPedido = /\b(pedido|orden|compra|recarga|tarjeta|gift\s*card|codigo)\b/.test(mensaje);
+    const problema = /\b(no llega|no me llego|no recib[ií]|no aparece|no funciona|reclamo|reclamar|error|se quedo|demora|tarda|en espera|pendiente|no entregaron)\b/.test(mensaje);
+    return mencionaPedido && problema;
+}
+
+function pideOperador(texto) {
+    const mensaje = textoNormalizado(texto);
+    return /\b(?:quiero|necesito|deseo)\s+(?:un[ao]?\s+)?(?:operador|administrador|persona|agente|asesor)\b|\b(?:quiero|necesito|deseo|puedo)\s+(?:hablar|contactar|comunicarme)\s+(?:con\s+)?(?:un[ao]?\s+)?(?:operador|administrador|persona|agente|asesor|alguien)\b|\b(?:pasame|derivame|transfiereme)\s+con\s+(?:un[ao]?\s+)?(?:operador|administrador|persona|agente|asesor)\b|\bhablar con alguien\b|\bpersona real\b|\bagente humano\b|\batencion humana\b/.test(mensaje);
+}
+
 function requiereOperador(mensaje, respuesta, exito) {
-    const texto = String(mensaje || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const problemaDePago = /\b(me cobraron|cobro doble|pago rechazado|pago no aparece|pago no llega|pague y|pague pero|referencia.*(error|mal|rechaz)|reembolso|devolucion|dinero|me descontaron)\b/.test(texto);
-    const respuestaDeriva = /\b(administrador|operador|persona real|agente humano|lo revisamos aqui|te responde aqui|te respondera aqui)\b/i.test(String(respuesta || ''));
-    return problemaDePago || !exito || respuestaDeriva;
+    const textoRespuesta = textoNormalizado(respuesta);
+    const respuestaDeriva = /\b(?:te respondera|te responde|te atendera|te atenderan|lo revisara|lo revisa|pase tu caso|pase tu consulta|derivo tu caso|derivo tu consulta|escalo tu caso)\b.{0,70}\b(?:administrador|operador|agente|equipo)\b|\b(?:administrador|operador|agente)\b.{0,70}\b(?:te respondera|te responde|revisara|revisa|atendera)\b/.test(textoRespuesta);
+    return problemaDePago(mensaje)
+        || pideOperador(mensaje)
+        || (!exito && problemaDePedido(mensaje))
+        || (exito && respuestaDeriva);
+}
+
+function respuestaAclaracion(mensaje, juego) {
+    const texto = textoNormalizado(mensaje);
+    if (pideOperador(mensaje)) {
+        return 'Entendido. Ya pasé tu consulta a un operador; te responderá por este chat.';
+    }
+    if (problemaDePago(mensaje)) {
+        return 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por este chat. Si puedes, envía los últimos 5 dígitos de la referencia y el código TXN.';
+    }
+    if (/\b(quiero|busco|necesito|comprar|precio|paquete|diam[a-z]*|robux|recarga|gift\s*card)\b/.test(texto)) {
+        if (juego && juego !== 'Level Up') {
+            return `¡Claro! ¿Qué paquete o cantidad de ${juego} buscas? Puedo orientarte con las opciones disponibles.`;
+        }
+        return '¡Claro! ¿Qué juego y qué paquete o cantidad buscas? Dime un poco más y te oriento.';
+    }
+    return 'Puedo ayudarte con recargas, precios y pedidos. Cuéntame un poco más qué necesitas saber y te oriento.';
 }
 
 async function recibirImagen(usuario, b) {
@@ -565,16 +614,18 @@ REGLAS ABSOLUTAS:
 6. No menciones WhatsApp: el soporte es este chat y aquí contesta el administrador.
 7. Si el cliente eligió un pedido, explícale en palabras simples qué pasa con ese pedido y qué le conviene hacer ahora. No le pidas datos que ya tienes.
 8. Solo si el cliente menciona un problema, duda o reclamo de un pedido concreto, pídele que elija ese pedido en el selector que aparece debajo del chat. Si no pregunta por un pedido, responde normalmente y no pidas que lo seleccione.
+9. Si la petición de compra es general o ambigua (incluidos errores de escritura como "quiero diamntes"), pide una aclaración breve sobre juego, paquete o cantidad. No la derives a una persona por ser ambigua.
+10. Solo deriva si pide hablar con una persona, hay un problema real de pago, el pedido elegido requiere gestión humana o no puedes resolverlo con seguridad. No uses la falta de respuesta de Gemini, por sí sola, como motivo para derivar.
 
 ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
 
     const { texto, exito } = await llamarGemini(promptSistema, contenidosSoporte(historial, mensaje));
     const derivar = requiereOperador(mensaje, texto, exito);
-    let respuesta = texto || 'Ahora mismo no pude resolverlo. Ya pasé tu consulta a un operador y te responderá por este chat.';
+    let respuesta = texto || respuestaAclaracion(mensaje, juego);
     if (derivar && !/\b(operador|administrador|persona real|agente humano)\b/i.test(respuesta)) {
         respuesta += ' Ya pasé tu consulta a un operador; te responderá por este chat.';
     }
-    if (derivar && /\b(reembolso|devoluci[oó]n|me cobraron|pago rechazado|pago no aparece|referencia)\b/i.test(mensaje)) {
+    if (derivar && problemaDePago(mensaje)) {
         respuesta = 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por este chat. Si puedes, envía los últimos 5 dígitos de la referencia y el código TXN.';
     }
     let esperandoOperador = derivar;

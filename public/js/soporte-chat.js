@@ -100,6 +100,7 @@
         <div class="soporte-cabecera-datos">
           <strong>Soporte Level Up</strong>
           <small id="soporteEstado">IA · Administrador</small>
+          <small class="soporte-operador" id="soporteOperador" role="status" hidden>Esperando operador...</small>
         </div>
         <button type="button" class="soporte-cerrar" id="soporteCerrar" aria-label="Cerrar soporte">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -128,7 +129,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13M13 6l6 6-6 6"/></svg>
           </button>
         </form>
-        <div class="soporte-operador" id="soporteOperador" role="status" hidden>Esperando operador...</div>
       </div>
       <p class="soporte-nota">Solo con tu cuenta Level Up · no escribas contraseñas · la IA responde lo que sabe y un administrador revisa lo que no.</p>`;
     document.body.appendChild(panel);
@@ -181,8 +181,9 @@
           foto.className = 'soporte-imagen';
           foto.src = url.toString();
           foto.alt = 'Imagen adjunta al mensaje';
-          foto.loading = 'lazy';
+          foto.loading = 'eager';
           foto.referrerPolicy = 'no-referrer';
+          foto.onerror = () => foto.remove();
           div.appendChild(foto);
         }
       } catch (e) { /* URL de imagen inválida: no se muestra */ }

@@ -876,8 +876,9 @@
           imagen.className = 'soporte-mensaje-imagen';
           imagen.src = m.imagen_url;
           imagen.alt = 'Imagen adjunta por el cliente';
-          imagen.loading = 'lazy';
+          imagen.loading = 'eager';
           imagen.referrerPolicy = 'no-referrer';
+          imagen.onerror = () => imagen.remove();
           li.append(imagen);
         }
         lista.append(li);
