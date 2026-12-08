@@ -2,14 +2,14 @@
 // nunca recibe los identificadores internos de producto ni llaves privadas.
 (function () {
   const CONFIG = {
-    arenabreakout: { nombre: 'Arena Breakout', zona: 'ARENA BREAKOUT', arte: '/arena%20breakout.jpg', logo: '/img/juegos/arenabreakout.png', validaId: false },
-    arenabreakoutinfinite: { nombre: 'Arena Breakout Infinite', zona: 'ARENA BREAKOUT INFINITE', arte: '/Arena%20Breakout%20Infinite.jpg', logo: '/img/juegos/arenabreakoutinfinite.png', validaId: false },
-    pubgmobile: { nombre: 'PUBG Mobile', zona: 'BATTLEGROUNDS MOBILE', arte: '/pubg.jpg', logo: '/img/juegos/pubgmovile.png', validaId: true },
-    honorofkings: { nombre: 'Honor of Kings', zona: 'HONOR OF KINGS', arte: '/Honor%20of%20Kings.jpg', logo: '/img/juegos/honorofking.png', validaId: false },
-    monsterhunteroutlanders: { nombre: 'Monster Hunter Outlanders', zona: 'MONSTER HUNTER OUTLANDERS', arte: '/Monster%20Hunter%20Outlanders.jpg', logo: '/img/juegos/monsterhunteroutlanders.png', validaId: false },
-    farlight: { nombre: 'Farlight 84', zona: 'FARLIGHT 84', arte: '/Farlight%20.jpg', logo: '/img/juegos/farlight.png', validaId: false },
-    marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', arte: '/Marvel%20Rivals.jpg', logo: '/img/juegos/marvelrivals.png', validaId: false },
-    lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', arte: '/Lords%20Mobile.jpg', logo: '/img/juegos/lordsmobile.png', validaId: false },
+    arenabreakout: { nombre: 'Arena Breakout', zona: 'ARENA BREAKOUT', logo: '/img/juegos/arenabreakout.png', validaId: false },
+    arenabreakoutinfinite: { nombre: 'Arena Breakout Infinite', zona: 'ARENA BREAKOUT INFINITE', logo: '/img/juegos/arenabreakoutinfinite.png', validaId: false },
+    pubgmobile: { nombre: 'PUBG Mobile', zona: 'BATTLEGROUNDS MOBILE', logo: '/img/juegos/pubgmovile.png', validaId: true },
+    honorofkings: { nombre: 'Honor of Kings', zona: 'HONOR OF KINGS', logo: '/img/juegos/honorofking.png', validaId: false },
+    monsterhunteroutlanders: { nombre: 'Monster Hunter Outlanders', zona: 'MONSTER HUNTER OUTLANDERS', logo: '/img/juegos/monsterhunteroutlanders.png', validaId: false },
+    farlight: { nombre: 'Farlight 84', zona: 'FARLIGHT 84', logo: '/img/juegos/farlight.png', validaId: false },
+    marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', logo: '/img/juegos/marvelrivals.png', validaId: false },
+    lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', logo: '/img/juegos/lordsmobile.png', validaId: false },
   };
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];
@@ -27,6 +27,8 @@
   const botonComprar = $('comprar');
   const idInput = $('idJugador');
   const idWrap = $('grupoId');
+  const idSection = $('accountSection');
+  const idStatus = $('idStatus');
   const avisoId = $('avisoId');
   const aceptoId = $('confirmoIdCheck');
   const aceptoIdWrap = $('confirmoId');
@@ -39,6 +41,7 @@
   let compraTerminada = false;
   let complementoPendiente = '';
   let validacion = null;
+  let idConfirmado = false;
 
   const nombre = $('nombreJuego');
   const titulo = $('tituloJuego');
@@ -53,7 +56,7 @@
     : juego === 'pubgmobile'
       ? 'UC, WOW Coins y pases para tu cuenta.'
       : 'Elige tu paquete y recibe la recarga en tu cuenta.';
-  arte.style.backgroundImage = `linear-gradient(90deg, var(--bg-deep), transparent 70%), url("${config.arte}")`;
+  arte.style.backgroundImage = 'radial-gradient(ellipse at center, rgba(var(--game-rgb), 0.1), transparent 75%)';
   logo.src = config.logo;
   logo.alt = `${config.nombre} — Level Up`;
 
@@ -63,11 +66,26 @@
   }
 
   function actualizarPaso(paso) {
-    const orden = ['paquete', 'pago', 'confirmar'];
+    const orden = ['id', 'paquete', 'pago', 'confirmar'];
+    const necesitaId = seleccionado
+      ? seleccionado.requiereId === true
+      : catalogoBase.some((item) => item.requiereId === true);
+    const actual = necesitaId && !idConfirmado
+      ? 'id'
+      : !seleccionado
+        ? 'paquete'
+        : paso === 'confirmar'
+          ? 'confirmar'
+          : 'pago';
+    const indiceActual = orden.indexOf(actual);
     document.querySelectorAll('#stepper .stepper-item').forEach((item, index) => {
-      item.classList.toggle('active', orden[index] === paso);
-      item.classList.toggle('done', orden.indexOf(paso) > index);
+      const indice = orden.indexOf(item.dataset.step);
+      item.classList.toggle('active', indice === indiceActual);
+      item.classList.toggle('done', indice < indiceActual);
     });
+    document.getElementById('stepTitleId')?.classList.toggle('done', !necesitaId || idConfirmado);
+    document.getElementById('stepTitlePaquete')?.classList.toggle('done', Boolean(seleccionado));
+    document.getElementById('stepTitlePago')?.classList.toggle('done', paso === 'confirmar');
   }
 
   function actualizarSticky() {
@@ -75,12 +93,40 @@
     const value = $('stickyCtaValue');
     const button = $('stickyCtaBtn');
     if (!label || !value || !button) return;
-    label.textContent = seleccionado ? 'Paquete seleccionado' : 'Paso 1 de 3';
-    value.textContent = seleccionado
-      ? `${nombreVisible(seleccionado.producto)} · ${moneda(parsearPrecio(seleccionado.precio))}`
-      : 'Selecciona tu paquete';
-    button.textContent = seleccionado ? 'IR A PAGAR' : 'EMPEZAR';
+    const necesitaId = seleccionado
+      ? seleccionado.requiereId === true
+      : catalogoBase.some((item) => item.requiereId === true);
+    if (necesitaId && !idConfirmado) {
+      label.textContent = 'Paso 1 de 4';
+      value.textContent = 'Confirma tu ID de jugador';
+      button.textContent = 'CONFIRMAR ID';
+    } else if (!seleccionado) {
+      label.textContent = 'Paso 2 de 4';
+      value.textContent = 'Selecciona tu paquete';
+      button.textContent = 'VER PAQUETES';
+    } else {
+      const referenciaLista = $('referencia').value.replace(/\D/g, '').length === 5;
+      label.textContent = referenciaLista ? 'Listo para confirmar' : 'Paso 3 de 4 · Tu pedido';
+      value.textContent = `${nombreVisible(seleccionado.producto)} · ${moneda(parsearPrecio(seleccionado.precio))}`;
+      button.textContent = referenciaLista ? 'CONFIRMAR' : 'IR A PAGAR';
+    }
     button.disabled = cargando;
+  }
+
+  function actualizarDatosCuenta(lista = catalogoBase) {
+    const tienePaquetesConId = lista.some((item) => item.requiereId === true);
+    idSection.hidden = !tienePaquetesConId;
+    idWrap.hidden = !tienePaquetesConId;
+    $('verificarId').hidden = !tienePaquetesConId;
+    aceptoIdWrap.hidden = !tienePaquetesConId || config.validaId;
+    avisoId.hidden = !tienePaquetesConId || config.validaId;
+    $('verificarId').textContent = config.validaId ? 'VERIFICAR ID' : 'CONFIRMAR ID';
+    idInput.placeholder = `Escribe tu ID de ${config.nombre}`;
+    $('confirmoIdTexto').textContent = `Confirmo que el ID de ${config.nombre} está escrito correctamente.`;
+  }
+
+  function actualizarBotonPaso() {
+    validarEstado();
   }
 
   function urlFoto(item) {
@@ -90,37 +136,88 @@
   function render(lista) {
     if (!Array.isArray(lista) || !lista.length) {
       tarjeta.replaceChildren();
+      actualizarDatosCuenta([]);
       mostrar('No hay paquetes publicados con stock en este momento.', 'error');
       return;
     }
     tarjeta.replaceChildren();
+    actualizarDatosCuenta(catalogoBase);
+    const grupos = new Map();
     lista.forEach((item) => {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'paquete product-card glass';
-      card.dataset.paquete = item.producto;
-      card.setAttribute('aria-pressed', String(seleccionado?.producto === item.producto));
-      const img = document.createElement('img');
-      img.src = urlFoto(item);
-      img.alt = '';
-      img.loading = 'lazy';
-      img.onerror = () => { img.src = config.logo; };
-      const detalle = document.createElement('span');
-      detalle.className = 'paquete-detalle';
-      const label = document.createElement('strong');
-      label.textContent = nombreVisible(item.producto);
-      const region = document.createElement('small');
-      region.textContent = item.entregaCodigo
-        ? 'Código digital'
-        : (item.region ? `Recarga · ${item.region}` : 'Recarga directa');
-      const precio = document.createElement('span');
-      precio.className = 'precio price-text';
-      precio.textContent = moneda(parsearPrecio(item.precio));
-      detalle.append(label, region, precio);
-      card.append(img, detalle);
-      card.addEventListener('click', () => elegir(item));
-      tarjeta.append(card);
+      const region = String(item.region || 'GLOBAL').trim().toUpperCase();
+      const entrega = item.entregaCodigo ? 'Código digital' : 'Recarga directa';
+      const clave = `${entrega}|${region}`;
+      if (!grupos.has(clave)) grupos.set(clave, { region, entrega, items: [] });
+      grupos.get(clave).items.push(item);
     });
+
+    [...grupos.values()].forEach((grupo, indice) => {
+      const detalle = document.createElement('details');
+      detalle.className = 'grupo-paquetes';
+      detalle.open = indice === 0 || grupo.items.some((item) => item.producto === seleccionado?.producto);
+      const cabecera = document.createElement('summary');
+      cabecera.className = 'grupo-cabecera';
+      const icono = document.createElement('span');
+      icono.className = 'grupo-icono';
+      const logoGrupo = document.createElement('img');
+      logoGrupo.src = config.logo;
+      logoGrupo.alt = '';
+      logoGrupo.loading = 'lazy';
+      icono.append(logoGrupo);
+      const textos = document.createElement('span');
+      textos.className = 'grupo-textos';
+      const tituloGrupo = document.createElement('span');
+      tituloGrupo.className = 'grupo-titulo';
+      tituloGrupo.textContent = `${grupo.entrega} · ${grupo.region}`;
+      const detalleGrupo = document.createElement('span');
+      detalleGrupo.className = 'grupo-detalle';
+      const minimo = Math.min(...grupo.items.map((item) => parsearPrecio(item.precio)));
+      detalleGrupo.textContent = `${grupo.items.length} ${grupo.items.length === 1 ? 'opción' : 'opciones'} · desde ${moneda(minimo)}`;
+      textos.append(tituloGrupo, detalleGrupo);
+      const flecha = document.createElement('span');
+      flecha.className = 'grupo-flecha';
+      flecha.setAttribute('aria-hidden', 'true');
+      flecha.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      cabecera.append(icono, textos, flecha);
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'grupo-cuerpo';
+      const grid = document.createElement('div');
+      grid.className = 'catalog-grid';
+
+      grupo.items.forEach((item) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'paquete product-card glass';
+        card.dataset.paquete = item.producto;
+        card.setAttribute('aria-pressed', String(seleccionado?.producto === item.producto));
+        const img = document.createElement('img');
+        img.src = urlFoto(item);
+        img.alt = '';
+        img.loading = 'lazy';
+        img.onerror = () => { img.src = config.logo; };
+        const detallePaquete = document.createElement('span');
+        detallePaquete.className = 'paquete-detalle';
+        const label = document.createElement('strong');
+        label.textContent = nombreVisible(item.producto);
+        const tipo = document.createElement('small');
+        tipo.textContent = item.entregaCodigo
+          ? 'Código para canjear'
+          : (item.region ? `Recarga · ${item.region}` : 'Recarga directa');
+        const precio = document.createElement('span');
+        precio.className = 'precio';
+        precio.textContent = moneda(parsearPrecio(item.precio));
+        detallePaquete.append(label, tipo, precio);
+        card.append(img, detallePaquete);
+        card.addEventListener('click', () => elegir(item));
+        grid.append(card);
+      });
+
+      cuerpo.append(grid);
+      detalle.append(cabecera, cuerpo);
+      tarjeta.append(detalle);
+    });
+
+    window.catalogoGlobal = lista;
     const recuperado = lista.find((p) => p.producto === seleccionado?.producto);
     if (recuperado) elegido(recuperado);
   }
@@ -144,19 +241,21 @@
     seleccionado = item;
     $('resumenPaquete').textContent = nombreVisible(item.producto);
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
+    $('montoPagar').textContent = moneda(parsearPrecio(item.precio));
     $('seccionPago').hidden = false;
     const necesitaId = item.requiereId === true;
+    idSection.hidden = !necesitaId;
     idWrap.hidden = !necesitaId;
-    $('verificarId').hidden = !necesitaId || !config.validaId;
+    $('verificarId').hidden = !necesitaId;
     aceptoIdWrap.hidden = !necesitaId || config.validaId;
-    $('confirmoIdTexto').textContent = `Entiendo que no podemos confirmar si existe este ID de ${config.nombre}. Lo revisaré antes de pagar.`;
     avisoId.hidden = !necesitaId || config.validaId;
     $('avisoCodigo').hidden = necesitaId;
     if (!necesitaId) {
-      idInput.value = '';
-      validacion = { valid: true, verificado: true };
-    } else {
       validacion = null;
+      idConfirmado = true;
+    } else {
+      idConfirmado = Boolean(validacion?.valid && validacion?.verificado);
+      if (!idConfirmado) validacion = null;
     }
     $('notaValidacion').textContent = necesitaId
       ? (config.validaId ? 'Comprobaremos el ID antes de tomar tu pago.' : 'La recarga se enviará al ID que escribas; revisa bien los números antes de pagar.')
@@ -168,10 +267,11 @@
   }
 
   function validarEstado() {
-    const hayId = !seleccionado?.requiereId || Boolean(idInput.value.trim());
-    const avisoConfirmado = !seleccionado?.requiereId || config.validaId || aceptoId.checked;
-    const validado = !config.validaId || !seleccionado?.requiereId || validacion?.verificado === true && validacion.valid === true;
-    botonComprar.disabled = cargando || compraTerminada || !seleccionado || !hayId || !avisoConfirmado || !validado;
+    const necesitaId = seleccionado?.requiereId === true;
+    const hayId = !necesitaId || Boolean(idInput.value.trim());
+    const confirmado = !necesitaId || idConfirmado;
+    botonComprar.disabled = cargando || compraTerminada || !seleccionado || !hayId || !confirmado;
+    actualizarPaso(cargando ? 'confirmar' : 'pago');
     actualizarSticky();
   }
 
@@ -182,23 +282,44 @@
       const data = await res.json();
       if (!res.ok || data.status !== 'success') throw new Error(data.message || 'No se pudieron leer los precios.');
       catalogoBase = data.catalogo;
+      actualizarDatosCuenta(catalogoBase);
       render(data.catalogo);
       if (data.catalogo.length) mostrar('');
+      actualizarPaso('paquete');
+      actualizarSticky();
     } catch (e) {
       mostrar(e.message || 'No se pudieron cargar los paquetes. Intenta de nuevo.', 'error');
     }
   }
 
   async function comprobarId() {
-    if (!seleccionado?.requiereId) return true;
+    const necesitaId = seleccionado
+      ? seleccionado.requiereId === true
+      : catalogoBase.some((item) => item.requiereId === true);
+    if (!necesitaId) return true;
     const id = idInput.value.trim();
     if (!/^[A-Za-z0-9._-]{3,40}$/.test(id)) {
-      mostrar('Escribe un ID de 3 a 40 letras o números.', 'error');
+      idConfirmado = false;
+      idStatus.textContent = 'Escribe un ID de 3 a 40 letras o números.';
+      idStatus.className = 'id-status error';
+      actualizarBotonPaso();
       return false;
     }
     if (!config.validaId) {
-      mostrar('No podemos confirmar si este ID existe. Revisa que esté bien escrito y confirma para continuar.', 'warning');
-      return aceptoId.checked;
+      if (!aceptoId.checked) {
+        idConfirmado = false;
+        idStatus.textContent = 'Confirma que el ID está escrito correctamente antes de continuar.';
+        idStatus.className = 'id-status warning';
+        actualizarBotonPaso();
+        return false;
+      }
+      idConfirmado = true;
+      validacion = { valid: true, verificado: true };
+      idStatus.textContent = `ID confirmado: ${id}`;
+      idStatus.className = 'id-status ok';
+      actualizarBotonPaso();
+      window.Fidelidad?.consultar({ id });
+      return true;
     }
     const boton = $('verificarId');
     boton.disabled = true;
@@ -210,24 +331,35 @@
       const data = await res.json();
       validacion = data;
       if (data.verificado && data.valid) {
-        mostrar(data.player_name ? `ID confirmado: ${data.player_name}` : 'ID confirmado.', 'ok');
-        window.Fidelidad?.consultar({});
+        idConfirmado = true;
+        idStatus.textContent = data.player_name ? `ID confirmado: ${data.player_name}` : 'ID confirmado.';
+        idStatus.className = 'id-status ok';
+        actualizarBotonPaso();
+        window.Fidelidad?.consultar({ id });
         return true;
       }
+      idConfirmado = false;
       if (data.verificado && !data.valid) {
-        mostrar(data.message || 'No encontramos esta cuenta. Corrige el ID antes de pagar.', 'error');
+        idStatus.textContent = data.message || 'No encontramos esta cuenta. Corrige el ID antes de continuar.';
+        idStatus.className = 'id-status error';
+        actualizarBotonPaso();
         return false;
       }
       validacion = null;
-      mostrar('No pudimos verificar el ID. No continúes hasta poder confirmarlo.', 'warning');
+      idStatus.textContent = 'No pudimos verificar el ID. Intenta de nuevo antes de continuar.';
+      idStatus.className = 'id-status warning';
+      actualizarBotonPaso();
       return false;
     } catch {
       validacion = null;
-      mostrar('No pudimos conectar con el validador. Intenta de nuevo.', 'error');
+      idConfirmado = false;
+      idStatus.textContent = 'No pudimos conectar con el validador. Intenta de nuevo.';
+      idStatus.className = 'id-status error';
+      actualizarBotonPaso();
       return false;
     } finally {
       boton.disabled = false;
-      boton.textContent = 'VERIFICAR ID';
+      boton.textContent = config.validaId ? 'VERIFICAR ID' : 'CONFIRMAR ID';
       validarEstado();
     }
   }
@@ -303,6 +435,7 @@
         return;
       }
       if (data.status === 'success' && data.code) {
+        guardarRecargaLocal(data, referencia);
         compraTerminada = true;
         complementoPendiente = '';
         $('codigoDigital').textContent = data.code;
@@ -313,6 +446,7 @@
         return;
       }
       if (data.status === 'success' || data.pendiente || data.solicitudPago) {
+        guardarRecargaLocal(data, referencia);
         compraTerminada = true;
         complementoPendiente = '';
         $('resultadoTitulo').textContent = data.solicitudPago ? 'Pedido recibido' : 'Pedido en proceso';
@@ -330,23 +464,74 @@
     }
   }
 
+  function guardarRecargaLocal(data, referencia) {
+    const estadoRecarga = data.solicitudPago
+      ? 'pendiente'
+      : data.pendiente || data.entrega === 'en_camino'
+        ? 'en_proceso'
+        : 'completado';
+    window.MisRecargas?.guardar({
+      paquete: seleccionado.producto,
+      cuenta: seleccionado.requiereId ? idInput.value.trim() : '',
+      idJugador: seleccionado.requiereId ? idInput.value.trim() : '',
+      precio: parsearPrecio(seleccionado.precio),
+      referencia,
+      codigo: data.code || '',
+      idPedido: data.idPedido || '',
+      estado: estadoRecarga,
+      repetible: false,
+    });
+  }
+
   idInput.addEventListener('input', () => {
+    validacion = null;
+    idConfirmado = false;
+    idStatus.textContent = '';
+    idStatus.className = 'id-status';
+    validarEstado();
+  });
+  aceptoId.addEventListener('change', () => {
+    idConfirmado = false;
     validacion = null;
     validarEstado();
   });
-  aceptoId.addEventListener('change', validarEstado);
   $('verificarId').addEventListener('click', comprobarId);
   botonComprar.addEventListener('click', () => comprar());
   $('stickyCtaBtn').addEventListener('click', () => {
+    const necesitaId = seleccionado
+      ? seleccionado.requiereId === true
+      : catalogoBase.some((item) => item.requiereId === true);
+    if (necesitaId && !idConfirmado) {
+      idSection.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      idInput.focus({ preventScroll: true });
+      return;
+    }
     if (!seleccionado) {
       tarjeta.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
       return;
     }
+    if ($('referencia').value.replace(/\D/g, '').length === 5) {
+      botonComprar.click();
+      return;
+    }
     $('seccionPago').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'start' });
-    if (seleccionado.requiereId && !idInput.value.trim()) idInput.focus();
-    else if (config.validaId && seleccionado.requiereId && !validacion?.verificado) $('verificarId').focus();
-    else if (seleccionado.requiereId && !config.validaId && !aceptoId.checked) aceptoId.focus();
-    else $('referencia').focus();
+    $('referencia').focus({ preventScroll: true });
+  });
+  file.addEventListener('change', () => {
+    const archivo = file.files?.[0];
+    if (!archivo) {
+      $('uploadPreview').hidden = true;
+      $('uploadDrop').hidden = false;
+      return;
+    }
+    $('uploadPreviewName').textContent = archivo.name;
+    $('uploadPreview').hidden = false;
+    $('uploadDrop').hidden = true;
+  });
+  $('referencia').addEventListener('input', () => {
+    $('referencia').value = $('referencia').value.replace(/\D/g, '').slice(0, 5);
+    actualizarPaso('pago');
+    actualizarSticky();
   });
   $('copiarCodigo').addEventListener('click', async () => {
     try {
@@ -398,5 +583,6 @@
     }
   });
 
+  window.MisRecargas?.iniciar({ juego, nombreJuego: config.nombre });
   cargarPrecios();
 })();
