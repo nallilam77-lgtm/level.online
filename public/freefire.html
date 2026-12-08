@@ -435,6 +435,17 @@
 
     .success-theme { border-color: var(--success) !important; background: rgba(0, 204, 102, 0.05) !important; box-shadow: 0 0 40px rgba(0, 204, 102, 0.15) !important; }
     .success-theme .modal-titulo { color: var(--success) !important; }
+    .nota-exito-evo {
+      margin: 8px 0 12px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--game-accent-2);
+      border-radius: 8px;
+      background: rgba(var(--game-accent-rgb), 0.08);
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.45;
+      text-align: left;
+    }
 
     .modal-botones { display: flex; gap: 8px; margin-top: 12px; }
     .btn-revisar, .btn-confirmar { flex: 1; padding: 12px; min-height: 44px; border-radius: 10px; font-weight: 800; cursor: pointer; border: none; font-size: 12px; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); text-transform: uppercase; font-family: 'Montserrat', sans-serif; }
@@ -731,7 +742,8 @@
     <div class="modal-content success-theme">
       <div style="font-size: 50px; margin-bottom: 8px; animation: floating 3s infinite;">✅</div>
       <h2 class="modal-titulo" style="font-size: 20px;">¡BOOYAH! RECARGA EXITOSA</h2>
-      <p style="color: var(--text-main); font-size: 13px; margin-top: 8px;">Tu pedido ha sido procesado y los diamantes ya están en tu cuenta.</p>
+      <p id="textoExitoRecarga" style="color: var(--text-main); font-size: 13px; margin-top: 8px;">Tu pedido ha sido procesado y los diamantes ya están en tu cuenta.</p>
+      <p id="notaExitoEvo" class="nota-exito-evo" aria-live="polite" hidden>Los fragmentos para evolutivas a veces se acreditan rápido y otras veces pueden tardar un poco más en aparecer. Revisa tu cuenta dentro del juego.</p>
       <div class="tx-caja success" id="codigoTxnExito">TXN-XXXXXX</div>
       <button type="button" class="btn-comprobante" data-comprobante-ultimo><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>GUARDAR COMPROBANTE</button>
       <button type="button" class="btn-confirmar" style="background: var(--game-gradient); margin-top: 10px; margin-bottom: 12px; width: 100%; box-shadow: 0 0 20px rgba(var(--game-accent-2-rgb), 0.4); font-size: 14px;" onclick="abrirRuletaAutomatica()">🎁 IR A LA RULETA DE LA SUERTE</button>
@@ -1782,6 +1794,12 @@
           setTimeout(() => {
             document.getElementById('pantallaProcesando').style.display = 'none';
             document.getElementById('codigoTxnExito').textContent = globalTxnCode;
+            const fragmentosEvo = paqueteSeleccionado?.seccion === 'evo'
+              && !/caja/i.test(String(paqueteSeleccionado.diamantes || ''));
+            document.getElementById('textoExitoRecarga').textContent = fragmentosEvo
+              ? 'Tu recarga se procesó correctamente.'
+              : 'Tu pedido ha sido procesado y los diamantes ya están en tu cuenta.';
+            document.getElementById('notaExitoEvo').hidden = !fragmentosEvo;
             window.WhatsappCliente?.notaExito();
             document.getElementById('modalExitosa').style.display = 'flex';
             isProcessing = false;

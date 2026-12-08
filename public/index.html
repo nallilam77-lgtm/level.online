@@ -460,8 +460,8 @@
     .btn-actualizar:hover { background: rgba(30, 144, 255, 0.3); color: #fff; }
 
     /* --- Grilla de Juegos --- */
-    .grid-container { 
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px;
+    .grid-container {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px;
       max-width: 550px; margin: 0 auto; padding: 0 16px 48px;
     }
 
@@ -600,7 +600,7 @@
     .whatsapp-float svg { width: 30px; height: 30px; fill: currentColor; }
 
     @media (min-width: 650px) {
-      .grid-container { grid-template-columns: repeat(3, 1fr); max-width: 800px; gap: 32px; padding-bottom: 64px; }
+      .grid-container { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1160px; gap: 24px; padding-bottom: 64px; }
       .card { height: 150px; }
       .tarjeta-giftcards { min-height: 132px; }
       .tarjeta-giftcards .gc-logo { width: 90px; height: 118px; }
@@ -807,21 +807,6 @@
           <div class="img-container"><img src="clashroyale.jpg?v=1" alt="Clash Royale" loading="lazy" onerror="this.remove()"></div>
           <h3>Clash Royale</h3>
         </a>
-        <!-- Gift Cards: tarjeta ancha con su logo (public/giftcard.webp) -->
-        <a href="#" class="card card--giftcards tarjeta-giftcards" onclick="interceptarJuego(event, 'giftcards.html')">
-          <div class="gc-logo"><img src="giftcard.webp?v=1" alt="Gift Cards" loading="lazy" decoding="async"></div>
-          <div class="gc-texto">
-            <span class="gc-marca">Google Play · Steam · PlayStation · Xbox · App Store · Disney</span>
-            <h3>Gift Cards</h3>
-          </div>
-        </a>
-      </div>
-    </div>
-
-    <!-- Tiendas que estuvieron ocultas mientras se comprobaban sus precios y stock en Supabase -->
-    <section class="animate-up delay-2" aria-labelledby="juegosAdicionalesTitulo">
-      <h2 class="categoria-titulo" id="juegosAdicionalesTitulo"><span>🎮</span> Más juegos disponibles</h2>
-      <div class="grid-container">
         <a href="#" class="card card--arenabreakout" onclick="interceptarJuego(event, 'arena-breakout.html')">
           <div class="img-container"><img src="arena%20breakout.jpg" alt="Arena Breakout" loading="lazy" decoding="async" onerror="this.remove()"></div>
           <h3>Arena Breakout</h3>
@@ -854,8 +839,16 @@
           <div class="img-container"><img src="Lords%20Mobile.jpg" alt="Lords Mobile" loading="lazy" decoding="async" onerror="this.remove()"></div>
           <h3>Lords Mobile</h3>
         </a>
+        <!-- Gift Cards: tarjeta ancha con su logo (public/giftcard.webp) -->
+        <a href="#" class="card card--giftcards tarjeta-giftcards" onclick="interceptarJuego(event, 'giftcards.html')">
+          <div class="gc-logo"><img src="giftcard.webp?v=1" alt="Gift Cards" loading="lazy" decoding="async"></div>
+          <div class="gc-texto">
+            <span class="gc-marca">Google Play · Steam · PlayStation · Xbox · App Store · Disney</span>
+            <h3>Gift Cards</h3>
+          </div>
+        </a>
       </div>
-    </section>
+    </div>
 
     <!-- MEJORES CLIENTES DEL DÍA Y DE LA SEMANA (js/ranking.js; oculta si Supabase no está activo) -->
     <section class="ranking animate-up delay-3" data-ranking hidden>
