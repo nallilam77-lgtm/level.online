@@ -20,6 +20,8 @@
 
   const $ = (id) => document.getElementById(id);
   const moneda = (n) => `${Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`;
+  const nombreVisible = (valor) => String(valor || '')
+    .replace(/^(?:C\?digo|Código)\s+(?:\?|·|[-–])\s*(\d+)\s+TOKENS$/i, 'Código · $1 Tokens');
   const tarjeta = $('productos');
   const estado = $('estado');
   const botonComprar = $('comprar');
@@ -75,7 +77,7 @@
     if (!label || !value || !button) return;
     label.textContent = seleccionado ? 'Paquete seleccionado' : 'Paso 1 de 3';
     value.textContent = seleccionado
-      ? `${seleccionado.producto} · ${moneda(parsearPrecio(seleccionado.precio))}`
+      ? `${nombreVisible(seleccionado.producto)} · ${moneda(parsearPrecio(seleccionado.precio))}`
       : 'Selecciona tu paquete';
     button.textContent = seleccionado ? 'IR A PAGAR' : 'EMPEZAR';
     button.disabled = cargando;
@@ -106,7 +108,7 @@
       const detalle = document.createElement('span');
       detalle.className = 'paquete-detalle';
       const label = document.createElement('strong');
-      label.textContent = item.producto;
+      label.textContent = nombreVisible(item.producto);
       const region = document.createElement('small');
       region.textContent = item.entregaCodigo
         ? 'Código digital'
@@ -140,7 +142,7 @@
 
   function elegido(item) {
     seleccionado = item;
-    $('resumenPaquete').textContent = item.producto;
+    $('resumenPaquete').textContent = nombreVisible(item.producto);
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
     $('seccionPago').hidden = false;
     const necesitaId = item.requiereId === true;
