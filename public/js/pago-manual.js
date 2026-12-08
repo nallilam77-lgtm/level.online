@@ -1,5 +1,5 @@
 // =========================================================================
-// PAGO VERIFICADO A MANO (las 7 tiendas). Cuando la notificación del banco no llegó ("Revisar pagos",
+// PAGO VERIFICADO A MANO (las 8 tiendas activas). Cuando la notificación del banco no llegó ("Revisar pagos",
 // api/_lib/pagos-manual.js), /api/recargar responde con { solicitudPago: <id> } en vez de "referencia no
 // encontrada": el pedido ya quedó guardado ("Verificando pago") y, cuando el administrador suelte el pago,
 // la recarga la hace el servidor solo.
@@ -15,9 +15,13 @@
 (function () {
   const fetchOriginal = window.fetch.bind(window);
   const CSS = '/css/pago-manual.css?v=4';
+  const CSS_AYUDA = '/css/tienda-ayuda.css?v=1';
   const CADA_MS = 8000;
   const WHATSAPP = 'https://wa.me/584228887089?text=';
   const SVG = 'http://www.w3.org/2000/svg';
+  const RUTA = location.pathname.split('/').pop().toLowerCase();
+  const ES_MANUAL = ['fcmobile.html', 'codmobile.html', 'clashroyale.html'].includes(RUTA);
+  const ES_GIFT_CARD = RUTA === 'giftcards.html';
   // Iconos dibujados (nada de emojis como icono principal: .claude/UI_RULES.md)
   const ICONOS = {
     reloj: 'M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
@@ -48,12 +52,127 @@
     document.head.appendChild(l);
   }
 
+  function cargarCssAyuda() {
+    if (document.querySelector('link[data-tienda-ayuda]')) return;
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = CSS_AYUDA; l.dataset.tiendaAyuda = '';
+    document.head.appendChild(l);
+  }
+
   const crear = (tag, clase, texto) => {
     const e = document.createElement(tag);
     if (clase) e.className = clase;
     if (texto !== undefined) e.textContent = texto;
     return e;
   };
+
+  function enlaceSoporte(texto, mensaje, clase = '') {
+    const a = crear('a', clase, texto);
+    a.href = WHATSAPP + encodeURIComponent(mensaje);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  function insertarAtajos() {
+    const hero = document.querySelector('.juego-hero, .ml-hero');
+    if (!hero || document.querySelector('.tienda-ayuda-atajos')) return;
+
+    const nav = crear('nav', 'tienda-ayuda-atajos');
+    nav.setAttribute('aria-label', 'Seguimiento y soporte');
+    const seguimiento = crear('a', 'tienda-ayuda-atajo tienda-ayuda-atajo--principal', 'Consultar mi pedido');
+    const consultaPorId = !ES_MANUAL && !ES_GIFT_CARD;
+    seguimiento.href = consultaPorId
+      ? '/index.html#consulta'
+      : WHATSAPP + encodeURIComponent('Hola Level Up, no encuentro mi pedido en este teléfono y necesito ayuda con su seguimiento.');
+    if (!consultaPorId) {
+      seguimiento.target = '_blank';
+      seguimiento.rel = 'noopener noreferrer';
+    }
+    seguimiento.addEventListener('click', (evento) => {
+      const panel = document.getElementById('misRecargas');
+      if (!panel) return;
+      evento.preventDefault();
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    nav.append(
+      seguimiento,
+      enlaceSoporte('Hablar con soporte', 'Hola Level Up, necesito ayuda con mi pedido.', 'tienda-ayuda-atajo'),
+    );
+    hero.after(nav);
+  }
+
+  function insertarAvisoPago() {
+    const checkout = document.getElementById('checkoutSection');
+    if (!checkout || checkout.querySelector('.tienda-aviso-corte')) return;
+
+    const aviso = crear('aside', 'tienda-aviso-corte');
+    aviso.setAttribute('role', 'note');
+    const titulo = crear('strong', '', 'Antes de pagar');
+    const detalle = crear('p', '', 'Solo podemos validar pagos cuya notificación recibimos hoy, en hora de Venezuela. Esa hora puede diferir de la fecha que muestra tu banco.');
+    const ayuda = crear('p', '', 'Si pagaste otro día o el pago no aparece, no pagues otra vez; contáctanos primero.');
+    const links = crear('div', 'tienda-aviso-corte__acciones');
+    links.append(
+      enlaceSoporte('Contactar soporte', 'Hola Level Up, necesito revisar un pago. No voy a volver a pagar hasta confirmar el anterior.', 'tienda-ayuda-enlace tienda-ayuda-enlace--soporte'),
+      crear('span', 'tienda-aviso-corte__copiar', 'Puedes copiar el monto y los datos bancarios con los botones de esta pantalla.'),
+    );
+    aviso.append(titulo, detalle, ayuda, links);
+    const tituloPago = checkout.querySelector('#stepTitlePago');
+    if (tituloPago) tituloPago.after(aviso);
+    else checkout.prepend(aviso);
+  }
+
+  function insertarPreguntas() {
+    const tarjeta = document.querySelector('.main-card');
+    if (!tarjeta || document.querySelector('.tienda-ayuda-faq')) return;
+
+    const faq = crear('section', 'tienda-ayuda-faq');
+    faq.setAttribute('aria-labelledby', 'tiendaAyudaTitulo');
+    const titulo = crear('h2', '', 'Dudas rápidas');
+    titulo.id = 'tiendaAyudaTitulo';
+    const preguntas = [
+      [
+        '¿Cuánto tarda en llegar?',
+        ES_MANUAL
+          ? 'Estas recargas las hace nuestro equipo. Puedes revisar el estado en “Mis recargas” y también te avisaremos por WhatsApp.'
+          : ES_GIFT_CARD
+            ? 'El código suele estar listo en unos minutos. Si el proveedor tarda, el estado queda disponible en “Mis recargas” o en tu perfil.'
+            : 'Al confirmar el pago, la recarga suele procesarse en unos minutos. Si tarda, revisa “Mis recargas” o el estado de tu pedido.',
+      ],
+      [
+        '¿Qué hago si mi pago aparece pendiente?',
+        'La tienda usa la hora en que recibió la notificación de pago, no necesariamente la fecha del banco. No pagues de nuevo: contacta soporte con tu comprobante y los últimos 5 dígitos de la referencia.',
+      ],
+      [
+        '¿Puedo corregir mi ID o usuario?',
+        'Revísalo antes de enviar el pedido. Si ya lo enviaste, escríbenos cuanto antes con el comprobante y los datos del pedido; algunos juegos no permiten corregirlo después.',
+      ],
+      [
+        '¿Dónde consulto o reclamo mi pedido?',
+        ES_MANUAL || ES_GIFT_CARD
+          ? 'Revisa “Mis recargas” en este teléfono o tu perfil. Si no aparece, contacta soporte por WhatsApp con el comprobante; no envíes contraseñas por el chat.'
+          : 'Revisa “Mis recargas”, tu perfil o “Consulta tus últimas recargas” en el inicio con el ID o usuario del juego. Si no aparece, contáctanos por WhatsApp.',
+      ],
+    ];
+    for (const [pregunta, respuesta] of preguntas) {
+      const item = document.createElement('details');
+      const resumen = crear('summary', '', pregunta);
+      item.append(resumen, crear('p', '', respuesta));
+      faq.append(item);
+    }
+    tarjeta.after(faq);
+  }
+
+  function prepararAyudaTienda() {
+    cargarCssAyuda();
+    insertarAtajos();
+    insertarAvisoPago();
+    insertarPreguntas();
+  }
+
+  prepararAyudaTienda();
+
   function icono(nombre, clase) {
     const s = document.createElementNS(SVG, 'svg');
     s.setAttribute('viewBox', '0 0 24 24');

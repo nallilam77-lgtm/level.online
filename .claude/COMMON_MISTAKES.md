@@ -299,3 +299,5 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 ## 23. El checkout solo acepta pagos del día (hora de Venezuela)
 
 **Regla**: `pagos_solo_hoy.sql` filtra por `pagos.recibido` desde las 00:00 de Caracas; el mismo límite rige para `pagos_tomar`, cambios que aparten pagos, parciales, Recarga rápida y soltado automático. También bloquea aprobar solicitudes creadas otro día (las anteriores se pueden rechazar o atender por soporte). La limpieza deja intactos los pagos históricos con monto cero. `recibido` es cuándo MacroDroid/Supabase recibió el aviso, NO la fecha real del banco. Si la notificación llega al día siguiente, hace falta que MacroDroid envíe una fecha bancaria verificada para distinguirla.
+
+**Aviso al cliente**: el texto del corte, el acceso a seguimiento y las FAQ viven en `public/js/pago-manual.js` + `public/css/tienda-ayuda.css`. Mantener el aviso exacto: se mide la hora en que llegó la notificación a Level Up, no la hora bancaria.

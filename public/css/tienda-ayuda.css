@@ -1,0 +1,147 @@
+/* Seguimiento, aviso de pagos y dudas frecuentes en las tiendas activas.
+   Usa los colores y el acento definidos por cada juego en su :root. */
+.tienda-ayuda-atajos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 16px;
+}
+.tienda-ayuda-atajo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-main);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.tienda-ayuda-atajo--principal {
+  border-color: var(--game-accent);
+  background: var(--game-gradient);
+  color: var(--on-game-cta, var(--on-cta, var(--bg-base)));
+}
+.tienda-ayuda-atajo:hover,
+.tienda-ayuda-atajo:focus-visible {
+  border-color: var(--game-accent);
+  box-shadow: var(--shadow-glow);
+}
+.tienda-ayuda-atajo:focus-visible,
+.tienda-ayuda-enlace:focus-visible {
+  outline: 2px solid var(--game-text, var(--accent-cyan));
+  outline-offset: 2px;
+}
+
+.tienda-aviso-corte {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid rgba(var(--game-accent-rgb), 0.32);
+  border-left: 3px solid var(--game-accent);
+  border-radius: 12px;
+  background: rgba(var(--game-accent-rgb), 0.07);
+  color: var(--text-main);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tienda-aviso-corte strong {
+  color: var(--game-text, var(--accent-cyan));
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+}
+.tienda-aviso-corte p { margin: 0; }
+.tienda-aviso-corte__acciones {
+  display: grid;
+  gap: 7px;
+}
+.tienda-ayuda-enlace {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  color: var(--game-text, var(--accent-cyan));
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.tienda-ayuda-enlace:hover { border-color: var(--game-accent); }
+.tienda-aviso-corte__copiar {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tienda-ayuda-faq {
+  display: grid;
+  gap: 10px;
+  width: min(480px, 100%);
+  margin: 0 auto 28px;
+  padding: 18px;
+  border: 1px solid var(--border-glass);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg), var(--shadow-glow);
+}
+.tienda-ayuda-faq h2 {
+  margin: 0 0 2px;
+  color: var(--game-text, var(--accent-cyan));
+  font-family: 'Montserrat', sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+}
+.tienda-ayuda-faq details {
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  background: var(--bg-deep);
+}
+.tienda-ayuda-faq summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.tienda-ayuda-faq summary::marker { color: var(--game-accent); }
+.tienda-ayuda-faq details[open] summary {
+  color: var(--game-text, var(--accent-cyan));
+}
+.tienda-ayuda-faq details p {
+  margin: 0;
+  padding: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ligero .tienda-ayuda-atajo,
+.ligero .tienda-ayuda-faq {
+  box-shadow: none;
+}
+.ligero .tienda-ayuda-atajo:hover { transform: none; }
+
+@media (max-width: 380px) {
+  .tienda-ayuda-atajos { grid-template-columns: 1fr; }
+  .tienda-ayuda-faq { padding: 14px; }
+}

@@ -395,6 +395,8 @@
       margin-bottom: 6px; text-align: center; text-transform: uppercase; font-weight: 900;
     }
     .consulta-subtitulo { text-align: center; color: var(--text-muted); font-size: 12px; margin-bottom: 16px; }
+    .consulta-ayuda { margin: 12px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; text-align: center; }
+    .consulta-ayuda a { color: var(--primary); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
     /* Barra de búsqueda: input y botón dentro de un mismo contenedor redondeado */
     .consulta-input-group {
       display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 6px 6px 6px 14px;
@@ -754,6 +756,7 @@
           <button type="button" class="btn-consultar" onclick="validarYConsultar()">Buscar</button>
         </div>
         <div id="resultadoOrdenes"></div>
+        <p class="consulta-ayuda">¿Tu pago sigue pendiente? <a href="https://wa.me/584228887089?text=Hola%20Level%20Up,%20necesito%20revisar%20un%20pago%20pendiente." target="_blank" rel="noopener noreferrer">Contacta soporte antes de volver a pagar</a>.</p>
       </div>
     </section>
 
