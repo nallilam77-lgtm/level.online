@@ -170,10 +170,11 @@ export async function conPreciosSupabase(juego, datos) {
     .map((f) => ({
       ...(deLaHoja.get(String(f.paquete).trim()) || {}),
       diamantes: f.paquete,
-      // La tienda compartida de juegos nuevos valida que el paquete sea de cantidad unitaria.
+      // La tienda compartida de juegos nuevos valida la cantidad y el stock antes de mostrarlo.
       cantidad: Number(f.cantidad) || 1,
+      en_stock: f.en_stock,
       precio: formatearVES(Number(f.precio)),
-      // Lo que se cobra (nunca va al navegador: sinProducto lo quita)
+      // Metadatos de compra; las tiendas actuales los quitan antes de responder al navegador.
       precioCobro: Number(f.precio_cobro) > 0 ? Number(f.precio_cobro) : Number(f.precio),
       // "2x<id>" = dos pedidos de ese producto (como la fila 3 de la hoja de Free Fire)
       producto: f.producto ? (f.cantidad > 1 ? `${f.cantidad}x${f.producto}` : f.producto) : '',

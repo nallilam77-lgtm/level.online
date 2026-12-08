@@ -49,7 +49,7 @@ const PINES_POR_REVISAR = { pinesNoUsados: ['los de la columna L ("pines asignad
 const PRODUCTO_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRODUCTOS_DEL_PAQUETE = /^(?:([2-9])x)?([0-9a-f-]{36})$/i;
 // Ni el product_id de Central One ni el precio de cobro interno van al navegador
-const sinProducto = ({ producto, precioCobro, cantidad, ...paquete }) => paquete;
+const sinProducto = ({ producto, precioCobro, cantidad, en_stock, ...paquete }) => paquete;
 // Lista de product_id a pedir para un paquete (vacía = no se puede pedir por la API)
 function productosDe(producto) {
   const partes = String(producto ?? '').trim().match(PRODUCTOS_DEL_PAQUETE);
