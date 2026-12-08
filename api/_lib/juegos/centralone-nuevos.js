@@ -134,22 +134,34 @@ async function filasDe(juego) {
 async function catalogoPublico(juego) {
   const filas = await filasDe(juego);
   const meta = await productosMeta(juego, filas);
-  return filas
-    .filter((f) => f.activo && (Number(f.precioCobro) > 0 || limpiarMontoVES(f.precio) > 0)
-      && f.en_stock && Number(f.cantidad) === 1 && PAQUETE_VALIDO.test(String(f.diamantes || ''))
-      && productoPublicado(juego, meta.get(f.producto)))
-    .map((f) => ({
+  const activos = filas.filter((f) => f.activo);
+  const conPrecio = activos.filter((f) => Number(f.precioCobro) > 0 || limpiarMontoVES(f.precio) > 0);
+  const conStock = conPrecio.filter((f) => f.en_stock);
+  const unitarios = conStock.filter((f) => Number(f.cantidad) === 1);
+  const nombresValidos = unitarios.filter((f) => PAQUETE_VALIDO.test(String(f.diamantes || '')));
+  const conMeta = nombresValidos.filter((f) => meta.has(f.producto));
+  const publicables = conMeta.filter((f) => productoPublicado(juego, meta.get(f.producto)));
+  if (!publicables.length) {
+    console.error(`⚠️ ${configDe(juego).nombre}: diagnóstico de catálogo vacío ${JSON.stringify({
+      filas: filas.length, activos: activos.length, conPrecio: conPrecio.length, conStock: conStock.length,
+      unitarios: unitarios.length, nombresValidos: nombresValidos.length, conMeta: conMeta.length, publicables: publicables.length,
+    })}`);
+  }
+  return publicables.map((f) => {
+    const producto = meta.get(f.producto);
+    return ({
       paquete: f.diamantes,
       producto: f.diamantes,
       precio: formatearVES(Number(f.precioCobro) > 0 ? Number(f.precioCobro) : limpiarMontoVES(f.precio)),
       ...(f.seccion && { seccion: f.seccion }),
-      requiereId: meta.get(f.producto)?.requires_target === true,
-      entregaCodigo: meta.get(f.producto)?.requires_target !== true,
-      region: String(meta.get(f.producto)?.region || ''),
-      ...(imagenDe(juego, meta.get(f.producto)?.name) && {
-        imagen: `/img/productos/${encodeURIComponent(configDe(juego).carpeta)}/${encodeURIComponent(imagenDe(juego, meta.get(f.producto)?.name))}`,
+      requiereId: producto?.requires_target === true,
+      entregaCodigo: producto?.requires_target !== true,
+      region: String(producto?.region || ''),
+      ...(imagenDe(juego, producto?.name) && {
+        imagen: `/img/productos/${encodeURIComponent(configDe(juego).carpeta)}/${encodeURIComponent(imagenDe(juego, producto?.name))}`,
       }),
-    }));
+    });
+  });
 }
 
 async function catalogoDestacado(juego) {
