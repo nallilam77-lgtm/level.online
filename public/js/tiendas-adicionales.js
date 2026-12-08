@@ -374,16 +374,25 @@
         $('bancoNombre').textContent = cuenta.banco;
         $('bancoTelefono').textContent = cuenta.telefono;
         $('bancoCedula').textContent = cuenta.cedula;
+        $('copiarDatosPago').disabled = false;
       });
     });
   }
-  $('copiarTelefono').addEventListener('click', async () => {
-    if (!pagoBanco?.telefono) return;
-    try { await navigator.clipboard.writeText(pagoBanco.telefono); mostrar('Teléfono copiado.', 'ok'); } catch { /* sin clipboard */ }
-  });
-  $('copiarCedula').addEventListener('click', async () => {
-    if (!pagoBanco?.cedula) return;
-    try { await navigator.clipboard.writeText(pagoBanco.cedula); mostrar('Cédula copiada.', 'ok'); } catch { /* sin clipboard */ }
+  $('copiarDatosPago').addEventListener('click', async (evento) => {
+    if (!pagoBanco || !seleccionado) return;
+    const boton = evento.currentTarget;
+    const textoOriginal = boton.textContent;
+    const monto = $('resumenPrecio').textContent.trim();
+    const todo = `Banco: ${pagoBanco.banco}\nTeléfono: ${pagoBanco.telefono}\nCédula: ${pagoBanco.cedula}\nMonto: ${monto}`;
+    try {
+      await navigator.clipboard.writeText(todo);
+      mostrar('Datos y monto copiados.', 'ok');
+      boton.textContent = '✓ Copiado';
+      boton.classList.add('copied');
+      setTimeout(() => { boton.textContent = textoOriginal; boton.classList.remove('copied'); }, 2500);
+    } catch {
+      mostrar('No se pudo copiar. Revisa los datos del Pago Móvil en pantalla.', 'warning');
+    }
   });
 
   cargarPrecios();

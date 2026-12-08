@@ -10,7 +10,7 @@
   <link rel="canonical" href="https://www.levelupstore.online/arena-breakout.html">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/tiendas-adicionales.css?v=1"><link rel="stylesheet" href="/css/pie-legal.css">
+  <link rel="stylesheet" href="/css/tiendas-adicionales.css?v=2"><link rel="stylesheet" href="/css/pie-legal.css">
   <link rel="stylesheet" href="/css/descuento.css"><link rel="stylesheet" href="/css/fidelidad.css?v=1"><link rel="stylesheet" href="/css/fichas-tienda.css?v=1">
   <link rel="stylesheet" href="/css/sesion.css?v=1"><link rel="stylesheet" href="/css/canal.css?v=1"><link rel="stylesheet" href="/css/soporte-chat.css?v=9">
   <script src="/js/mantenimiento.js?v=1" async></script><script src="/js/sesion.js?v=6" defer></script>
@@ -19,7 +19,7 @@
   <script src="/js/mis-recargas.js?v=2" defer></script><script src="/js/soporte-chat.js?v=9" defer></script>
   <script src="/js/whatsapp-cliente.js?v=2" defer></script><script src="/js/canal.js?v=2" defer></script>
   <script src="/js/version-nueva.js?v=2" defer></script><script src="/js/aviso-juego.js?v=2" data-juego="arenabreakout" defer></script>
-  <script src="/js/tiendas-adicionales.js?v=1" defer></script>
+  <script src="/js/tiendas-adicionales.js?v=2" defer></script>
   <style>:root{--game-accent:#c7a86c;--game-accent-rgb:199,168,108;--game-text:#e8c984;--game-rgb:199,168,108;--game-gradient:linear-gradient(135deg,#68502d,#d5b36c);--on-game:#0b1120;--on-game-cta:var(--on-game);--hero-overlay:rgba(11,17,32,.48)}</style>
 </head>
 <body class="pagina-juego" data-juego="arenabreakout">
@@ -40,7 +40,7 @@
             <label class="field" for="comprobante">Comprobante (opcional)<input class="input" id="comprobante" type="file" accept="image/*"></label><label class="field" for="telefono">WhatsApp (opcional, para pedidos pendientes)<input class="input" id="telefono" inputmode="tel" maxlength="20" placeholder="0414-1234567"></label>
           </div>
         </div>
-        <div class="checkout-card"><h2>Pago Móvil</h2><div class="bank-info" id="bancoInfo"><span>Cargando datos de pago…</span></div><div class="bank-row"><span>Banco</span><strong id="bancoNombre">—</strong></div><div class="bank-row"><span>Teléfono</span><strong id="bancoTelefono">—</strong><button id="copiarTelefono" type="button">Copiar</button></div><div class="bank-row"><span>Cédula</span><strong id="bancoCedula">—</strong><button id="copiarCedula" type="button">Copiar</button></div><p class="note">Paga el monto exacto que aparece en el paquete. No envíes el pago antes de elegirlo.</p><button class="btn-primary" id="comprar" type="button" disabled>CONFIRMAR RECARGA</button></div>
+        <div class="checkout-card"><h2>Pago Móvil</h2><div class="bank-info" id="bancoInfo"><span>Cargando datos de pago…</span></div><div class="bank-row"><span>Banco</span><strong id="bancoNombre">—</strong></div><div class="bank-row"><span>Teléfono</span><strong id="bancoTelefono">—</strong></div><div class="bank-row"><span>Cédula</span><strong id="bancoCedula">—</strong></div><button id="copiarDatosPago" class="btn-secondary btn-copy-all" type="button" disabled>Copiar datos y monto</button><p class="note">Paga el monto exacto que aparece en el paquete. No envíes el pago antes de elegirlo.</p><button class="btn-primary" id="comprar" type="button" disabled>CONFIRMAR RECARGA</button></div>
       </section>
       <section class="result" id="resultado" hidden><h2 id="resultadoTitulo">Pedido registrado</h2><div class="result-code" id="codigoDigital"></div><button class="btn-secondary" id="copiarCodigo" type="button">COPIAR CÓDIGO</button><p class="note">No vuelvas a pagar la misma referencia. Puedes consultar el estado desde el inicio o tu perfil.</p></section>
       <footer class="legal"><a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a><a href="/reembolsos.html">Reembolsos</a></footer>

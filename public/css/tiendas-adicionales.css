@@ -130,6 +130,9 @@ a { color: var(--game-text); }
   font-size: 14px;
 }
 .btn-primary:disabled, .btn-verify:disabled { opacity: 0.48; cursor: not-allowed; }
+.btn-copy-all { width: 100%; margin: 12px 0 4px; }
+.btn-copy-all:disabled { opacity: 0.48; cursor: not-allowed; }
+.btn-copy-all.copied { border-color: var(--game-accent); background: rgba(var(--game-rgb), 0.22); }
 .btn-secondary:hover, .btn-verify:hover, .btn-primary:not(:disabled):hover { filter: brightness(1.12); }
 .catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .paquete {
