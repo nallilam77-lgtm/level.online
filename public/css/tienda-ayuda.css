@@ -43,51 +43,6 @@
   outline-offset: 2px;
 }
 
-.tienda-aviso-corte {
-  display: grid;
-  gap: 7px;
-  margin: 0 0 12px;
-  padding: 12px;
-  border: 1px solid rgba(var(--game-accent-rgb), 0.32);
-  border-left: 3px solid var(--game-accent);
-  border-radius: 12px;
-  background: rgba(var(--game-accent-rgb), 0.07);
-  color: var(--text-main);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.tienda-aviso-corte strong {
-  color: var(--game-text, var(--accent-cyan));
-  font-family: 'Montserrat', sans-serif;
-  font-size: 12px;
-  font-weight: 900;
-}
-.tienda-aviso-corte p { margin: 0; }
-.tienda-aviso-corte__acciones {
-  display: grid;
-  gap: 7px;
-}
-.tienda-ayuda-enlace {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-glass);
-  border-radius: 10px;
-  color: var(--game-text, var(--accent-cyan));
-  font-family: 'Montserrat', sans-serif;
-  font-size: 11px;
-  font-weight: 800;
-  text-align: center;
-  text-decoration: none;
-}
-.tienda-ayuda-enlace:hover { border-color: var(--game-accent); }
-.tienda-aviso-corte__copiar {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
 .tienda-ayuda-faq {
   display: grid;
   gap: 10px;

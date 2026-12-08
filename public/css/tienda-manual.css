@@ -153,8 +153,6 @@ body.modal-abierto { overflow: hidden; }
 .bank-total-label { flex-basis: 100%; }
 .bank-total-label { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); }
 .bank-total-amount { font-family: 'Montserrat', sans-serif; font-size: 22px; font-weight: 900; color: var(--game-text); white-space: nowrap; }
-.btn-mini-copy { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border-campo); background: var(--bg-deep); color: var(--text-main); cursor: pointer; font-size: 14px; transition: border-color 0.2s; }
-.btn-mini-copy:hover, .btn-mini-copy.copied { border-color: var(--game-accent); }
 .btn-copy { min-height: 44px; border-radius: 12px; border: 1px solid var(--border-campo); background: var(--bg-deep); color: var(--text-main); font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; transition: border-color 0.25s, color 0.25s; }
 .btn-copy:hover { border-color: var(--game-accent); color: var(--game-text); }
 

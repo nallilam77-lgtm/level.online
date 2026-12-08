@@ -32,7 +32,7 @@
   <!-- Aviso que escribe el administrador (admin.html → Ajustes → Avisos en las tiendas) -->
   <script src="/js/aviso-juego.js?v=2" data-juego="fcmobile" defer></script>
   <!-- Pago verificado a mano: "Tu recarga está pendiente" y dónde ver el estado (admin.html → Revisar pagos) -->
-  <script src="/js/pago-manual.js?v=8" defer></script>
+  <script src="/js/pago-manual.js?v=9" defer></script>
   <!-- Código de descuento (compartido con las otras tiendas; antes de tienda-manual.js) -->
   <script src="/js/descuento.js?v=2" defer></script>
   <script src="/js/aviso-codigo.js?v=3" defer></script>
@@ -215,10 +215,9 @@
         <div class="bank-total">
           <span class="bank-total-label">Total a pagar</span>
           <span id="montoPagar" class="bank-total-amount">0,00 Bs</span>
-          <button type="button" class="btn-mini-copy" id="btnCopiarMonto" aria-label="Copiar monto">📋</button>
         </div>
       </div>
-      <button type="button" id="btnCopiarDatos" class="btn-copy">📋 Copiar todos los datos</button>
+      <button type="button" id="btnCopiarDatos" class="btn-copy">📋 Copiar datos y monto</button>
 
       <div class="seccion">
         <h2 class="step-title" id="stepTitleComprobante"><span class="step-num">3</span> Sube tu comprobante <span class="obligatorio">*</span></h2>

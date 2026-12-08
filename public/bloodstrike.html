@@ -58,7 +58,7 @@
   <!-- Aviso que escribe el administrador (admin.html → Ajustes → Avisos en las tiendas) -->
   <script src="/js/aviso-juego.js?v=2" data-juego="bloodstrike" defer></script>
   <!-- Pago verificado a mano: "Tu recarga está pendiente" y dónde ver el estado (admin.html → Revisar pagos) -->
-  <script src="/js/pago-manual.js?v=8" defer></script>
+  <script src="/js/pago-manual.js?v=9" defer></script>
   <style>
     :root {
       /* Acento del juego (Blood Strike: rojo intenso con detalles cian (la "X" del logo)): bordes, botones, sombras y glows */
@@ -466,9 +466,6 @@
     .catalog-message.error { color: var(--danger); }
 
     .bank-row .bank-value { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
-    .btn-mini-copy { flex-shrink: 0; min-width: 44px; min-height: 36px; background: var(--price-bg); border: 1px solid var(--card-border); border-radius: 10px; color: #fff; font-size: 14px; cursor: pointer; transition: all 0.2s ease; }
-    .btn-mini-copy:hover { border-color: var(--accent); }
-    .btn-mini-copy.copied { background: var(--game-text); border-color: var(--game-text); color: #000; }
     .bank-total { text-align: center; padding-top: 4px; }
     .bank-total-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
     .bank-total-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 4px; }
@@ -877,11 +874,10 @@
           <div class="bank-total-label">Total a pagar</div>
           <div class="bank-total-row">
             <span id="montoPagar" class="bank-total-amount">0,00 Bs</span>
-            <button type="button" class="btn-mini-copy" onclick="copiarCampo('monto', this)" aria-label="Copiar monto">📋</button>
           </div>
         </div>
       </div>
-      <button type="button" id="btnCopiarDatos" class="btn-copy" onclick="copiarDatosBanco()">📋 Copiar todos los datos</button>
+      <button type="button" id="btnCopiarDatos" class="btn-copy" onclick="copiarDatosBanco(this)">📋 Copiar datos y monto</button>
 
       <div class="file-upload-box">
         <div class="step-title" id="stepTitleComprobante"><span class="step-num">4</span> SUBE TU COMPROBANTE (CAPTURE) <span style="color: var(--danger);">*</span></div>
@@ -1039,9 +1035,9 @@
           DatosPago.selector(document.getElementById('bankInfoContainer'), data, (c) => {
             datosBancoGlobal = { banco: c.banco, telefono: c.telefono, cedula: c.cedula };
             document.getElementById('bankInfoContainer').innerHTML = `
-              <div class="bank-row">Banco: <span class="bank-value">${datosBancoGlobal.banco}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('banco', this)" aria-label="Copiar banco">📋</button></div>
-              <div class="bank-row">Teléfono: <span class="bank-value">${datosBancoGlobal.telefono}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('telefono', this)" aria-label="Copiar teléfono">📋</button></div>
-              <div class="bank-row">Cédula: <span class="bank-value">${datosBancoGlobal.cedula}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('cedula', this)" aria-label="Copiar cédula">📋</button></div>
+              <div class="bank-row">Banco: <span class="bank-value">${datosBancoGlobal.banco}</span></div>
+              <div class="bank-row">Teléfono: <span class="bank-value">${datosBancoGlobal.telefono}</span></div>
+              <div class="bank-row">Cédula: <span class="bank-value">${datosBancoGlobal.cedula}</span></div>
           `;
           });
         }
@@ -1405,29 +1401,15 @@
       document.getElementById(target).value = valor; 
     };
 
-    window.copiarDatosBanco = function() {
-      navigator.clipboard.writeText(`Banco: ${datosBancoGlobal.banco}\nTeléfono: ${datosBancoGlobal.telefono}\nCédula: ${datosBancoGlobal.cedula}`).then(() => {
-        mostrarBurbuja("✅ ¡Datos copiados al portapapeles!", "var(--game-text)");
-        const btn = document.getElementById('btnCopiarDatos'); 
+    window.copiarDatosBanco = function(boton) {
+      if (!datosBancoGlobal.banco || !paqueteSeleccionado) return;
+      const monto = document.getElementById('montoPagar').textContent.trim();
+      navigator.clipboard.writeText(`Banco: ${datosBancoGlobal.banco}\nTeléfono: ${datosBancoGlobal.telefono}\nCédula: ${datosBancoGlobal.cedula}\nMonto: ${monto}`).then(() => {
+        mostrarBurbuja("✅ ¡Datos y monto copiados!", "var(--game-text)");
+        const btn = boton || document.getElementById('btnCopiarDatos');
+        const textoOriginal = btn.textContent;
         btn.innerHTML = "✅ ¡Copiado con éxito!"; btn.classList.add('copied');
-        setTimeout(() => { btn.innerHTML = "📋 Copiar todos los datos"; btn.classList.remove('copied'); }, 3000);
-      });
-    };
-
-    // Copia un solo dato (para pegarlo campo por campo en la app del banco)
-    window.copiarCampo = function(campo, boton) {
-      const nombres = { banco: 'Banco', telefono: 'Teléfono', cedula: 'Cédula', monto: 'Monto', faltante: 'Monto que falta' };
-      const valor = campo === 'monto'
-        ? (paqueteSeleccionado ? String(paqueteSeleccionado.precio) : '')
-        : campo === 'faltante'
-          ? (complementoPendiente ? complementoPendiente.faltante.toFixed(2).replace('.', ',') : '')
-          : datosBancoGlobal[campo];
-      if (!valor) return;
-
-      navigator.clipboard.writeText(valor).then(() => {
-        mostrarBurbuja(`✅ ${nombres[campo]} copiado`, "var(--game-text)");
-        boton.textContent = '✓'; boton.classList.add('copied');
-        setTimeout(() => { boton.textContent = '📋'; boton.classList.remove('copied'); }, 2000);
+        setTimeout(() => { btn.textContent = textoOriginal; btn.classList.remove('copied'); }, 3000);
       });
     };
 
@@ -1507,7 +1489,7 @@
         notaWhatsApp.innerHTML = 'Para resolver esto rápido, abre el chat de soporte con tu cuenta y cuéntanos qué pasó.';
         return;
       }
-      const dato = (etiqueta, valor, campo) => `<div class="bank-row">${etiqueta}: <span class="bank-value">${escaparHtml(valor)}</span><button type="button" class="btn-mini-copy" onclick="copiarCampo('${campo}', this)" aria-label="Copiar ${etiqueta.toLowerCase()}">📋</button></div>`;
+      const dato = (etiqueta, valor) => `<div class="bank-row">${etiqueta}: <span class="bank-value">${escaparHtml(valor)}</span></div>`;
       document.getElementById('completarFaltante').textContent = `${complemento.faltante.toFixed(2)} Bs`;
       document.getElementById('completarDatosBanco').innerHTML =
         dato('Banco', datosBancoGlobal.banco, 'banco') + dato('Teléfono', datosBancoGlobal.telefono, 'telefono') +
@@ -1939,7 +1921,7 @@
                     Total: <strong>${escaparHtml(paqueteSeleccionado.precio)} Bs</strong>
                 </div>
                 <p style="font-size:12px; margin: 8px 0; line-height:1.5;">Banco: ${escaparHtml(datosBancoGlobal.banco)}<br>Tel: ${escaparHtml(datosBancoGlobal.telefono)}<br>Cédula: ${escaparHtml(datosBancoGlobal.cedula)}</p>
-                <button class="btn-copy" style="padding: 10px; font-size: 11px; margin-bottom: 12px;" onclick="copiarDatosBanco()">📋 COPIAR DATOS</button>
+                <button class="btn-copy" style="padding: 10px; font-size: 11px; margin-bottom: 12px;" onclick="copiarDatosBanco(this)">📋 COPIAR DATOS Y MONTO</button>
                 <hr style="border-color: rgba(var(--game-accent-rgb),0.2); margin: 12px 0;">
                 <p style="color:var(--text-main); font-weight:bold; font-size: 12px; margin-bottom:8px;">Paga el monto exacto y sube tu comprobante:</p>
                 <input type="file" id="inputComprobanteChat" accept="image/*" onchange="analizarCaptureChat(this)">

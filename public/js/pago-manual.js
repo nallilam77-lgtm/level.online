@@ -15,7 +15,7 @@
 (function () {
   const fetchOriginal = window.fetch.bind(window);
   const CSS = '/css/pago-manual.css?v=4';
-  const CSS_AYUDA = '/css/tienda-ayuda.css?v=1';
+  const CSS_AYUDA = '/css/tienda-ayuda.css?v=2';
   const CADA_MS = 8000;
   const WHATSAPP = 'https://wa.me/584228887089?text=';
   const SVG = 'http://www.w3.org/2000/svg';
@@ -103,26 +103,6 @@
     hero.after(nav);
   }
 
-  function insertarAvisoPago() {
-    const checkout = document.getElementById('checkoutSection');
-    if (!checkout || checkout.querySelector('.tienda-aviso-corte')) return;
-
-    const aviso = crear('aside', 'tienda-aviso-corte');
-    aviso.setAttribute('role', 'note');
-    const titulo = crear('strong', '', 'Antes de pagar');
-    const detalle = crear('p', '', 'Solo podemos validar pagos cuya notificación recibimos hoy, en hora de Venezuela. Esa hora puede diferir de la fecha que muestra tu banco.');
-    const ayuda = crear('p', '', 'Si pagaste otro día o el pago no aparece, no pagues otra vez; contáctanos primero.');
-    const links = crear('div', 'tienda-aviso-corte__acciones');
-    links.append(
-      enlaceSoporte('Contactar soporte', 'Hola Level Up, necesito revisar un pago. No voy a volver a pagar hasta confirmar el anterior.', 'tienda-ayuda-enlace tienda-ayuda-enlace--soporte'),
-      crear('span', 'tienda-aviso-corte__copiar', 'Puedes copiar el monto y los datos bancarios con los botones de esta pantalla.'),
-    );
-    aviso.append(titulo, detalle, ayuda, links);
-    const tituloPago = checkout.querySelector('#stepTitlePago');
-    if (tituloPago) tituloPago.after(aviso);
-    else checkout.prepend(aviso);
-  }
-
   function insertarPreguntas() {
     const tarjeta = document.querySelector('.main-card');
     if (!tarjeta || document.querySelector('.tienda-ayuda-faq')) return;
@@ -168,7 +148,6 @@
   function prepararAyudaTienda() {
     cargarCssAyuda();
     insertarAtajos();
-    insertarAvisoPago();
     insertarPreguntas();
   }
 

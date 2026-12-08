@@ -74,27 +74,21 @@
   async function cargarDatosBanco() {
     const datos = await window.DatosPago?.leer();
     if (!datos) return;
-    const contenedor = $('bankInfoContainer');
-    // Con dos cuentas, el cliente elige a qué banco paga (js/datos-pago.js): la predeterminada ya viene marcada
-    window.DatosPago.selector(contenedor, datos, (cuenta) => {
-      datosBanco = cuenta;
-      contenedor.replaceChildren();
-      [['banco', 'Banco'], ['telefono', 'Teléfono'], ['cedula', 'Cédula']].forEach(([campo, etiqueta]) => {
-        const fila = document.createElement('div');
-        fila.className = 'bank-row';
-        const valor = document.createElement('span');
-        valor.className = 'bank-value';
-        valor.textContent = cuenta[campo];
-        const boton = document.createElement('button');
-        boton.type = 'button';
-        boton.className = 'btn-mini-copy';
-        boton.setAttribute('aria-label', `Copiar ${etiqueta.toLowerCase()}`);
-        boton.textContent = '📋';
-        boton.addEventListener('click', () => copiar(cuenta[campo], etiqueta, boton));
-        fila.append(`${etiqueta}:`, valor, boton);
-        contenedor.appendChild(fila);
+      const contenedor = $('bankInfoContainer');
+      // Con dos cuentas, el cliente elige a qué banco paga (js/datos-pago.js): la predeterminada ya viene marcada
+      window.DatosPago.selector(contenedor, datos, (cuenta) => {
+        datosBanco = cuenta;
+        contenedor.replaceChildren();
+        [['banco', 'Banco'], ['telefono', 'Teléfono'], ['cedula', 'Cédula']].forEach(([campo, etiqueta]) => {
+          const fila = document.createElement('div');
+          fila.className = 'bank-row';
+          const valor = document.createElement('span');
+          valor.className = 'bank-value';
+          valor.textContent = cuenta[campo];
+          fila.append(`${etiqueta}:`, valor);
+          contenedor.appendChild(fila);
+        });
       });
-    });
   }
 
   async function cargarCatalogo() {
@@ -182,9 +176,14 @@
 
   function copiar(valor, etiqueta, boton) {
     if (!valor) return;
+    const textoOriginal = boton?.textContent || '';
     navigator.clipboard.writeText(String(valor)).then(() => {
       burbuja(`✅ ${etiqueta} copiado`);
-      if (boton) { boton.textContent = '✓'; boton.classList.add('copied'); setTimeout(() => { boton.textContent = '📋'; boton.classList.remove('copied'); }, 2000); }
+      if (boton) {
+        boton.textContent = '✓ Copiado';
+        boton.classList.add('copied');
+        setTimeout(() => { boton.textContent = textoOriginal; boton.classList.remove('copied'); }, 2000);
+      }
     }).catch(() => {});
   }
 
@@ -390,11 +389,11 @@
   ventanas.forEach((v) => observador.observe(v, { attributes: true, attributeFilter: ['style'] }));
 
   // ---------- Eventos ----------
-  $('btnCopiarDatos').addEventListener('click', () => {
+  $('btnCopiarDatos').addEventListener('click', (e) => {
     if (!datosBanco.banco) return;
-    copiar(`Banco: ${datosBanco.banco}\nTeléfono: ${datosBanco.telefono}\nCédula: ${datosBanco.cedula}`, 'Datos');
+    const monto = $('montoPagar').textContent.trim();
+    copiar(`Banco: ${datosBanco.banco}\nTeléfono: ${datosBanco.telefono}\nCédula: ${datosBanco.cedula}\nMonto: ${monto}`, 'Datos y monto', e.currentTarget);
   });
-  $('btnCopiarMonto').addEventListener('click', (e) => paqueteSeleccionado && copiar(paqueteSeleccionado.precio, 'Monto', e.currentTarget));
   $('inputComprobante').addEventListener('change', alElegirComprobante);
   $('inputReferencia').addEventListener('input', (e) => {
     e.target.value = e.target.value.replace(/\D/g, '');
