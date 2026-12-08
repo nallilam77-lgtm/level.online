@@ -131,6 +131,7 @@
     faq.setAttribute('aria-labelledby', 'tiendaAyudaTitulo');
     const titulo = crear('h2', '', 'Dudas rápidas');
     titulo.id = 'tiendaAyudaTitulo';
+    faq.append(titulo);
     const preguntas = [
       [
         '¿Cuánto tarda en llegar?',

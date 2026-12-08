@@ -123,7 +123,19 @@
   line-height: 1.4;
   cursor: pointer;
 }
-.tienda-ayuda-faq summary::marker { color: var(--game-accent); }
+.tienda-ayuda-faq summary { list-style: none; }
+.tienda-ayuda-faq summary::-webkit-details-marker { display: none; }
+.tienda-ayuda-faq summary::after {
+  content: '+';
+  flex: none;
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--game-accent);
+  font-family: 'Montserrat', sans-serif;
+  font-size: 19px;
+  line-height: 1;
+}
+.tienda-ayuda-faq details[open] summary::after { content: '−'; }
 .tienda-ayuda-faq details[open] summary {
   color: var(--game-text, var(--accent-cyan));
 }
