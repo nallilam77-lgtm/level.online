@@ -10,11 +10,6 @@ import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 const ACCIONES_ARENA = {
   arena_config: 'config', arena_inscribir: 'inscribir', arena_push: 'guardarPush', arena_sala: 'sala', arena_evento: 'evento', arena_tic: 'tic',
 };
-const JUEGOS_NUEVOS_DESACTIVADOS = new Set([
-  'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
-  'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile',
-]);
-
 export default async function handler(req, res) {
   try {
     // Panel admin → Resumen: saldo de Central One (solo administrador; _lib/precios.js). No es de un juego.
@@ -48,9 +43,6 @@ export default async function handler(req, res) {
     const { accion } = req.query;
     // Panel admin → Precios: "🔄 Traer productos de Central One" (solo administrador; _lib/precios.js)
     if (accion === 'traer_productos') return (await import('./_lib/precios.js')).traerProductos(req, res, req.query.juego);
-    if (JUEGOS_NUEVOS_DESACTIVADOS.has(req.query.juego)) {
-      return res.status(404).json({ status: 'error', message: 'Juego no disponible.' });
-    }
     if (typeof accion !== 'string' || !Object.hasOwn(juego.acciones, accion)) {
       return res.status(400).json({ status: "error", message: "Acción no disponible para este juego." });
     }

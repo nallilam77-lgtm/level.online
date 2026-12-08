@@ -487,6 +487,14 @@
     .card--fcmobile { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
     .card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
     .card--clashroyale { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
+    .card--arenabreakout { --card-accent: #c7a86c; --card-accent-rgb: 199, 168, 108; }
+    .card--arenabreakoutinfinite { --card-accent: #29c8c0; --card-accent-rgb: 41, 200, 192; }
+    .card--pubgmobile { --card-accent: #f5a623; --card-accent-rgb: 245, 166, 35; }
+    .card--honorofkings { --card-accent: #d9a441; --card-accent-rgb: 217, 164, 65; }
+    .card--monsterhunteroutlanders { --card-accent: #83c9a8; --card-accent-rgb: 131, 201, 168; }
+    .card--farlight { --card-accent: #f07857; --card-accent-rgb: 240, 120, 87; }
+    .card--marvelrivals { --card-accent: #ef4455; --card-accent-rgb: 239, 68, 85; }
+    .card--lordsmobile { --card-accent: #bd9c58; --card-accent-rgb: 189, 156, 88; }
     
     .img-container { position: absolute; top: 8px; left: 8px; right: 8px; bottom: 36px; border-radius: 10px; overflow: hidden; }
     .img-container::after {
@@ -809,6 +817,45 @@
         </a>
       </div>
     </div>
+
+    <!-- Tiendas que estuvieron ocultas mientras se comprobaban sus precios y stock en Supabase -->
+    <section class="animate-up delay-2" aria-labelledby="juegosAdicionalesTitulo">
+      <h2 class="categoria-titulo" id="juegosAdicionalesTitulo"><span>🎮</span> Más juegos disponibles</h2>
+      <div class="grid-container">
+        <a href="#" class="card card--arenabreakout" onclick="interceptarJuego(event, 'arena-breakout.html')">
+          <div class="img-container"><img src="arena%20breakout.jpg" alt="Arena Breakout" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Arena Breakout</h3>
+        </a>
+        <a href="#" class="card card--arenabreakoutinfinite" onclick="interceptarJuego(event, 'arena-breakout-infinite.html')">
+          <div class="img-container"><img src="Arena%20Breakout%20Infinite.jpg" alt="Arena Breakout Infinite" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Arena Breakout Infinite</h3>
+        </a>
+        <a href="#" class="card card--pubgmobile" onclick="interceptarJuego(event, 'pubgmobile.html')">
+          <div class="img-container"><img src="pubg.jpg" alt="PUBG Mobile" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>PUBG Mobile</h3>
+        </a>
+        <a href="#" class="card card--honorofkings" onclick="interceptarJuego(event, 'honorofkings.html')">
+          <div class="img-container"><img src="Honor%20of%20Kings.jpg" alt="Honor of Kings" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Honor of Kings</h3>
+        </a>
+        <a href="#" class="card card--monsterhunteroutlanders" onclick="interceptarJuego(event, 'monsterhunteroutlanders.html')">
+          <div class="img-container"><img src="Monster%20Hunter%20Outlanders.jpg" alt="Monster Hunter Outlanders" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Monster Hunter Outlanders</h3>
+        </a>
+        <a href="#" class="card card--farlight" onclick="interceptarJuego(event, 'farlight.html')">
+          <div class="img-container"><img src="Farlight%20.jpg" alt="Farlight 84" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Farlight 84</h3>
+        </a>
+        <a href="#" class="card card--marvelrivals" onclick="interceptarJuego(event, 'marvelrivals.html')">
+          <div class="img-container"><img src="Marvel%20Rivals.jpg" alt="Marvel Rivals" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Marvel Rivals</h3>
+        </a>
+        <a href="#" class="card card--lordsmobile" onclick="interceptarJuego(event, 'lordsmobile.html')">
+          <div class="img-container"><img src="Lords%20Mobile.jpg" alt="Lords Mobile" loading="lazy" decoding="async" onerror="this.remove()"></div>
+          <h3>Lords Mobile</h3>
+        </a>
+      </div>
+    </section>
 
     <!-- MEJORES CLIENTES DEL DÍA Y DE LA SEMANA (js/ranking.js; oculta si Supabase no está activo) -->
     <section class="ranking animate-up delay-3" data-ranking hidden>
