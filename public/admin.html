@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=88" defer></script>
+  <script src="/js/admin.js?v=89" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -749,6 +749,7 @@
             <textarea id="soporteRespuesta" rows="3" maxlength="1000" placeholder="Escribe la respuesta…" required></textarea>
             <div class="soporte-respuesta-acciones">
               <button type="submit" class="btn btn--chico" id="btnSoporteResponder">Responder</button>
+              <button type="button" class="btn-ver" id="btnSoporteReactivar" hidden>Reactivar IA</button>
             </div>
           </form>
           <p class="mensaje-form" id="mensajeSoporte" role="status"></p>

@@ -67,15 +67,19 @@ const ESPERA_PAGO_MS = 20_000;
 const CADA_MS = 4_000;
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function tomarPago(ultimos5, idPedido, juego, precio = 0) {
+export async function tomarPago(ultimos5, idPedido, juego, precio = 0, { sinSolicitud = false, sinEspera = false } = {}) {
   const args = { p_ultimos5: String(ultimos5), p_id_pedido: String(idPedido), p_juego: juego };
   let r = await llamar('pagos_tomar', args);
-  for (const hasta = Date.now() + ESPERA_PAGO_MS; r?.motivo === 'no_existe' && Date.now() + CADA_MS <= hasta;) {
+  // sinEspera: el chat ya comprobó que la referencia existe; no espera la notificación 20 s.
+  for (const hasta = Date.now() + ESPERA_PAGO_MS; !sinEspera && r?.motivo === 'no_existe' && Date.now() + CADA_MS <= hasta;) {
     await esperar(CADA_MS);
     r = await llamar('pagos_tomar', args);
   }
   if (r?.encontrado && r.repetido === false) console.info(`⏱️ pagos: …${ultimos5} llegó durante la espera corta (pedido ${idPedido})`);
   if (r?.encontrado) return { encontrado: true, referencia: String(r.referencia), monto: Number(r.monto) || 0, repetido: r.repetido === true };
+  // sinSolicitud: la recarga asistida del chat NUNCA manda una referencia a "Revisar pagos";
+  // si no está, se informa y no se compra (el flujo de la tienda no cambia).
+  if (sinSolicitud) return { encontrado: false, motivo: r?.motivo, message: MENSAJES_PAGO[r?.motivo] || MENSAJES_PAGO.no_existe };
   // No llegó la notificación: con "Verificar a mano" encendido queda por aprobar en el panel (_lib/pagos-manual.js;
   // import dinámico: pagos-manual usa externo.js, que importa este archivo)
   if (r?.motivo === 'no_existe') {

@@ -1092,6 +1092,7 @@
       const etiquetas = el('div', 'soporte-item-etiquetas');
       if (sinLeer) etiquetas.append(el('span', 'soporte-item-etiqueta soporte-item-etiqueta--nuevo', `${sinLeer} sin leer`));
       if (c.esperando_operador) etiquetas.append(el('span', 'soporte-item-etiqueta soporte-item-etiqueta--esperando', 'Esperando operador'));
+      if (c.escalado) etiquetas.append(el('span', 'soporte-item-etiqueta soporte-item-etiqueta--esperando', 'IA silenciada'));
       cabeza.append(etiquetas);
       const total = Number(c.total) || 0;
       const pie = el('div', 'soporte-item-pie');
@@ -1137,6 +1138,9 @@
       const mantenerAbajo = !silencioso || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 60;
       lista.replaceChildren();
       $('estadoSoporteConversacion').hidden = !datos.esperando_operador;
+      $('estadoSoporteConversacion').textContent = datos.escalado ? 'IA silenciada · respondes tú' : 'Esperando operador';
+      const reactivar = $('btnSoporteReactivar');
+      if (reactivar) reactivar.hidden = !datos.escalado;
       (Array.isArray(datos.mensajes) ? datos.mensajes : []).forEach((m) => {
         const li = el('li', 'soporte-mensaje' + (m.autor === 'cliente' ? ' soporte-mensaje--cliente' : m.autor === 'admin' ? ' soporte-mensaje--admin' : ''));
         const metadatos = el('div', 'soporte-mensaje-cabeza');
@@ -1213,8 +1217,23 @@
       boton.disabled = false;
     }
   });
-
-  // Mientras la pestaña Soporte está abierta, se refresca sola (como Pagos)
+  // Devuelve el hilo a la IA (quita el silencio definitivo). Responder NO lo quita.
+  $('btnSoporteReactivar').addEventListener('click', async () => {
+    if (!soporteUsuario) return;
+    if (!confirm('¿Reactivar la IA en este chat? Volverá a responder automáticamente al cliente.')) return;
+    const boton = $('btnSoporteReactivar');
+    boton.disabled = true;
+    try {
+      await pedirSoporte({ accion: 'admin_reactivar_ia', usuario: soporteUsuario });
+      $('mensajeSoporte').textContent = '✅ IA reactivada en este chat.';
+      await cargarSoporteConversacion(true);
+      await cargarSoporte();
+    } catch (error) {
+      $('mensajeSoporte').textContent = error.message || 'No se pudo reactivar la IA.';
+    } finally {
+      boton.disabled = false;
+    }
+  });
   setInterval(() => {
     if (!cliente || document.visibilityState !== 'visible' || $('seccion-soporte').hidden) return;
     cargarSoporte().catch(() => {});

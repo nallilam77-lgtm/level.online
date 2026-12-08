@@ -157,18 +157,69 @@
     }
   }
 
+  // Reconoce el texto una sola vez (lo comparten leer y leerDatos).
+  async function reconocer(file) {
+    await cargarTesseract();
+    const imagen = await prepararImagen(file);
+    const resultado = await Tesseract.recognize(imagen, 'spa');
+    return resultado.data.text || '';
+  }
+
   // Devuelve los últimos 5 dígitos de la referencia o null si no se pudo leer
   async function leer(file, datosExtra) {
     if (!file || !file.type.startsWith('image/')) return null;
     try {
-      await cargarTesseract();
-      const imagen = await prepararImagen(file);
-      const resultado = await Tesseract.recognize(imagen, 'spa');
-      return extraerReferencia(resultado.data.text || '', datosExtra);
+      return extraerReferencia(await reconocer(file), datosExtra);
     } catch (e) {
       return null;
     }
   }
 
-  window.LectorReferencia = { leer, cargarTesseract, extraerReferencia };
+  // Monto en Bs: la línea etiquetada "Monto/Total/Bs" o el primer importe con formato venezolano.
+  function extraerMonto(texto) {
+    const lineas = String(texto || '').split(/\r?\n/);
+    const importe = (s) => {
+      const m = String(s).match(/\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}/);
+      if (!m) return null;
+      const n = parseFloat(m[0].replace(/\./g, '').replace(',', '.'));
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    for (const linea of lineas) {
+      if (/monto|total|bs\.?|bol[ií]vares/i.test(linea)) {
+        const n = importe(linea);
+        if (n) return n;
+      }
+    }
+    for (const linea of lineas) {
+      const n = importe(linea);
+      if (n) return n;
+    }
+    return null;
+  }
+
+  // Banco emisor: nombre conocido en el texto del capture.
+  const BANCOS = /banesco|mercantil|provincial|bbva|bod\b|bicentenario|banplus|bancaribe|exterior|venezuela|bnc\b|tesoro|bancamiga|bancrecer|mi banco|banco activo|caron[ií]|plaza|sofitasa|del sur|fondo com[uú]n|bfc\b|banco de venezuela|bdv\b/i;
+  function extraerBanco(texto) {
+    const m = String(texto || '').match(BANCOS);
+    if (!m) return null;
+    const nombre = m[0].trim();
+    return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  }
+
+  // Para el chat de soporte: referencia + monto + banco del capture, con el MISMO motor OCR.
+  async function leerDatos(file, datosExtra) {
+    if (!file || !file.type.startsWith('image/')) return { referencia: null, monto: null, banco: null };
+    try {
+      const texto = await reconocer(file);
+      return {
+        referencia: extraerReferencia(texto, datosExtra),
+        monto: extraerMonto(texto),
+        banco: extraerBanco(texto),
+      };
+    } catch (e) {
+      return { referencia: null, monto: null, banco: null };
+    }
+  }
+
+  window.LectorReferencia = { leer, leerDatos, cargarTesseract, extraerReferencia };
 })();

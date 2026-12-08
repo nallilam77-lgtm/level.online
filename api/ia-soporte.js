@@ -158,6 +158,28 @@ async function estadoOperador(usuario) {
     return Boolean(filas?.[0]?.esperando_operador);
 }
 
+// Estado completo de la conversación: silencio definitivo (escalado), memoria corta y saludo ya hecho.
+async function estadoConversacion(usuario) {
+    const filas = await leer('soporte_conversaciones', { usuario }, 'esperando_operador,escalado,resumen,saludo_hecho');
+    return (Array.isArray(filas) && filas[0]) || {};
+}
+
+// Derivar al administrador deja la IA silenciada PARA SIEMPRE en este hilo (escalado).
+// Solo admin_reactivar_ia lo devuelve a la IA; responder el admin NO lo limpia.
+async function marcarEscalado(usuario) {
+    await guardar('soporte_conversaciones', {
+        usuario, esperando_operador: true, escalado: true,
+        escalado_en: new Date().toISOString(), actualizado: new Date().toISOString(),
+    }, 'usuario');
+}
+
+async function guardarMemoria(usuario, { resumen, saludoHecho }) {
+    const datos = { usuario, actualizado: new Date().toISOString() };
+    if (resumen !== undefined) datos.resumen = resumen;
+    if (saludoHecho !== undefined) datos.saludo_hecho = saludoHecho;
+    await guardar('soporte_conversaciones', datos, 'usuario');
+}
+
 async function agregarUrlImagen(mensaje) {
     if (!mensaje.imagen) return mensaje;
     try {
@@ -304,7 +326,7 @@ const ESTADO_PEDIDO = {
 };
 
 /** Llama a Gemini con las llaves disponibles. Devuelve { texto, exito }; el texto vacío significa "usa el respaldo". */
-async function llamarGemini(promptSistema, contenidos) {
+async function llamarGemini(promptSistema, contenidos, herramientas = null) {
     let apisKeys = [];
     if (process.env.GEMINI_KEYS) {
         apisKeys = process.env.GEMINI_KEYS.split(',').map(k => k.trim()).filter(Boolean);
@@ -339,7 +361,12 @@ async function llamarGemini(promptSistema, contenidos) {
         try {
             const data = await pedirJSON(`https://generativelanguage.googleapis.com/v1beta/models/${modeloAsignado}:generateContent`, {
                 cabeceras: { 'x-goog-api-key': currentKey },
-                cuerpo: { system_instruction: { parts: [{ text: promptSistema }] }, contents: contenidos, generationConfig: configuracion },
+                cuerpo: {
+                    system_instruction: { parts: [{ text: promptSistema }] },
+                    contents: contenidos,
+                    generationConfig: configuracion,
+                    ...(herramientas ? { tools: herramientas } : {}),
+                },
                 tiempoMs: restante
             });
 
@@ -348,7 +375,10 @@ async function llamarGemini(promptSistema, contenidos) {
                 continue;
             }
 
-            const texto = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+            const partes = data?.candidates?.[0]?.content?.parts || [];
+            const llamadas = partes.filter((p) => p.functionCall).map((p) => ({ name: p.functionCall.name, args: p.functionCall.args }));
+            const texto = partes.map((p) => p.text || '').join('').trim();
+            if (llamadas.length) return { texto: '', exito: true, llamadas };
             if (texto) {
                 textoRespuesta = texto.slice(0, 1500);
                 exito = true;
@@ -404,6 +434,79 @@ function contenidosSoporte(historial, mensaje) {
         else if (contenidos.length || role === 'user') contenidos.push({ role, parts: [{ text: turno.texto }] });
     }
     return contenidos;
+}
+
+// ===== Ahorro de tokens: contexto corto + resumen rodante + sin saludos repetidos =====
+const TURNOS_CONTEXTO = 6;
+const MAX_CARACTERES_TURNO = 300;
+const SALUDO = /^(hola|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|qu[eé] tal|saludos)[!,.\s]*/i;
+
+/** Resumen determinista (sin Gemini) de lo que quedó fuera de la ventana corta. */
+function resumenDe(historial) {
+    const viejos = historial.slice(0, Math.max(0, historial.length - TURNOS_CONTEXTO));
+    const claves = viejos
+        .filter((t) => t.autor === 'cliente')
+        .map((t) => String(t.texto || '').replace(/\s+/g, ' ').trim())
+        .filter((t) => /\d{5,}|paquete|diamante|robux|referencia|pedido|id\b/i.test(t))
+        .slice(-4);
+    return claves.join(' | ').slice(0, 400);
+}
+
+/** Ventana corta para Gemini: últimos turnos recortados, sin saludos repetidos del modelo. */
+function historialCorto(historial, saludoHecho) {
+    return historial.slice(-TURNOS_CONTEXTO).map((t) => {
+        let texto = String(t.texto || '').slice(0, MAX_CARACTERES_TURNO);
+        if (saludoHecho && t.autor !== 'cliente') texto = texto.replace(SALUDO, '').trim();
+        return { autor: t.autor, texto };
+    }).filter((t) => t.texto);
+}
+
+function intenciónCompra(texto) {
+    return /\b(comprar|compra|quiero|busco|necesito|precio|cu[aá]nto|paquete|recargar|recarga|diamantes?|robux|oro|uc\b|gift\s*card|tarjeta|pagar|pago|referencia)\b/i.test(String(texto || ''));
+}
+
+/** Gemini con herramientas de SOLO LECTURA (máx. 2 rondas). El modelo nunca escribe ni compra. */
+async function llamarGeminiSoporte(promptSistema, contenidos, usuario) {
+    const herramientas = [{
+        functionDeclarations: [
+            {
+                name: 'consultar_referencia',
+                description: 'Consulta el estado real de una referencia de Pago Móvil por sus últimos 5 dígitos: si existe, monto, si está libre, usada o vencida y en qué pedido se usó. Solo lectura.',
+                parameters: { type: 'OBJECT', properties: { ultimos5: { type: 'STRING', description: 'Últimos 5 dígitos de la referencia' } }, required: ['ultimos5'] },
+            },
+            {
+                name: 'mis_recargas',
+                description: 'Lista las últimas recargas de la cuenta del cliente (juego, paquete, estado, cuándo). Solo lectura.',
+                parameters: { type: 'OBJECT', properties: {} },
+            },
+        ],
+    }];
+    let conv = contenidos;
+    for (let ronda = 0; ronda < 3; ronda++) {
+        const { texto, exito, llamadas } = await llamarGemini(promptSistema, conv, herramientas);
+        if (!llamadas || !llamadas.length) return { texto, exito };
+        // Ejecuta las herramientas en el servidor y devuelve el resultado al modelo.
+        const partesModelo = llamadas.map((c) => ({ functionCall: { name: c.name, args: c.args || {} } }));
+        const partesRespuesta = [];
+        for (const c of llamadas) {
+            let respuesta = {};
+            try {
+                if (c.name === 'consultar_referencia') {
+                    const { consultarReferencia } = await import('./_lib/chat-compras.js');
+                    respuesta = await consultarReferencia(String(c.args?.ultimos5 || ''), '');
+                } else if (c.name === 'mis_recargas') {
+                    respuesta = { pedidos: await pedidosLista(usuario) };
+                } else {
+                    respuesta = { error: 'herramienta no disponible' };
+                }
+            } catch (error) {
+                respuesta = { error: 'no se pudo consultar' };
+            }
+            partesRespuesta.push({ functionResponse: { name: c.name, response: respuesta } });
+        }
+        conv = [...conv, { role: 'model', parts: partesModelo }, { role: 'user', parts: partesRespuesta }];
+    }
+    return llamarGemini(promptSistema, conv);
 }
 
 /** Guarda el mensaje del cliente y la respuesta después de contestar. */
@@ -632,9 +735,28 @@ async function soporte(req, res, b) {
         try {
             const resultado = await recibirImagen(usuario, b);
             if (resultado.error) return res.status(400).json({ status: 'error', respuesta: resultado.error });
+            // OCR del capture (lo hizo el navegador con el mismo lector de las tiendas): informa el estado
+            // de la referencia sin gastar Gemini. La imagen igual queda para el administrador.
+            let respuesta = 'Imagen recibida. Un operador la revisará y te responderá aquí.';
+            const refOcr = String(b.ocr?.referencia || '').replace(/\D/g, '').slice(-5);
+            if (/^\d{5}$/.test(refOcr)) {
+                try {
+                    const { consultarReferencia } = await import('./_lib/chat-compras.js');
+                    const c = await consultarReferencia(refOcr, '');
+                    const detalle = {
+                        libre: `Detecté la referencia …${refOcr}: está LIBRE por ${c.monto} Bs. Si quieres, úsala para recargar desde aquí.`,
+                        usada: `Detecté la referencia …${refOcr}: YA FUE USADA en otra recarga; no se puede volver a usar.`,
+                        en_proceso: `Detecté la referencia …${refOcr}: otro pedido la está usando ahora.`,
+                        por_completar: `Detecté la referencia …${refOcr}: quedó por completar; termina la diferencia en la página.`,
+                        vencida: `Detecté la referencia …${refOcr}: superó el plazo de 3 días.`,
+                        no_existe: `Detecté la referencia …${refOcr}: aún no aparece en el sistema; si acabas de pagar, espera un minuto.`,
+                    }[c.estado];
+                    if (detalle) respuesta += ' ' + detalle;
+                } catch (e) { /* el OCR es informativo: si falla, la imagen igual llega al operador */ }
+            }
             return res.status(200).json({
                 status: 'success',
-                respuesta: 'Imagen recibida. Un operador la revisará y te responderá aquí.',
+                respuesta,
                 imagen_url: resultado.imagen_url,
                 esperando_operador: true,
             });
@@ -647,16 +769,49 @@ async function soporte(req, res, b) {
     // Historial del cliente (al abrir el chat y cada tanto, para ver si respondió el administrador)
     if (accion === 'historial') {
         try {
-            const [mensajes, esperandoOperador] = await Promise.all([
+            const [mensajes, esperandoOperador, conv] = await Promise.all([
                 historialSoporte(usuario),
                 estadoOperador(usuario),
+                estadoConversacion(usuario),
             ]);
             await actualizar('soporte_mensajes', `usuario=eq.${usuario}&autor=in.(ia,admin)&leido_cliente=eq.false`, { leido_cliente: true })
                 .catch((error) => console.error('⚠️ soporte: no se pudieron marcar leídos:', error.message));
-            return res.status(200).json({ status: 'success', mensajes, esperando_operador: esperandoOperador });
+            return res.status(200).json({ status: 'success', mensajes, esperando_operador: esperandoOperador, escalado: Boolean(conv.escalado) });
         } catch (error) {
             console.error('⚠️ soporte: no se pudo leer el historial:', error.message);
             return res.status(503).json({ status: 'error', respuesta: 'No pudimos cargar tu chat. Intenta de nuevo en unos minutos.' });
+        }
+    }
+
+    // Consulta de referencia de SOLO LECTURA (la usa el chat al escribir 5 dígitos o al leer un capture).
+    // No aparta ni compra nada: solo informa. La compra la confirma el cliente en /api/recargar?accion=chat_comprar.
+    if (accion === 'referencia') {
+        const esperaRef = await permitirUso(`chatref:${obtenerIp(req)}`);
+        if (esperaRef > 0) return res.status(429).json({ status: 'error', respuesta: `Espera ${esperaRef} minutos antes de otra consulta.` });
+        try {
+            const { consultarReferencia, configChat } = await import('./_lib/chat-compras.js');
+            const juegoRef = String(b.juegoId ?? '').replace(/[^a-z]/g, '').slice(0, 30);
+            const consulta = await consultarReferencia(String(b.referencia || ''), juegoRef);
+            const config = configChat(juegoRef);
+            return res.status(200).json({
+                status: 'success', consulta,
+                config: config ? { nombre: config.nombre, sinId: !!config.sinId, zona: !!config.zona, valida: !!config.valida, confirma: !!config.confirma } : null,
+            });
+        } catch (error) {
+            console.error('⚠️ soporte: no se pudo consultar la referencia:', error.message);
+            return res.status(503).json({ status: 'error', respuesta: 'No pudimos consultar esa referencia ahora.' });
+        }
+    }
+
+    // Estado de una recarga asistida (solo su cuenta): el chat sondea si terminó.
+    if (accion === 'chat_estado') {
+        try {
+            const { chatEstado } = await import('./_lib/chat-compras.js');
+            const fila = await chatEstado(usuario, String(b.idPedido || ''));
+            return res.status(200).json({ status: 'success', intento: fila });
+        } catch (error) {
+            console.error('⚠️ soporte: no se pudo leer el estado de la compra:', error.message);
+            return res.status(503).json({ status: 'error', respuesta: 'No pudimos leer el estado de tu recarga.' });
         }
     }
 
@@ -667,11 +822,24 @@ async function soporte(req, res, b) {
     const juego = String(b.juego ?? '').slice(0, 40);
     const juegoIdTexto = String(b.juegoId ?? '').replace(/[^a-z]/g, '').slice(0, 30);
     const juegoId = JUEGOS_CON_GUIA.has(juegoIdTexto) ? juegoIdTexto : '';
-    const catalogo = String(b.catalogo ?? '').slice(0, 8000);
     // Gift Cards no tiene guía de compra por ID: solo lleva su conocimiento para el soporte
     const soporteGift = juegoIdTexto === 'giftcards';
     const pedidoId = /^[A-Za-z0-9_-]{8,80}$/.test(String(b.pedido ?? '')) ? String(b.pedido) : '';
     const pedidoContexto = Boolean(pedidoId) || (b.pedidoContexto === true && problemaConPedido(b.mensaje));
+
+    // Silencio definitivo: si el hilo ya se derivó, la IA NO vuelve a responder (solo se registra el mensaje).
+    let conv = {};
+    try { conv = await estadoConversacion(usuario); } catch (error) { conv = {}; }
+    if (conv.escalado) {
+        waitUntil(guardar('soporte_mensajes', {
+            usuario, autor: 'cliente', juego: juegoId || null, texto: mensaje.slice(0, 1000),
+            leido_admin: false, leido_cliente: true,
+        }).catch((e) => console.error('⚠️ soporte: no se pudo guardar el mensaje:', e.message)));
+        return res.status(200).json({
+            status: 'success', escalado: true, esperando_operador: true,
+            respuesta: 'Tu mensaje quedó registrado. Un administrador te responderá por este chat.',
+        });
+    }
 
     // Frena que alguien gaste la cuota de Gemini con mensajes automáticos
     const minutosEspera = await permitirUso(`chat:${obtenerIp(req)}`);
@@ -693,9 +861,16 @@ async function soporte(req, res, b) {
         return res.status(503).json({ status: 'error', respuesta: 'No pudimos abrir tu chat. Intenta de nuevo en unos minutos.' });
     }
 
+    // Contexto corto + resumen rodante (ahorro de tokens). El catálogo solo viaja si hay intención de compra.
+    const corto = historialCorto(historial, Boolean(conv.saludo_hecho));
+    const resumen = resumenDe(historial);
+    const quiereComprar = intenciónCompra(mensaje) || b.flujoCompra === true;
+    const catalogo = quiereComprar ? String(b.catalogo ?? '').slice(0, 2500) : '';
+
     const promptSistema = `Eres el asistente de soporte de Level Up, tienda venezolana de recargas de videojuegos.
 JUEGO DE ESTA PÁGINA: ${juego || 'Level Up'}
 ${catalogo ? `CATÁLOGO Y PRECIOS ACTUALES (en Bs; son los ÚNICOS que existen):\n${catalogo}\n` : ''}
+${resumen ? `RESUMEN DE LO HABLADO ANTES (no lo repitas): ${resumen}\n` : ''}
 PEDIDOS RECIENTES DE ESTE CLIENTE (los ÚNICOS que existen; sin más datos):
 ${pedidos || 'Sin pedidos guardados con esta cuenta.'}
 PEDIDO ELEGIDO POR EL CLIENTE:
@@ -711,10 +886,13 @@ REGLAS ABSOLUTAS:
 8. Solo si el cliente menciona un problema, duda o reclamo de un pedido concreto, pídele que elija ese pedido en el selector que aparece debajo del chat. Si no pregunta por un pedido, responde normalmente y no pidas que lo seleccione.
 9. Si la petición de compra es general o ambigua (incluidos errores de escritura como "quiero diamntes"), pide una aclaración breve sobre juego, paquete o cantidad. No la derives a una persona por ser ambigua.
 10. Solo deriva si pide hablar con una persona, hay un problema real de pago, el pedido elegido requiere gestión humana o no puedes resolverlo con seguridad. No uses la falta de respuesta de Gemini, por sí sola, como motivo para derivar.
+11. NO vuelvas a saludar ni a repetir datos que ya diste en este hilo; ve directo al grano.
+12. Para estado de una referencia o de las recargas del cliente usa las herramientas disponibles; no inventes estados.
+13. Tú NO ejecutas compras ni cobros: si el cliente quiere recargar con una referencia libre, dile que escriba los 5 dígitos y la página le mostrará los paquetes y el botón de confirmar.
 
 ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
 
-    const { texto, exito } = await llamarGemini(promptSistema, contenidosSoporte(historial, mensaje));
+    const { texto, exito } = await llamarGeminiSoporte(promptSistema, contenidosSoporte(corto, mensaje), usuario);
     const derivar = requiereOperador(mensaje, texto, exito);
     let respuesta = texto || respuestaAclaracion(mensaje, juego);
     if (derivar && !/\b(operador|administrador|persona real|agente humano)\b/i.test(respuesta)) {
@@ -726,14 +904,15 @@ ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
     let esperandoOperador = derivar;
     try {
         esperandoOperador = (await estadoOperador(usuario)) || derivar;
-        if (derivar) await guardarEstadoOperador(usuario, true);
+        if (derivar) await marcarEscalado(usuario);
+        await guardarMemoria(usuario, { resumen, saludoHecho: true });
     } catch (error) {
-        console.error('⚠️ soporte: no se pudo actualizar el estado del operador:', error.message);
+        console.error('⚠️ soporte: no se pudo actualizar el estado de la conversación:', error.message);
         esperandoOperador = derivar;
     }
     waitUntil(guardarSoporte({ usuario, juegoId, mensaje, respuesta })
         .catch((error) => console.error('⚠️ soporte: no se pudo guardar el mensaje:', error.message)));
-    return res.status(200).json({ status: 'success', respuesta, respaldo: !exito, esperando_operador: esperandoOperador });
+    return res.status(200).json({ status: 'success', respuesta, respaldo: !exito, esperando_operador: esperandoOperador, escalado: derivar });
 }
 
 /** Panel admin → Clientes → Soporte: lista, conversación y respuesta del administrador. */
@@ -750,26 +929,37 @@ async function soporteAdmin(req, res, b) {
             const conversaciones = Array.isArray(filas) ? filas : [];
             const usuarios = conversaciones.map((c) => String(c.usuario || '')).filter((id) => UUID.test(id));
             const estados = usuarios.length
-                ? await leerDonde('soporte_conversaciones', `usuario=in.(${usuarios.join(',')})`, 'usuario,esperando_operador')
+                ? await leerDonde('soporte_conversaciones', `usuario=in.(${usuarios.join(',')})`, 'usuario,esperando_operador,escalado')
                 : [];
-            const porUsuario = new Map((Array.isArray(estados) ? estados : []).map((e) => [String(e.usuario), Boolean(e.esperando_operador)]));
+            const porUsuario = new Map((Array.isArray(estados) ? estados : []).map((e) => [String(e.usuario), e]));
             return res.status(200).json({
                 status: 'success',
                 conversaciones: conversaciones.map((c) => ({
                     ...c,
-                    esperando_operador: porUsuario.get(String(c.usuario)) || false,
+                    esperando_operador: Boolean(porUsuario.get(String(c.usuario))?.esperando_operador),
+                    escalado: Boolean(porUsuario.get(String(c.usuario))?.escalado),
                 })),
             });
         }
         if (accion === 'admin_conversacion') {
             const usuario = String(b.usuario ?? '');
             if (!UUID.test(usuario)) return res.status(400).json({ status: 'error', respuesta: 'Cliente inválido.' });
-            const [filas, esperandoOperador] = await Promise.all([
+            const [filas, esperandoOperador, conv] = await Promise.all([
                 rpc('soporte_admin_conversacion', { p_usuario: usuario }),
                 estadoOperador(usuario),
+                estadoConversacion(usuario),
             ]);
             const mensajes = await Promise.all((Array.isArray(filas) ? filas : []).map(agregarUrlImagen));
-            return res.status(200).json({ status: 'success', mensajes, esperando_operador: esperandoOperador });
+            return res.status(200).json({ status: 'success', mensajes, esperando_operador: esperandoOperador, escalado: Boolean(conv.escalado) });
+        }
+        // Devuelve el hilo a la IA (única forma de quitar el silencio definitivo).
+        if (accion === 'admin_reactivar_ia') {
+            const usuario = String(b.usuario ?? '');
+            if (!UUID.test(usuario)) return res.status(400).json({ status: 'error', respuesta: 'Cliente inválido.' });
+            await guardar('soporte_conversaciones', {
+                usuario, escalado: false, esperando_operador: false, actualizado: new Date().toISOString(),
+            }, 'usuario');
+            return res.status(200).json({ status: 'success' });
         }
         if (accion === 'admin_responder') {
             const usuario = String(b.usuario ?? '');

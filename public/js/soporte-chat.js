@@ -26,6 +26,10 @@
   let pedidoElegido = '';
   let notificacionesNoLeidas = 0;
   let temporizadorAvisos = null;
+  // Silencio definitivo: el hilo ya se derivó al administrador; la IA no vuelve a responder.
+  let escalado = false;
+  // Flujo de recarga asistida en curso (referencia libre → paquete → ID → confirmar).
+  let flujo = null;
 
   const $ = (id) => document.getElementById(id);
   const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -120,6 +124,8 @@
       </div>
       <div class="soporte-cuerpo" id="soporteCuerpo" hidden>
         <div class="soporte-mensajes" id="soporteMensajes" role="log" aria-live="polite"></div>
+        <div class="soporte-chips" id="soporteChips" role="group" aria-label="Preguntas rápidas"></div>
+        <div class="soporte-flujo" id="soporteFlujo" hidden></div>
         <div class="soporte-pedidos" id="soportePedidos" hidden>
           <p class="soporte-pedidos-titulo">Elige el pedido relacionado con tu consulta</p>
           <div class="soporte-pedidos-lista" id="soportePedidosLista"></div>
@@ -172,11 +178,80 @@
     $('soporteLogin').hidden = true;
     $('soporteCuerpo').hidden = false;
     $('soporteEstado').textContent = 'En línea';
+    pintarChips();
   }
 
+  // Preguntas rápidas que se responden AQUÍ (sin gastar Gemini): datos de pago, tiempos y pedidos.
+  function pintarChips() {
+    const caja = $('soporteChips');
+    if (!caja) return;
+    caja.replaceChildren();
+    if (escalado) { caja.hidden = true; return; }
+    caja.hidden = false;
+    const chips = [
+      ['Datos de Pago Móvil', respuestaDatosPago],
+      ['¿Cuánto tarda?', respuestaTiempos],
+      ['Consultar mi pedido', respuestaPedidos],
+      ['Recargar con referencia', respuestaReferencia],
+    ];
+    chips.forEach(([texto, fn]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'soporte-chip';
+      b.textContent = texto;
+      b.addEventListener('click', () => fn().catch(() => {}));
+      caja.append(b);
+    });
+  }
+
+  function burbujaLocal(texto) {
+    $('soporteMensajes').append(burbuja({ autor: 'ia', texto, clase: 'soporte-burbuja--asistente' }));
+    bajar();
+  }
+
+  async function respuestaDatosPago() {
+    if (!window.DatosPago) { try { await cargarScript('/js/datos-pago.js?v=7'); } catch (e) { /* sigue */ } }
+    let datos = null;
+    try { datos = await window.DatosPago?.leer(); } catch (e) { datos = null; }
+    if (!datos) { burbujaLocal('Los datos de Pago Móvil están en el paso de pago de cada tienda. Si no cargan, recarga la página.'); return; }
+    const c = (datos.cuentas && datos.cuentas[datos.predeterminada || 0]) || datos;
+    burbujaLocal(`**Pago Móvil**\nBanco: ${c.banco}\nTeléfono: ${c.telefono}\nCédula: ${c.cedula}\nPaga el monto exacto del paquete y escribe los últimos 5 dígitos de la referencia.`);
+  }
+
+  function respuestaTiempos() {
+    burbujaLocal('Las recargas directas llegan normalmente en **1 a 5 minutos**. Los códigos (Roblox, Gift Cards) salen en pantalla al confirmar el pago. Si pasa de 15 minutos, consulta tu pedido aquí o escribe los 5 dígitos de tu referencia.');
+    return Promise.resolve();
+  }
+
+  async function respuestaPedidos() {
+    await cargarPedidos();
+    if ($('soportePedidos').hidden) burbujaLocal('No tienes pedidos guardados con esta cuenta todavía. Cuando recargues, aparecerán aquí y en tu perfil.');
+    else burbujaLocal('Elige el pedido con el que necesitas ayuda:');
+  }
+
+  function respuestaReferencia() {
+    burbujaLocal('Escribe los **últimos 5 dígitos** de tu referencia de Pago Móvil y te digo si está libre, usada o vencida. Si está libre, te muestro qué paquetes puedes recargar con ese monto.');
+    $('soporteInput').focus({ preventScroll: true });
+    return Promise.resolve();
+  }
+
+  let esperandoOperador = false;
   function mostrarOperador(esperando) {
+    esperandoOperador = Boolean(esperando);
     const indicador = $('soporteOperador');
-    if (indicador) indicador.hidden = !esperando;
+    if (indicador) indicador.hidden = !esperandoOperador;
+  }
+
+  // Silencio definitivo: banner fijo, sin chips ni flujo de compra; los mensajes igual se registran.
+  function aplicarEscalado(activo) {
+    escalado = Boolean(activo);
+    const chips = $('soporteChips');
+    const flujoCaja = $('soporteFlujo');
+    if (chips) chips.hidden = escalado;
+    if (escalado && flujoCaja) { flujoCaja.hidden = true; flujoCaja.replaceChildren(); flujo = null; }
+    mostrarOperador(escalado || esperandoOperador);
+    const estado = $('soporteEstado');
+    if (estado) estado.textContent = escalado ? 'Con un administrador' : 'En línea';
   }
 
   function mostrarEstadoAvisos(texto, mostrarBoton = false) {
@@ -446,6 +521,7 @@
         clase: m.autor === 'cliente' ? 'soporte-burbuja--cliente' : m.autor === 'admin' ? 'soporte-burbuja--asistente soporte-burbuja--admin' : 'soporte-burbuja--asistente',
       })));
       mostrarOperador(Boolean(r.datos.esperando_operador));
+      aplicarEscalado(Boolean(r.datos.escalado));
       pintarAvisoNoLeidos(0);
       bajar();
     } finally {
@@ -531,12 +607,165 @@
     const entrada = $('soporteInput');
     const mensaje = entrada.value.trim();
     if (!mensaje) return;
+    // Recarga asistida: exactamente 5 dígitos = consulta de referencia (sin Gemini).
+    if (/^\d{5}$/.test(mensaje) && !escalado) {
+      entrada.value = '';
+      await iniciarFlujoReferencia(mensaje).catch(() => {});
+      return;
+    }
     const pedidoContexto = necesitaSelectorPedido(mensaje);
     if (pedidoContexto) {
       pedidoElegido = '';
       await cargarPedidos();
     }
     await enviarMensaje(mensaje, { pedidoContexto });
+  }
+
+  // ===== Flujo de recarga asistida (determinista; la IA no toca el dinero) =====
+  function cajaFlujo() {
+    const caja = $('soporteFlujo');
+    caja.hidden = false;
+    return caja;
+  }
+
+  function tarjetaFlujo(html) {
+    const caja = cajaFlujo();
+    caja.replaceChildren();
+    const div = document.createElement('div');
+    div.className = 'soporte-tarjeta';
+    div.innerHTML = html;
+    caja.append(div);
+    bajar();
+    return div;
+  }
+
+  async function iniciarFlujoReferencia(cinco) {
+    const juego = paginaJuego();
+    $('soporteMensajes').append(burbuja({ autor: 'cliente', texto: cinco, clase: 'soporte-burbuja--cliente' }));
+    bajar();
+    if (!juego) {
+      burbujaLocal('Para recargar desde el chat, abre el soporte desde la página del juego que quieres recargar.');
+      return;
+    }
+    const r = await llamar({ accion: 'referencia', referencia: cinco, juegoId: juego });
+    if (!r.ok) { burbujaLocal(r.datos?.respuesta || 'No pudimos consultar esa referencia ahora.'); return; }
+    const c = r.datos.consulta || {};
+    const config = r.datos.config || {};
+    if (c.estado !== 'libre') {
+      const mensajes = {
+        usada: `❌ La referencia …${cinco} **ya fue usada** en otra recarga; no se puede volver a usar.`,
+        en_proceso: `⏳ Otro pedido está usando la referencia …${cinco} en este momento.`,
+        por_completar: `⏳ La referencia …${cinco} quedó por completar: termina la diferencia desde la página de la tienda.`,
+        vencida: `⌛ La referencia …${cinco} superó el plazo de 3 días; contacta soporte.`,
+        no_existe: `🔍 No encontramos la referencia …${cinco}. Si acabas de pagar, espera un minuto e intenta de nuevo.`,
+      };
+      burbujaLocal(mensajes[c.estado] || mensajes.no_existe);
+      return;
+    }
+    flujo = { referencia: cinco, monto: c.monto, juego, config, paquete: null, id: '', zona: '' };
+    const paquetes = Array.isArray(c.paquetes) ? c.paquetes : [];
+    if (!paquetes.length) {
+      burbujaLocal(`La referencia …${cinco} está libre por **${c.monto} Bs**, pero ningún paquete de ${config.nombre || juego} cabe en ese monto ahora.`);
+      flujo = null;
+      return;
+    }
+    const div = tarjetaFlujo(`
+      <p class="soporte-tarjeta-titulo">Referencia …${escapar(cinco)} libre · <strong>${escapar(String(c.monto))} Bs</strong></p>
+      <p class="soporte-tarjeta-sub">Elige el paquete que quieres recargar:</p>
+      <div class="soporte-paquetes"></div>`);
+    const lista = div.querySelector('.soporte-paquetes');
+    paquetes.forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'soporte-paquete';
+      b.innerHTML = `<strong>${escapar(p.nombre)}</strong><small>${escapar(String(p.precio))} Bs</small>`;
+      b.addEventListener('click', () => elegirPaqueteFlujo(p));
+      lista.append(b);
+    });
+  }
+
+  function elegirPaqueteFlujo(p) {
+    if (!flujo) return;
+    flujo.paquete = p.nombre;
+    const config = flujo.config || {};
+    if (config.sinId) { mostrarConfirmacionFlujo(); return; }
+    const div = tarjetaFlujo(`
+      <p class="soporte-tarjeta-titulo">${escapar(p.nombre)}</p>
+      <p class="soporte-tarjeta-sub">${config.zona ? 'Escribe tu ID y tu Zona (ej. 123456789 (1234)):' : 'Escribe tu ID de jugador:'}</p>
+      <input class="soporte-flujo-input" id="soporteFlujoId" autocomplete="off" placeholder="${config.zona ? 'ID (Zona)' : 'ID de jugador'}">
+      ${config.confirma ? '<label class="soporte-flujo-check"><input type="checkbox" id="soporteFlujoConfirmo"> Confirmo que el ID está bien escrito (este juego no se puede validar).</label>' : ''}
+      <button type="button" class="soporte-flujo-btn" id="soporteFlujoContinuar">Continuar</button>`);
+    div.querySelector('#soporteFlujoContinuar').addEventListener('click', () => {
+      const valor = div.querySelector('#soporteFlujoId').value.trim();
+      if (config.zona) {
+        const m = valor.match(/^(\d{3,15})\s*\((\d{1,6})\)$/);
+        if (!m) { burbujaLocal('Escribe el ID y la Zona así: 123456789 (1234).'); return; }
+        flujo.id = m[1]; flujo.zona = m[2];
+      } else {
+        if (!valor) { burbujaLocal('Escribe tu ID de jugador.'); return; }
+        flujo.id = valor;
+      }
+      if (config.confirma && !div.querySelector('#soporteFlujoConfirmo').checked) {
+        burbujaLocal('Marca la casilla confirmando que el ID está bien escrito.');
+        return;
+      }
+      mostrarConfirmacionFlujo();
+    });
+  }
+
+  function mostrarConfirmacionFlujo() {
+    if (!flujo || !flujo.paquete) return;
+    const config = flujo.config || {};
+    const div = tarjetaFlujo(`
+      <p class="soporte-tarjeta-titulo">Confirmar recarga</p>
+      <p class="soporte-tarjeta-sub">${escapar(config.nombre || flujo.juego)} · ${escapar(flujo.paquete)}<br>
+      ${config.sinId ? 'Se entrega un código en pantalla.' : `ID: ${escapar(flujo.id)}${flujo.zona ? ` (Zona ${escapar(flujo.zona)})` : ''}`}<br>
+      Referencia …${escapar(flujo.referencia)} · ${escapar(String(flujo.monto))} Bs</p>
+      <button type="button" class="soporte-flujo-btn soporte-flujo-btn--confirmar" id="soporteFlujoComprar">Confirmar y recargar</button>
+      <button type="button" class="soporte-flujo-btn soporte-flujo-btn--cancelar" id="soporteFlujoCancelar">Cancelar</button>`);
+    div.querySelector('#soporteFlujoCancelar').addEventListener('click', () => { flujo = null; $('soporteFlujo').hidden = true; });
+    div.querySelector('#soporteFlujoComprar').addEventListener('click', () => ejecutarCompraFlujo().catch(() => {}));
+  }
+
+  async function ejecutarCompraFlujo() {
+    if (!flujo || enviando) return;
+    const actual = flujo;
+    enviando = true;
+    const boton = $('soporteFlujoComprar');
+    if (boton) { boton.disabled = true; boton.textContent = 'Procesando…'; }
+    const token = await tokenSesion();
+    if (!token) { enviando = false; mostrarLogin(); return; }
+    let r;
+    try {
+      const respuesta = await fetch('/api/recargar?accion=chat_comprar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({
+          juego: actual.juego, paquete: actual.paquete, id: actual.id, zona: actual.zona,
+          referencia: actual.referencia, confirmoId: true,
+        }),
+      });
+      r = await respuesta.json().catch(() => ({}));
+    } catch (e) {
+      r = null;
+    }
+    enviando = false;
+    $('soporteFlujo').hidden = true;
+    flujo = null;
+    if (!r) {
+      burbujaLocal('La recarga quedó en proceso. Consulta su estado en tu perfil o vuelve a abrir el chat en un minuto.');
+      return;
+    }
+    if (r.status !== 'success') { burbujaLocal(r.message || 'No se pudo completar la recarga.'); return; }
+    if (r.estado === 'completada' && r.code) {
+      burbujaLocal(`✅ **Recarga completada.** Tu código:\n${r.code}\nPedido: ${r.idPedido}`);
+    } else if (r.estado === 'completada') {
+      burbujaLocal(`✅ **Recarga completada.** Pedido: ${r.idPedido}. ${r.message || ''}`);
+    } else if (r.estado === 'en_proceso' || r.estado === 'revision') {
+      burbujaLocal(`⏳ ${r.message || 'Tu pedido quedó en proceso.'} Pedido: ${r.idPedido}. Puedes verlo en tu perfil.`);
+    } else {
+      burbujaLocal(r.message || 'No se pudo completar la recarga.');
+    }
   }
 
   function necesitaSelectorPedido(mensaje) {
@@ -562,12 +791,14 @@
     try {
       const r = await llamar({
         mensaje, pedido: pedidoElegido, pedidoContexto, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
+        flujoCompra: Boolean(flujo),
       });
       escribiendo.remove();
       if (r.sinSesion) { mostrarLogin(); return; }
       if (r.ok) {
         contenedor.append(burbuja({ autor: 'ia', texto: r.datos.respuesta, clase: 'soporte-burbuja--asistente' }));
         mostrarOperador(Boolean(r.datos.esperando_operador));
+        aplicarEscalado(Boolean(r.datos.escalado));
       } else {
         const texto = r.datos?.respuesta || 'No pudimos enviar tu mensaje. Intenta de nuevo en unos minutos.';
         contenedor.append(burbuja({ autor: 'ia', texto, clase: 'soporte-escribiendo' }));
@@ -615,11 +846,18 @@
     contenedor.append(pendiente);
     bajar();
     try {
+      // OCR con el MISMO motor de las tiendas (sobre el original, antes de comprimir).
+      let ocr = null;
+      try {
+        if (!window.LectorReferencia) await cargarScript('/js/lector-referencia.js?v=2');
+        ocr = await window.LectorReferencia.leerDatos(archivo, []);
+      } catch (e) { ocr = null; }
       const imagen = await comprimirImagen(archivo);
       document.querySelectorAll('#soporteMensajes .soporte-imagen').forEach((foto) => foto.remove());
       const r = await llamar({
         accion: 'imagen',
         imagen,
+        ocr: ocr || undefined,
         texto: $('soporteInput').value.trim(),
         juego: nombreJuego(),
         juegoId: paginaJuego(),
@@ -633,6 +871,7 @@
       }
       $('soporteInput').value = '';
       mostrarOperador(Boolean(r.datos.esperando_operador));
+      aplicarEscalado(Boolean(r.datos.escalado));
       await cargarMensajes(true);
     } catch (error) {
       pendiente.remove();
