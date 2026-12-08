@@ -849,7 +849,7 @@
       // OCR con el MISMO motor de las tiendas (sobre el original, antes de comprimir).
       let ocr = null;
       try {
-        if (!window.LectorReferencia) await cargarScript('/js/lector-referencia.js?v=2');
+        if (!window.LectorReferencia) await cargarScript('/js/lector-referencia.js?v=3');
         ocr = await window.LectorReferencia.leerDatos(archivo, []);
       } catch (e) { ocr = null; }
       const imagen = await comprimirImagen(archivo);

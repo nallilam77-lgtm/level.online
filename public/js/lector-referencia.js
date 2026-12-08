@@ -11,7 +11,7 @@
   // Palabras que identifican la línea donde va la referencia en los bancos venezolanos
   const ETIQUETA_REFERENCIA = /(referencia|ref\b|ref\.|operaci[oó]n|n[uú]mero de operaci|transacci[oó]n|comprobante|serial|secuencia|n[°ºo]\s*de\s*ref|nro\.?\s*(de\s*)?(ref|operaci|transac|comprob))/i;
   // Líneas cuyos números son datos personales, montos o fechas (no referencias)
-  const ETIQUETA_DESCARTE = /(c[eé]dula|\bc\.?\s?i\b|identificaci|\brif\b|tel[eé]fono|\btelf|\btlf|celular|n[uú]mero de cuenta|\bcuenta\b|monto|\bbs\.?\b|bol[ií]vares|fecha|hora|beneficiario|destino|origen|emisor|receptor)/i;
+  const ETIQUETA_DESCARTE = /(c[eé]dula|\bc\.?\s?i\b|identificaci|\brif\b|tel[eé]fono|\btelf|\btlf|celular|n[uú]mero de cuenta|\bcuenta\b|monto|\bbs\.?\b|bol[ií]vares|fecha|hora|beneficiario|destino|origen|emisor|receptor|comisi|total|autorizador|autorizaci|concepto|banco|documento)/i;
   const SEPARADOR = '[ \\t.\\-]?'; // sin saltos de línea: no debe unir números de líneas distintas
 
   let promesaTesseract = null;
@@ -77,7 +77,7 @@
 
   // Un candidato es inválido si contiene un número prohibido o parece teléfono/cédula
   function esCandidatoValido(numero, nucleos) {
-    if (numero.length < 6 || numero.length > 20) return false;
+    if (numero.length < 6 || numero.length > 12) return false;
     if (nucleos.some((n) => numero.includes(n) || n.includes(numero))) return false;
     const ultimos5 = numero.slice(-5);
     if (nucleos.some((n) => n.slice(-5) === ultimos5)) return false;
@@ -91,13 +91,22 @@
     return descarte ? texto.slice(0, descarte.index) : texto;
   }
 
+  // Corridas de dígitos (con confusiones OCR dentro). El icono de copiar ("papelito") va
+  // separado por un espacio: al NO corregir el texto completo, ese glifo no se pega al número.
+  // La corrección O->0 / l->1 se aplica solo DENTRO de cada corrida, y se recorta a 12 dígitos
+  // (longitud máxima de una referencia) por si el icono quedó pegado al final.
   function numerosEnLinea(linea) {
-    return (quitarFechasYHoras(linea).match(/\d{6,20}/g) || []);
+    return (quitarFechasYHoras(linea).match(/[\dOoIl|]{6,20}/g) || [])
+      // El icono de copiar pegado al final se lee como una letra (O/l/I): se descarta ese glifo final.
+      .map((run) => (/[OoIl|]$/.test(run) && run.length - 1 >= 6 ? run.slice(0, -1) : run))
+      .map((run) => corregirOCR(run).replace(/\D/g, ''))
+      .map((run) => (run.length > 12 ? run.slice(0, 12) : run))
+      .filter((run) => run.length >= 6);
   }
 
   function extraerReferencia(textoOCR, datosExtra) {
     const nucleos = construirExclusiones(datosExtra);
-    const lineas = borrarNumerosProhibidos(corregirOCR(textoOCR), nucleos)
+    const lineas = borrarNumerosProhibidos(textoOCR, nucleos)
       .split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
     // 1) Número en la misma línea de la etiqueta "Referencia/Operación" o en la siguiente
@@ -211,9 +220,13 @@
     if (!file || !file.type.startsWith('image/')) return { referencia: null, monto: null, banco: null };
     try {
       const texto = await reconocer(file);
+      const monto = extraerMonto(texto);
+      // El monto (en céntimos) también se excluye: nunca debe tomarse como referencia.
+      const exclusiones = [...(datosExtra || [])];
+      if (monto) exclusiones.push(String(Math.round(monto * 100)));
       return {
-        referencia: extraerReferencia(texto, datosExtra),
-        monto: extraerMonto(texto),
+        referencia: extraerReferencia(texto, exclusiones),
+        monto,
         banco: extraerBanco(texto),
       };
     } catch (e) {
