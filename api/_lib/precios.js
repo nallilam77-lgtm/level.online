@@ -170,6 +170,8 @@ export async function conPreciosSupabase(juego, datos) {
     .map((f) => ({
       ...(deLaHoja.get(String(f.paquete).trim()) || {}),
       diamantes: f.paquete,
+      // La tienda compartida de juegos nuevos valida que el paquete sea de cantidad unitaria.
+      cantidad: Number(f.cantidad) || 1,
       precio: formatearVES(Number(f.precio)),
       // Lo que se cobra (nunca va al navegador: sinProducto lo quita)
       precioCobro: Number(f.precio_cobro) > 0 ? Number(f.precio_cobro) : Number(f.precio),
