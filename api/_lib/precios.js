@@ -170,7 +170,8 @@ export async function conPreciosSupabase(juego, datos) {
     .map((f) => ({
       ...(deLaHoja.get(String(f.paquete).trim()) || {}),
       diamantes: f.paquete,
-      // La tienda compartida de juegos nuevos valida la cantidad y el stock antes de mostrarlo.
+      // La tienda compartida de juegos nuevos valida estado, cantidad y stock antes de mostrarlo.
+      activo: f.activo,
       cantidad: Number(f.cantidad) || 1,
       en_stock: f.en_stock,
       precio: formatearVES(Number(f.precio)),

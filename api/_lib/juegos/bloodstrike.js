@@ -29,8 +29,8 @@ const TIEMPOS = {
 // "🩸 Blood Strike → 🔄 Traer productos de Central One" de bloodstrike.gs): obtener_precios lo manda
 // como "producto". Nunca se envía al navegador (ver sinProducto).
 const PRODUCTO_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Ni el product_id de Central One ni el precio de cobro interno van al navegador
-const sinProducto = ({ producto, precioCobro, cantidad, en_stock, ...paquete }) => paquete;
+// Ni product_id ni metadatos internos (precio de cobro, estado, cantidad, stock) van al navegador.
+const sinProducto = ({ producto, precioCobro, activo, cantidad, en_stock, ...paquete }) => paquete;
 
 // Paquete del catálogo que corresponde a lo que pidió el cliente. Si dos columnas dan la misma clave
 // (p. ej. dos nombres que se reducen a "105") no se sabe cuál comprar: { repetido: true }.
