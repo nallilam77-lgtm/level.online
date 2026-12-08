@@ -183,6 +183,7 @@
       if (!res.ok || data.status !== 'success') throw new Error(data.message || 'No se pudieron leer los precios.');
       catalogoBase = data.catalogo;
       render(data.catalogo);
+      if (data.catalogo.length) mostrar('');
     } catch (e) {
       mostrar(e.message || 'No se pudieron cargar los paquetes. Intenta de nuevo.', 'error');
     }
