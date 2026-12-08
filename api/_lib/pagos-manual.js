@@ -22,6 +22,7 @@ import { conCache } from './externo.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { tokenDe, datosDeLaRecarga, marcarSolicitudPago, guardarPorVerificar, conHistorial } from './historial.js';
 import { cifrar, descifrar } from './cifrado.js';
+import { esHoyVE, inicioDiaVE } from './fecha-ve.js';
 
 // Si la página del cliente es vieja (sin js/pago-manual.js), esto es lo que ve en la ventana de error
 // (el cliente no sabe que el pago se revisa a mano: solo que su recarga está pendiente)
@@ -74,11 +75,13 @@ export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
     const idJugador = corto(String(d.idJugador ?? '').toLowerCase(), 60);
     const pendiente = async () => {
       const [fila] = (await leerDonde('pagos_solicitudes',
-        `ultimos5=eq.${ultimos5}&estado=eq.pendiente&order=creado.asc&limit=1`, 'id,id_pedido')) || [];
+        `ultimos5=eq.${ultimos5}&estado=eq.pendiente&order=creado.asc&limit=1`, 'id,id_pedido,creado')) || [];
       if (!fila) return null;
+      if (!esHoyVE(fila.creado)) return { fueraDeFecha: true };
       return idPedido && fila.id_pedido === String(idPedido) ? fila.id : { repetida: true };
     };
     let id = await pendiente();
+    if (id?.fueraDeFecha) return id;
     if (id?.repetida) {
       console.info(`🖐️ Referencia repetida en Revisar pagos: …${ultimos5} · ${juego} (ya hay una pendiente)`);
       return id;
@@ -226,12 +229,15 @@ export async function solicitudResolver(req, res) {
 
   let fila;
   try {
-    [fila] = (await leer('pagos_solicitudes', { id }, 'id,ultimos5,juego,monto,estado,id_pedido,datos')) || [];
+    [fila] = (await leer('pagos_solicitudes', { id }, 'id,ultimos5,juego,monto,estado,id_pedido,datos,creado')) || [];
   } catch (error) {
     console.error('⚠️ pagos a mano: no se pudo leer la solicitud:', error.message);
     return res.status(503).json({ status: 'error', message: 'No se pudo leer. Intenta de nuevo.' });
   }
   if (!fila) return res.status(404).json({ status: 'error', message: 'Esa solicitud ya no existe.' });
+  if (accion !== 'rechazar' && !esHoyVE(fila.creado)) {
+    return res.status(409).json({ status: 'error', message: 'Esta solicitud es de un día anterior. La página solo procesa pagos de hoy (hora de Venezuela); puedes rechazarla o atenderla por soporte.' });
+  }
   if (accion === 'deshacer') return deshacerRechazo(req, res, fila, b, actorAdmin);
   if (fila.estado !== 'pendiente') return res.status(409).json({ status: 'error', message: `Esa solicitud ya está ${fila.estado}.` });
   const ahora = new Date().toISOString();
@@ -446,10 +452,10 @@ async function deshacerRechazo(req, res, fila, b, actorAdmin) {
 // de cada minuto como respaldo (buscarParaSoltar).
 // =========================================================================
 export async function soltarAutomatico(id, referencia) {
-  const [fila] = (await leer('pagos_solicitudes', { id }, 'id,ultimos5,juego,monto,estado,id_pedido')) || [];
-  if (!fila || fila.estado !== 'pendiente' || !String(referencia).endsWith(fila.ultimos5)) return { ok: false, motivo: 'no aplica' };
-  const [pago] = (await leer('pagos', { referencia }, 'estado,monto')) || [];
-  if (!pago || pago.estado !== 'verificado') return { ok: false, motivo: 'el pago ya no está libre' };
+  const [fila] = (await leer('pagos_solicitudes', { id }, 'id,ultimos5,juego,monto,estado,id_pedido,creado')) || [];
+  if (!fila || fila.estado !== 'pendiente' || !esHoyVE(fila.creado) || !String(referencia).endsWith(fila.ultimos5)) return { ok: false, motivo: 'no aplica hoy' };
+  const [pago] = (await leer('pagos', { referencia }, 'estado,monto,recibido')) || [];
+  if (!pago || pago.estado !== 'verificado' || !esHoyVE(pago.recibido)) return { ok: false, motivo: 'el pago no es de hoy o ya no está libre' };
   const ahora = new Date().toISOString();
   const tomada = await actualizar('pagos_solicitudes', `id=eq.${id}&estado=eq.pendiente`, { estado: 'aprobado', resuelto: ahora, referencia, nota: 'auto' }, 'id');
   if (!tomada?.length) return { ok: false, motivo: 'ya no está pendiente' };
@@ -474,11 +480,11 @@ export async function soltarAutomatico(id, referencia) {
 
 /** Solicitudes pendientes cuyo pago ya llegó (una sola solicitud y un solo pago libre con esos 5 dígitos). */
 export async function buscarParaSoltar(ultimos5) {
-  const desde = new Date(Date.now() - 3 * 864e5).toISOString();
+  const desde = inicioDiaVE();
   const filtro = ultimos5 ? `ultimos5=eq.${ultimos5}&` : '';
-  const pendientes = (await leerDonde('pagos_solicitudes', `${filtro}estado=eq.pendiente&creado=gt.${desde}&order=creado.asc`, 'id,ultimos5,creado,monto,ip')) || [];
+  const pendientes = (await leerDonde('pagos_solicitudes', `${filtro}estado=eq.pendiente&creado=gte.${desde}&order=creado.asc`, 'id,ultimos5,creado,monto,ip')) || [];
   // Una conexión con varias solicitudes esperando (podría estar probando números al azar): nada automático
-  const todas = (await leerDonde('pagos_solicitudes', `estado=eq.pendiente&creado=gt.${desde}`, 'ip')) || [];
+  const todas = (await leerDonde('pagos_solicitudes', `estado=eq.pendiente&creado=gte.${desde}`, 'ip')) || [];
   const porIp = new Map();
   for (const t of todas) if (t.ip) porIp.set(t.ip, (porIp.get(t.ip) || 0) + 1);
   const parejas = [];
@@ -488,7 +494,7 @@ export async function buscarParaSoltar(ultimos5) {
     if (lista.length !== 1) continue;                       // dos clientes esperando con los mismos 5: lo decide el administrador
     const s = lista[0];
     if (s.ip && (porIp.get(s.ip) || 0) > 1) continue;
-    const libres = (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gt.${desde}`, 'referencia,recibido,monto')) || [];
+    const libres = (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gte.${desde}`, 'referencia,recibido,monto')) || [];
     if (libres.length !== 1) continue;                      // ninguno o varios pagos posibles: lo decide el administrador
     // El pago llegó entre 10 min antes y 60 min después de que el cliente escribiera la referencia, y por el monto
     // de su pedido (±1 Bs): así nadie se queda con el pago de otro dejando números al azar en "Revisar pagos"

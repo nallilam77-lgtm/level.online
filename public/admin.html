@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=87" defer></script>
+  <script src="/js/admin.js?v=88" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -253,7 +253,7 @@
             <h2>Revisar pagos</h2>
             <button type="button" class="btn-ver" id="actualizarPorAprobar">Actualizar</button>
           </div>
-          <p class="nota" id="notaPorAprobar">Pagos que el cliente hizo y cuya notificación no llegó (el cliente ve su recarga "Pendiente"). Búscalo en tu banco: si está, revisa el <strong>monto que llegó</strong> y toca <strong>Soltar diamantes</strong> (la referencia completa es opcional). Si no está, <strong>Rechazar</strong> y escribe el motivo: el cliente lo ve.</p>
+          <p class="nota" id="notaPorAprobar">Pagos que el cliente hizo hoy y cuya notificación no llegó. Solo se pueden aprobar solicitudes creadas hoy (hora de Venezuela); las anteriores deben rechazarse o atenderse por soporte. Búscalo en tu banco: revisa el <strong>monto que llegó</strong> antes de soltar.</p>
           <ul class="pedidos" id="listaPorAprobar"></ul>
         </div>
 

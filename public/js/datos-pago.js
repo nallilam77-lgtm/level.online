@@ -9,11 +9,15 @@
 // Si Supabase no responde, se usa la copia vieja de Firestore (configuracion/pago_movil) para que la
 // página nunca quede sin datos de pago. Sin SDK: un fetch a la API REST (la página no espera librerías).
 (function () {
-  const CLAVE_CONFIG = 'levelup_sesion_config';   // la misma que js/sesion.js (URL y llave pública de Supabase)
   const PROYECTO = 'levelupstore-87d4d';
   const CLAVE_WEB = 'AIzaSyBIdEh_HzzB8dnzG8qkPQYOIo2kSb_F6xQ'; // clave pública de la app web de Firebase
   const URL_FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROYECTO}/databases/(default)/documents/configuracion/pago_movil?key=${CLAVE_WEB}`;
   const CSS = '/css/datos-pago.css?v=4';
+  const CACHE_MS = 30000;
+  let cacheDatos = null;
+  let cacheCargada = false;
+  let cacheVence = 0;
+  let lecturaEnCurso = null;
 
   // Las tiendas pintan estos datos con innerHTML: solo letras, números, espacios y . - ( ) /
   const limpio = (v, max = 60) => String(v ?? '').replace(/[^\p{L}\p{N} .,\-()/]/gu, '').trim().slice(0, max);
@@ -36,24 +40,11 @@
     };
   }
 
-  async function configuracion() {
-    try {
-      const c = JSON.parse(sessionStorage.getItem(CLAVE_CONFIG) || 'null');
-      if (c && c.supabaseUrl) return c;
-    } catch (e) { /* sigue */ }
-    const c = await (await fetch('/api/version?config=1')).json();
-    try { sessionStorage.setItem(CLAVE_CONFIG, JSON.stringify(c)); } catch (e) { /* sin almacenamiento */ }
-    return c;
-  }
-
   async function deSupabase() {
-    const c = await configuracion();
-    if (!c || !c.supabaseUrl || !c.supabaseKey) return null;
-    const res = await fetch(`${c.supabaseUrl}/rest/v1/configuracion?select=valor&clave=eq.pago_movil`, {
-      headers: { apikey: c.supabaseKey, Accept: 'application/json' },
-    });
+    const res = await fetch('/api/juego?accion=pago_movil');
     if (!res.ok) return null;
-    return armar(((await res.json())[0] || {}).valor);
+    const resultado = await res.json();
+    return resultado?.status === 'success' ? armar(resultado.datos) : null;
   }
 
   async function deFirestore() {
@@ -66,15 +57,24 @@
 
   // Devuelve { banco, telefono, cedula, cuentas, predeterminada } o null si no hay forma de leerlos
   async function leer() {
+    if (cacheCargada && Date.now() < cacheVence) return cacheDatos;
+    if (lecturaEnCurso) return lecturaEnCurso;
+    lecturaEnCurso = (async () => {
+      let resultado = null;
+      try {
+        resultado = await deSupabase();
+      } catch (e) { /* Supabase no respondió: copia de Firestore */ }
+      if (!resultado) {
+        try { resultado = await deFirestore(); } catch (e) { resultado = null; }
+      }
+      cacheDatos = resultado;
+      cacheCargada = true;
+      cacheVence = Date.now() + CACHE_MS;
+      return resultado;
+    })().finally(() => { lecturaEnCurso = null; });
     try {
-      const d = await deSupabase();
-      if (d) return d;
-    } catch (e) { /* Supabase no respondió: copia de Firestore */ }
-    try {
-      return await deFirestore();
-    } catch (e) {
-      return null;
-    }
+      return await lecturaEnCurso;
+    } catch (e) { return null; }
   }
 
   function cargarCss() {

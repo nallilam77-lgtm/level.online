@@ -295,3 +295,7 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Síntoma**: el banco muestra 4.000 Bs, pero el monto guardado en `pagos` no coincide o queda en cero.
 **Causa**: MacroDroid puede enviar formatos `4.000,00` (Venezuela) o `4,000.00` (EE. UU.); el parser anterior no interpretaba correctamente el segundo y la API permitía guardar un monto cero.
 **Regla**: `limpiarMontoVES` debe manejar ambos formatos y variantes con espacios; `pagoRecibido` nunca debe guardar montos `<= 0`. Mantener `monto_texto` para comparar el valor original con `monto` en Admin → Pagos. Si MacroDroid convierte `"4.000"` a número JSON `4` antes de enviarlo, Vercel no puede inferir los tres ceros: mandar el importe como texto o como número `4000`. Los montos cero históricos se revisan en Admin → Control → Conciliación; no corregir automáticamente pagos que ya pudieron usarse.
+
+## 23. El checkout solo acepta pagos del día (hora de Venezuela)
+
+**Regla**: `pagos_solo_hoy.sql` filtra por `pagos.recibido` desde las 00:00 de Caracas; el mismo límite rige para `pagos_tomar`, cambios que aparten pagos, parciales, Recarga rápida y soltado automático. También bloquea aprobar solicitudes creadas otro día (las anteriores se pueden rechazar o atender por soporte). La limpieza deja intactos los pagos históricos con monto cero. `recibido` es cuándo MacroDroid/Supabase recibió el aviso, NO la fecha real del banco. Si la notificación llega al día siguiente, hace falta que MacroDroid envíe una fecha bancaria verificada para distinguirla.

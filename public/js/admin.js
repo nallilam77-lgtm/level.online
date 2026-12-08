@@ -53,6 +53,11 @@
     const lunes = dia - ((new Date(dia).getUTCDay() + 6) % 7) * DIA;
     return { dia: new Date(dia + DESFASE), semana: new Date(lunes + DESFASE), semanaPasada: new Date(lunes - 7 * DIA + DESFASE) };
   }
+  const esDeHoyVE = (iso) => {
+    const t = Date.parse(iso);
+    const inicio = iniciosVE().dia.getTime();
+    return Number.isFinite(t) && t >= inicio && t < inicio + 864e5;
+  };
 
   // Hora corta para las filas: hoy solo la hora; otro día, también la fecha
   function horaCorta(iso) {
@@ -3163,7 +3168,8 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     cargarRechazados().catch(() => {});
     const lista = $('listaPorAprobar');
     const { data, error } = await cliente.from('pagos_solicitudes').select('id,ultimos5,juego,monto,id_jugador,paquete,telefono,creado')
-      .eq('estado', 'pendiente').order('creado', { ascending: true }).limit(100);
+      // Priorizar lo que sí puede aprobarse hoy; un atasco histórico no debe ocultar solicitudes nuevas.
+      .eq('estado', 'pendiente').order('creado', { ascending: false }).limit(100);
     if (error) {
       // Sin la tabla (falta correr supabase/pagos-manual.sql) no se molesta en ninguna otra parte
       lista.replaceChildren(el('li', 'vacio', 'Todavía no está instalado: corre supabase/pagos-manual.sql en Supabase.'));
@@ -3184,38 +3190,47 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     // ¿Ya llegó por la macro (últimos 3 días) un pago que termina igual? (la notificación llegó tarde)
     const llegados = {};
     try {
-      const finales = [...new Set(data.map((s) => s.ultimos5))].filter((u) => /^\d{5}$/.test(u));
-      const { data: pagosIguales } = await cliente.from('pagos').select('referencia,monto,estado,recibido,origen')
-        .or(finales.map((u) => `referencia.like.*${u}`).join(','))
-        .gt('recibido', new Date(Date.now() - 3 * 864e5).toISOString()).order('recibido', { ascending: false });
-      (pagosIguales || []).forEach((p) => { (llegados[p.referencia.slice(-5)] ||= []).push(p); });
+      const actuales = data.filter((s) => esDeHoyVE(s.creado));
+      const finales = [...new Set(actuales.map((s) => s.ultimos5))].filter((u) => /^\d{5}$/.test(u));
+      if (finales.length) {
+        const { data: pagosIguales } = await cliente.from('pagos').select('referencia,monto,estado,recibido,origen')
+          .or(finales.map((u) => `referencia.like.*${u}`).join(','))
+          .gte('recibido', iniciosVE().dia.toISOString()).order('recibido', { ascending: false });
+        (pagosIguales || []).forEach((p) => { (llegados[p.referencia.slice(-5)] ||= []).push(p); });
+      }
     } catch (e) { /* sin esto, la fila sale como siempre */ }
     data.forEach((s) => lista.append(filaPorAprobar(s, repetidas[s.ultimos5], llegados[s.ultimos5] || [])));
   }
 
   function filaPorAprobar(s, iguales = 1, llegados = []) {
     const li = el('li', 'pedido');
+    const esDeHoy = esDeHoyVE(s.creado);
     const cabeza = el('div', 'pedido-cabeza');
     cabeza.append(el('strong', '', `${JUEGOS[s.juego] || s.juego}${s.paquete ? ' · ' + s.paquete : ''}`), el('span', 'etiqueta etiqueta--en_revision', hace(s.creado)));
     const datos = el('span', '');
     datos.append('Termina en ', el('strong', 'codigo-nombre', s.ultimos5), s.id_jugador ? ` · ID ${s.id_jugador}` : '');
     li.append(cabeza, datos);
+    if (!esDeHoy) li.append(el('span', 'motivo-fallo', 'Solicitud de un día anterior: la página ya no puede aprobarla. Recházala o atiéndela por soporte.'));
     if (iguales > 1) li.append(el('span', 'motivo-fallo', `⚠️ Hay ${iguales} pedidos con …${s.ultimos5}: en tu banco debe haber un pago por cada uno. Revisa ID y monto, y escribe la referencia completa.`));
     if (Number(s.monto) > 0) li.append(el('span', 'por-aprobar-monto', `Debe llegar: ${bs(s.monto)} Bs`));
     const campos = el('div', 'aprobar-campos');
-    const ref = el('input');
-    ref.type = 'text'; ref.inputMode = 'numeric'; ref.maxLength = 30; ref.autocomplete = 'off';
-    ref.placeholder = `Referencia completa (opcional, …${s.ultimos5})`;
-    ref.setAttribute('aria-label', `Referencia completa del pago que termina en ${s.ultimos5} (opcional)`);
-    const monto = el('input');
-    monto.type = 'text'; monto.inputMode = 'decimal'; monto.maxLength = 20; monto.autocomplete = 'off';
-    monto.placeholder = 'Monto que llegó (Bs)';
-    monto.setAttribute('aria-label', 'Monto que llegó en Bs');
-    if (Number(s.monto) > 0) monto.value = bs(s.monto);
-    campos.append(ref, monto);
+    let ref = null;
+    let monto = null;
+    if (esDeHoy) {
+      ref = el('input');
+      ref.type = 'text'; ref.inputMode = 'numeric'; ref.maxLength = 30; ref.autocomplete = 'off';
+      ref.placeholder = `Referencia completa (opcional, …${s.ultimos5})`;
+      ref.setAttribute('aria-label', `Referencia completa del pago que termina en ${s.ultimos5} (opcional)`);
+      monto = el('input');
+      monto.type = 'text'; monto.inputMode = 'decimal'; monto.maxLength = 20; monto.autocomplete = 'off';
+      monto.placeholder = 'Monto que llegó (Bs)';
+      monto.setAttribute('aria-label', 'Monto que llegó en Bs');
+      if (Number(s.monto) > 0) monto.value = bs(s.monto);
+      campos.append(ref, monto);
+    }
     // La notificación llegó después: si hay un pago LIBRE que termina igual, se rellena su referencia y monto
     // (al soltar se usa ESE pago, no se guarda otro). Si ya se usó, se avisa: el cliente quizás ya recargó con él.
-    const libre = llegados.find((p) => p.estado === 'verificado');
+    const libre = esDeHoy ? llegados.find((p) => p.estado === 'verificado') : null;
     if (libre) {
       ref.value = libre.referencia;
       monto.value = bs(libre.monto);
@@ -3230,10 +3245,12 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     if (s.telefono) acciones.append(enlaceWhatsapp(s.telefono, `Hola, te escribimos de Level Up por tu pago con referencia terminada en ${s.ultimos5}.`));
     // Free Fire y Mobile Legends dan diamantes; los demás juegos, su recarga
     const soltar = ['freefire', 'mobilelegends'].includes(s.juego) ? '✅ Soltar diamantes' : '✅ Soltar recarga';
-    acciones.append(
+    if (esDeHoy) acciones.append(
       boton(soltar, 'btn-ver btn-pagar', (b) => resolverSolicitud(s, 'aprobar', b, salida, ref.value, monto.value)),
-      boton('❌ Rechazar', 'btn-ver btn-ver--peligro', (b) => resolverSolicitud(s, 'rechazar', b, salida)));
-    li.append(campos, acciones, salida);
+    );
+    acciones.append(boton('❌ Rechazar', 'btn-ver btn-ver--peligro', (b) => resolverSolicitud(s, 'rechazar', b, salida)));
+    if (esDeHoy) li.append(campos);
+    li.append(acciones, salida);
     return li;
   }
 
@@ -3567,12 +3584,14 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
           ? `❌ Ese pago ya se usó el ${fecha(usado.usado)}${usado.referencia && usado.referencia !== referencia ? ` (pago ${usado.referencia})` : ''}: no se puede usar otra vez.${hecha ? ` Le diste: ${hecha.paquete} (${hecha.cuenta}).` : ''}`
           : hecha
             ? `❌ Ya hay una recarga con esa referencia (${hecha.paquete}, ${hecha.cuenta}, ${fecha(hecha.creado)}).`
+            : r.fueraDeFecha
+              ? '⏰ El pago es de un día anterior: la tienda solo procesa pagos recibidos hoy (hora de Venezuela).'
             : '🔍 No hay ningún pago con esos dígitos. Si el banco no manda notificación, agrégalo a mano en "Pagos recibidos".';
         return;
       }
       // Hay pago(s) libre(s). Si hay varios con esos dígitos, el administrador elige cuál es el del cliente
       RAPIDA.estado.textContent = '';
-      const libres = (r.pagos || []).filter((p) => p.estado === 'verificado');
+      const libres = (r.pagos || []).filter((p) => p.estado === 'verificado' && esDeHoyVE(p.recibido));
       const distinta = referencia.length >= 6 && libres.length === 1 && libres[0].referencia !== referencia;
       if (libres.length > 1) {
         rapidaPago = null;

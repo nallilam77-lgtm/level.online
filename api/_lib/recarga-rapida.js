@@ -22,6 +22,7 @@ import { supabaseActivo, leer, leerDonde, guardar, esAdminToken } from './supaba
 import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { MARGEN_RAPIDA_BS, deficitTolerado, cambiarPago } from './motor-pagos.js';
+import { inicioDiaVE, esHoyVE } from './fecha-ve.js';
 
 const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
 const DIAS = 3;
@@ -66,8 +67,9 @@ async function buscar(res, b) {
   const usados = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&usado=gt.${new Date(Date.now() - 30 * 864e5).toISOString()}&order=usado.desc`, 'referencia,usado').catch(() => [])) || [];
   const [pendiente] = (await leerDonde('pagos_solicitudes', `ultimos5=eq.${cinco}&estado=eq.pendiente&order=creado.asc&limit=1`, 'id,juego,paquete,monto,creado').catch(() => [])) || [];
   const hechas = (await leerDonde('recargas', `referencia=eq.${cinco}&creado=gt.${dias}&order=creado.desc`, 'cuenta,paquete,estado,creado').catch(() => [])) || [];
-  const libre = pagos.find((p) => p.estado === 'verificado') || null;
-  return res.status(200).json({ status: 'success', referencia: escrita, ultimos5: cinco, libre, pagos, usados, pendiente: pendiente || null, hechas });
+  const libre = pagos.find((p) => p.estado === 'verificado' && esHoyVE(p.recibido)) || null;
+  const fueraDeFecha = pagos.some((p) => p.estado === 'verificado' && !esHoyVE(p.recibido));
+  return res.status(200).json({ status: 'success', referencia: escrita, ultimos5: cinco, libre, pagos, usados, pendiente: pendiente || null, hechas, fueraDeFecha });
 }
 
 /**
@@ -132,12 +134,14 @@ async function recargar(req, res, b) {
   // dígitos, el más reciente libre. Si hay VARIOS libres con esos dígitos no se elige solo: el paso 1 los
   // hace elegir y este paso lo exige (nadie se queda con el pago de otro sin querer).
   const columnasPago = 'referencia,estado,monto,recibido';
-  const libres = async () => (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gt.${dias}&order=recibido.desc`, columnasPago).catch(() => [])) || [];
+  const libres = async () => (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gte.${inicioDiaVE()}&order=recibido.desc`, columnasPago).catch(() => [])) || [];
   let elegido = null;
   if (escrita.length >= 6) {
     const [exacto] = (await leer('pagos', { referencia: escrita }, columnasPago).catch(() => [])) || [];
-    if (exacto?.estado === 'verificado') {
+    if (exacto?.estado === 'verificado' && esHoyVE(exacto.recibido)) {
       elegido = exacto;
+    } else if (exacto?.estado === 'verificado') {
+      return res.status(409).json({ status: 'error', message: 'Solo se pueden procesar pagos recibidos hoy (hora de Venezuela).' });
     } else if (exacto) {
       return res.status(409).json({ status: 'error', message: `El pago ${exacto.referencia} ya no está libre (está "${exacto.estado}"): no se puede usar otra vez.` });
     } else {

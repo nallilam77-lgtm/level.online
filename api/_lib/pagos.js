@@ -14,6 +14,7 @@ import { tokenDe } from './historial.js';
 import { cambiarPago } from './motor-pagos.js';
 import { guardarPagoManual, buscarParaSoltar, pedirSoltar } from './pagos-manual.js';
 import { registrarErrorRuntime } from './errores-runtime.js';
+import { inicioDiaVE } from './fecha-ve.js';
 
 // El pago que acaba de llegar es de un cliente que esperaba en "Revisar pagos": se le hace la recarga (en recargar.js,
 // que tiene 180 s; aquí la función de MacroDroid solo tiene 30). Nunca lanza.
@@ -52,11 +53,11 @@ const ORIGENES = new Set(['pago_movil', 'bdv', 'transferencia']);
  * Es la que este pago cubre. null si no hay.
  */
 async function pagoYaSoltado(referencia, monto) {
-  const desde = new Date(Date.now() - 3 * 864e5).toISOString();
+  const hoy = inicioDiaVE();
   // Sin referencia completa (nota "sin_ref") o CON ella (nota vacía): la notificación del banco puede traer la
   // referencia con otro formato (más o menos dígitos) que la que escribió el administrador, y no chocaría
   const filas = await leerDonde('pagos_solicitudes',
-    `ultimos5=eq.${referencia.slice(-5)}&estado=eq.aprobado&or=(nota.eq.sin_ref,nota.is.null)&resuelto=gt.${desde}&order=resuelto.asc`,
+    `ultimos5=eq.${referencia.slice(-5)}&estado=eq.aprobado&or=(nota.eq.sin_ref,nota.is.null)&creado=gte.${hoy}&order=resuelto.asc`,
     'id,id_pedido,juego,monto,referencia,nota');
   for (const s of Array.isArray(filas) ? filas : []) {
     if (s.referencia === referencia) continue;   // la misma referencia: ya la frena la regla de la base
