@@ -23,9 +23,9 @@ export const margenActual = () => deficitTolerado.getStore() || MARGEN_BS;
 export const MENSAJES_PAGO = {
   en_proceso: '⚠️ Otro cliente está procesando esta referencia en este momento.',
   vencido: '⌛ Este pago tiene más de 3 días: abre el chat de soporte con tu referencia y lo revisamos.',
-  dia_anterior: '⏰ La página solo acepta pagos recibidos hoy (hora de Venezuela). Contacta soporte si necesitas revisar un pago anterior.',
+  dia_anterior: '⏰ Ese pago está fuera del plazo de 3 días desde que llegó a Level Up. Contacta soporte si necesitas revisarlo.',
   por_completar: '⏳ Este pago no alcanzó y está esperando que completes la diferencia: usa el botón "Completar pago" de la tienda o abre el chat de soporte.',
-  usado: '❌ Este pago ya fue validado y gastado en otra recarga.',
+  usado: '❌ Los últimos 5 dígitos coinciden con una referencia ya usada. No la vuelvas a enviar; si es otro pago, contacta soporte con la referencia completa.',
   no_existe: '🔍 Referencia no encontrada en el sistema. Si acabas de pagar, espera un minuto e intenta de nuevo.',
   formato: '🔍 La referencia debe tener exactamente 5 dígitos.',
   repetida: '❌ Referencia repetida: esa referencia ya está en otro pedido que estamos verificando. Si ese pedido es tuyo, espera: no hace falta enviarla otra vez.',
@@ -81,9 +81,11 @@ export async function tomarPago(ultimos5, idPedido, juego, precio = 0) {
   if (r?.motivo === 'no_existe') {
     const { crearSolicitud, MENSAJE_SOLICITUD, mensajeRechazada } = await import('./pagos-manual.js');
     const solicitud = await crearSolicitud(String(ultimos5), juego, precio, idPedido);
-    if (solicitud?.fueraDeFecha) {
-      return { encontrado: false, motivo: 'dia_anterior', message: MENSAJES_PAGO.dia_anterior };
+    if (solicitud?.fueraDePlazo) {
+      return { encontrado: false, motivo: 'vencido', message: MENSAJES_PAGO.vencido };
     }
+    // Un pago usado nunca se manda a Revisión, aunque la limpieza lo haya archivado como huella.
+    if (solicitud?.usado) return { encontrado: false, motivo: 'usado', message: MENSAJES_PAGO.usado };
     // Ya se rechazó en "Revisar pagos": no se vuelve a anotar, el cliente ve el motivo
     if (solicitud?.rechazada) return { encontrado: false, motivo: 'rechazado', message: mensajeRechazada(solicitud.motivo) };
     // Ya hay otro pedido esperando con esa referencia: no se anota un segundo

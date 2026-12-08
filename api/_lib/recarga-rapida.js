@@ -2,7 +2,7 @@
 // página. Va en recargar.js por sus 180 s (la recarga corre por el camino NORMAL). Solo el administrador
 // (esAdminToken: el token de Google de admin.html). Dos pasos, cada uno en una llamada:
 //   paso "buscar":   { referencia } (los últimos 5 del cliente o la completa) → cómo está ese pago ANTES de
-//                    tocar nada: libre en "pagos", usado (pagos / pagos_usados), una solicitud pendiente en
+//                    tocar nada: libre en "pagos", usado (pagos / pagos_usados, conservados), una solicitud pendiente en
 //                    "Revisar pagos" o recargas ya hechas con esos 5 dígitos (las 4 revisiones de
 //                    COMMON_MISTAKES #20). No cambia nada: solo informa.
 //   paso "recargar": { referencia, juego, id, zona?, paquetes: [nombres] (o paquete: uno) } → vuelve a comprobar TODO en el servidor y repite
@@ -22,11 +22,14 @@ import { supabaseActivo, leer, leerDonde, guardar, esAdminToken } from './supaba
 import { tokenDe, conHistorial, notaParaHistorial } from './historial.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { MARGEN_RAPIDA_BS, deficitTolerado, cambiarPago } from './motor-pagos.js';
-import { inicioDiaVE, esHoyVE } from './fecha-ve.js';
-
 const JUEGOS = { freefire: 'Free Fire', bloodstrike: 'Blood Strike', mobilelegends: 'Mobile Legends', roblox: 'Roblox', giftcards: 'Gift Cards' };
 const DIAS = 3;
 const desde = () => new Date(Date.now() - DIAS * 864e5).toISOString();
+const pagoVigente = (valor) => {
+  const recibido = Date.parse(valor);
+  const ahora = Date.now();
+  return Number.isFinite(recibido) && recibido >= ahora - DIAS * 864e5 && recibido <= ahora;
+};
 
 // Respuesta falsa para correr el paso de precios y la recarga aquí mismo (igual que pagos-manual.js)
 function respuestaFalsa() {
@@ -62,13 +65,13 @@ async function buscar(res, b) {
   const columnas = 'referencia,monto,remitente,estado,recibido,juego';
   // SIEMPRE por los últimos 5 (regla 16: el banco y MacroDroid no siempre escriben la referencia igual).
   // El que se usaría es el más reciente libre, el mismo que aparta pagos_tomar.
-  const pagos = (await leerDonde('pagos', `referencia=like.*${cinco}&recibido=gt.${dias}&order=recibido.desc`, columnas).catch(() => [])) || [];
-  // Las huellas de la limpieza diaria también cuentan (un pago usado y borrado no renace)
-  const usados = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&usado=gt.${new Date(Date.now() - 30 * 864e5).toISOString()}&order=usado.desc`, 'referencia,usado').catch(() => [])) || [];
+  const pagos = (await leerDonde('pagos', `referencia=like.*${cinco}&order=recibido.desc&limit=100`, columnas).catch(() => [])) || [];
+  // Las referencias usadas se conservan sin fecha de caducidad: un pago gastado nunca renace libre.
+  const usados = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&order=usado.desc&limit=100`, 'referencia,usado').catch(() => [])) || [];
   const [pendiente] = (await leerDonde('pagos_solicitudes', `ultimos5=eq.${cinco}&estado=eq.pendiente&order=creado.asc&limit=1`, 'id,juego,paquete,monto,creado').catch(() => [])) || [];
   const hechas = (await leerDonde('recargas', `referencia=eq.${cinco}&creado=gt.${dias}&order=creado.desc`, 'cuenta,paquete,estado,creado').catch(() => [])) || [];
-  const libre = pagos.find((p) => p.estado === 'verificado' && esHoyVE(p.recibido)) || null;
-  const fueraDeFecha = pagos.some((p) => p.estado === 'verificado' && !esHoyVE(p.recibido));
+  const libre = pagos.find((p) => p.estado === 'verificado' && pagoVigente(p.recibido)) || null;
+  const fueraDeFecha = pagos.some((p) => p.estado === 'verificado' && !pagoVigente(p.recibido));
   return res.status(200).json({ status: 'success', referencia: escrita, ultimos5: cinco, libre, pagos, usados, pendiente: pendiente || null, hechas, fueraDeFecha });
 }
 
@@ -125,7 +128,7 @@ async function recargar(req, res, b) {
   // pero el tiempo pasó y el pago pudo usarse entre el buscar y este paso
   const [pendiente] = (await leerDonde('pagos_solicitudes', `ultimos5=eq.${cinco}&estado=eq.pendiente&limit=1`, 'id,paquete').catch(() => [])) || [];
   if (pendiente) return res.status(409).json({ status: 'error', message: `Esa referencia está esperando en "Revisar pagos" (${pendiente.paquete || 'pedido pendiente'}): apruébala ahí, no la recargues por aquí.` });
-  const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&usado=gt.${dias}`, 'referencia').catch(() => [])) || [];
+  const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${cinco}&order=usado.desc&limit=1`, 'referencia,usado').catch(() => [])) || [];
   if (usado) return res.status(409).json({ status: 'error', message: `En los últimos 3 días ya se usó un pago que termina en ${cinco} (${usado.referencia}): casi seguro el cliente ya recargó con él.` });
   const [hecha] = (await leerDonde('recargas', `referencia=eq.${cinco}&estado=in.(completado,en_proceso)&creado=gt.${dias}`, 'cuenta,paquete').catch(() => [])) || [];
   if (hecha) return res.status(409).json({ status: 'error', message: `Ya hay una recarga con esa referencia (${hecha.paquete}, ${hecha.cuenta}): si es el mismo pago, ya se entregó.` });
@@ -134,14 +137,14 @@ async function recargar(req, res, b) {
   // dígitos, el más reciente libre. Si hay VARIOS libres con esos dígitos no se elige solo: el paso 1 los
   // hace elegir y este paso lo exige (nadie se queda con el pago de otro sin querer).
   const columnasPago = 'referencia,estado,monto,recibido';
-  const libres = async () => (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gte.${inicioDiaVE()}&order=recibido.desc`, columnasPago).catch(() => [])) || [];
+  const libres = async () => (await leerDonde('pagos', `referencia=like.*${cinco}&estado=eq.verificado&recibido=gte.${desde()}&order=recibido.desc`, columnasPago).catch(() => [])) || [];
   let elegido = null;
   if (escrita.length >= 6) {
     const [exacto] = (await leer('pagos', { referencia: escrita }, columnasPago).catch(() => [])) || [];
-    if (exacto?.estado === 'verificado' && esHoyVE(exacto.recibido)) {
+    if (exacto?.estado === 'verificado' && pagoVigente(exacto.recibido)) {
       elegido = exacto;
     } else if (exacto?.estado === 'verificado') {
-      return res.status(409).json({ status: 'error', message: 'Solo se pueden procesar pagos recibidos hoy (hora de Venezuela).' });
+      return res.status(409).json({ status: 'error', message: 'Ese pago superó el plazo de 3 días; no se puede usar.' });
     } else if (exacto) {
       return res.status(409).json({ status: 'error', message: `El pago ${exacto.referencia} ya no está libre (está "${exacto.estado}"): no se puede usar otra vez.` });
     } else {
@@ -157,10 +160,10 @@ async function recargar(req, res, b) {
     if (lista.length === 1) {
       elegido = lista[0];
     } else {
-      const [cualquiera] = (await leerDonde('pagos', `referencia=like.*${cinco}&recibido=gt.${dias}&order=recibido.desc`, 'referencia,estado').catch(() => [])) || [];
+      const [cualquiera] = (await leerDonde('pagos', `referencia=like.*${cinco}&order=recibido.desc&limit=1`, 'referencia,estado').catch(() => [])) || [];
       return res.status(409).json({ status: 'error', message: cualquiera
         ? `El pago ${cualquiera.referencia} ya no está libre (está "${cualquiera.estado}"): no se puede usar otra vez.`
-        : 'Ese pago ya no está (se borra al día siguiente de usarse). Vuelve a buscarlo.' });
+        : 'No se encontró un pago con esos dígitos en el historial conservado. Verifica la referencia o contacta soporte.' });
     }
   }
 

@@ -1,4 +1,5 @@
--- 2026-11-15: completar un pago acepta hasta 1 Bs de menos (antes 0,50). Copia de la función de supabase/pagos.sql.
+-- 2026-11-15: completar un pago acepta hasta 1 Bs de menos (antes 0,50).
+-- Mantiene la vigencia móvil de 3 días; no reinstala el antiguo corte de medianoche.
 -- Correr una vez en Supabase → SQL Editor. Se puede repetir sin problema.
 
 create or replace function public.pagos_completar(p_clave_hash text, p_ultimos5 text, p_id_pedido text, p_juego text)
@@ -22,11 +23,6 @@ begin
   if f.estado = 'completo' and f.id_pedido_completo = p_id_pedido and f.respuesta is not null then return f.respuesta; end if;
   if f.estado <> 'pendiente' then
     return jsonb_build_object('status', 'success', 'valido', false, 'message', 'Este pago ya se completó o está en revisión. Si no recibiste tu recarga, escríbenos por WhatsApp.');
-  end if;
-  if f.creado < (date_trunc('day', now() at time zone 'America/Caracas') at time zone 'America/Caracas') then
-    update pagos_por_completar set estado = 'vencido', actualizado = now() where id_pedido = f.id_pedido;
-    return jsonb_build_object('status', 'success', 'valido', false,
-      'message', 'Solo se aceptan pagos recibidos hoy (hora de Venezuela). Este pago parcial es de un día anterior; contacta soporte.');
   end if;
   if f.vence < now() then
     update pagos_por_completar set estado = 'vencido', actualizado = now() where id_pedido = f.id_pedido;

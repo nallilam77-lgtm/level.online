@@ -2,6 +2,8 @@
 -- LEVEL UP · PAGOS (PAGO MÓVIL Y TRANSFERENCIAS) EN SUPABASE (desde 2026-11-14)
 --
 -- Cómo instalarlo: Supabase → SQL Editor → New query → pega TODO este archivo → Run. Se puede volver a correr.
+-- Después aplica supabase/pagos-manual.sql y supabase/pagos_solo_hoy.sql (política final de vigencia: 3 días).
+-- Si vuelves a ejecutar este archivo base, vuelve a aplicar el overlay final al terminar.
 --
 -- Mudanza por etapas (MacroDroid anota cada pago que llega al teléfono):
 --   1. EN PARALELO (esta): cada macro de MacroDroid manda el pago a la hoja "pagos" COMO SIEMPRE y además a
@@ -9,7 +11,7 @@
 --      aquí. Las tiendas siguen verificando en la hoja. Se compara unos días (admin.html → Pagos).
 --   2. Las tiendas verifican y apartan el pago AQUÍ (una referencia no se puede usar dos veces: regla de la base).
 --   3. MacroDroid deja de mandar a la hoja.
--- (La tabla vieja "pagos_recibidos" nunca se usó: se puede borrar a mano cuando quieras.)
+-- (La tabla vieja "pagos_recibidos" no se usa ni participa en el cobro.)
 -- =====================================================================
 
 create table if not exists public.pagos (
@@ -43,11 +45,11 @@ grant select on public.pagos to authenticated;
 --     reciente libre.
 --   - Estados: verificado (libre) → en_proceso (lo apartó un pedido) → usado. Nunca vuelve atrás, salvo
 --     liberar (un pedido que no llegó a usarlo: vuelve a verificado) y por_completar (no alcanzó).
---   - Solo se aceptan pagos recibidos hoy (hora de Venezuela); al cambiar el día, los libres pasan a vencido.
+--   - Política final (supabase/pagos_solo_hoy.sql): pagos libres vigentes durante 3 días desde pagos.recibido.
 --   - "for update skip locked": si dos pedidos piden el mismo pago en el mismo instante, uno solo se lo lleva.
 -- Interruptor: configuracion "pagos_motor" = 'hoja' (por defecto) o 'supabase' (admin.html → Pagos).
--- Limpieza (pagos_limpiar, una vez al día): se borran los usados de días anteriores; los pagos válidos viejos
--- pasan a vencido y los vencidos se borran a los 7 días (las referencias usadas quedan en pagos_usados).
+-- Limpieza (pagos_limpiar, una vez al día): conserva las filas de pagos y las referencias usadas; los libres
+-- con más de 3 días pasan a vencido, no se borran.
 -- =====================================================================
 alter table public.pagos add column if not exists juego text;
 alter table public.pagos add column if not exists usado timestamptz;
@@ -108,18 +110,19 @@ set search_path = public
 as $$
 declare
   v pagos%rowtype;
-  v_hoy timestamptz := pagos_inicio_hoy_ve();
+  v_limite timestamptz := now() - interval '3 days';
 begin
   if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
     select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
     if found then
-      if v.recibido < v_hoy then return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
+      if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado = 'verificado' and recibido >= v_hoy
+   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+     and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
     update pagos set estado = 'en_proceso', id_pedido = left(p_id_pedido, 80), juego = left(p_juego, 30), tomado = now()
@@ -127,17 +130,15 @@ begin
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
   -- Por qué no (el mismo orden de mensajes que la hoja)
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and recibido >= v_hoy and estado = 'en_proceso') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and recibido < v_hoy
-              and estado in ('verificado', 'en_proceso', 'por_completar', 'vencido')) then
-    return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'vencido') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
+     return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
+   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
+     return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
+   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
+     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+               and estado in ('verificado', 'vencido') and recibido < v_limite) then
+     return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   return jsonb_build_object('encontrado', false, 'motivo', 'no_existe');
 end;
 $$;
@@ -162,7 +163,7 @@ begin
          id_pedido = case when p_nuevo = 'verificado' then null else coalesce(left(p_id_pedido, 80), id_pedido) end,
          tomado = case when p_nuevo = 'verificado' then null else tomado end
    where referencia = v_ref and (p_solo_si is null or estado = p_solo_si) and estado <> 'usado'
-     and (p_nuevo not in ('en_proceso', 'por_completar') or recibido >= pagos_inicio_hoy_ve());
+      and (p_nuevo not in ('en_proceso', 'por_completar') or recibido >= now() - interval '3 days');
   if found then return true; end if;
   -- Marcar usado algo que ya estaba usado: listo (repetirlo no cambia nada)
   return p_nuevo = 'usado' and exists (select 1 from pagos where referencia = v_ref and estado = 'usado');
@@ -194,7 +195,7 @@ $$;
 revoke execute on function public.pagos_usar_del_pedido(text) from public, anon, authenticated;
 grant execute on function public.pagos_usar_del_pedido(text) to service_role;
 
--- Limpieza diaria (la llama Vercel la primera vez que llega un pago cada día; también el panel)
+-- Limpieza diaria: conserva pagos y referencias usadas; marca vencidos al superar 3 días.
 create or replace function public.pagos_limpiar()
 returns jsonb
 language plpgsql
@@ -202,18 +203,20 @@ security definer
 set search_path = public
 as $$
 declare
-  v_hoy timestamptz := date_trunc('day', now() at time zone 'America/Caracas') at time zone 'America/Caracas';
-  v_borrados int;
   v_vencidos int;
-  v_viejos int;
+  v_parciales int;
 begin
-  delete from pagos where estado = 'usado' and monto > 0 and coalesce(usado, tomado, recibido) < v_hoy;
-  get diagnostics v_borrados = row_count;
-  update pagos set estado = 'vencido' where estado = 'verificado' and recibido < v_hoy and monto > 0;
+  update pagos set estado = 'verificado', id_pedido = null, tomado = null
+   where estado = 'vencido' and recibido >= now() - interval '3 days' and monto > 0 and usado is null and id_pedido is null;
+  update pagos set estado = 'vencido' where estado = 'verificado' and recibido < now() - interval '3 days' and monto > 0;
   get diagnostics v_vencidos = row_count;
-  delete from pagos where estado = 'vencido' and monto > 0 and recibido < now() - interval '7 days';
-  get diagnostics v_viejos = row_count;
-  return jsonb_build_object('usados_borrados', v_borrados, 'vencidos', v_vencidos, 'vencidos_borrados', v_viejos);
+  update pagos_por_completar set estado = 'pendiente', actualizado = now()
+   where estado = 'vencido' and vence > now();
+  update pagos_por_completar set estado = 'vencido', actualizado = now()
+   where estado = 'pendiente' and vence < now();
+  get diagnostics v_parciales = row_count;
+  return jsonb_build_object('usados_borrados', 0, 'vencidos', v_vencidos, 'vencidos_borrados', 0,
+    'parciales_vencidos', v_parciales, 'pagos_conservados', true);
 end;
 $$;
 revoke execute on function public.pagos_limpiar() from public, anon, authenticated;
@@ -263,7 +266,7 @@ begin
     return jsonb_build_object('status', 'success', 'repetido', true, 'horas', 48);
   end if;
   update pagos set estado = 'por_completar'
-   where referencia = v_ref and id_pedido = v_id and estado = 'en_proceso' and recibido >= pagos_inicio_hoy_ve();
+   where referencia = v_ref and id_pedido = v_id and estado = 'en_proceso' and recibido >= now() - interval '3 days';
   if not found then return jsonb_build_object('status', 'error', 'message', 'El pago ya no está en proceso'); end if;
   insert into pagos_por_completar (id_pedido, juego, clave_hash, precio, pagado, referencias, datos)
   values (v_id, p->>'juego', p->>'claveHash', round((p->>'precio')::numeric, 2), round((p->>'pagado')::numeric, 2),
@@ -296,11 +299,6 @@ begin
   if f.estado = 'completo' and f.id_pedido_completo = p_id_pedido and f.respuesta is not null then return f.respuesta; end if;
   if f.estado <> 'pendiente' then
     return jsonb_build_object('status', 'success', 'valido', false, 'message', 'Este pago ya se completó o está en revisión. Si no recibiste tu recarga, escríbenos por WhatsApp.');
-  end if;
-  if f.creado < pagos_inicio_hoy_ve() then
-    update pagos_por_completar set estado = 'vencido', actualizado = now() where id_pedido = f.id_pedido;
-    return jsonb_build_object('status', 'success', 'valido', false,
-      'message', 'Solo se aceptan pagos recibidos hoy (hora de Venezuela). Este pago parcial es de un día anterior; contacta soporte.');
   end if;
   if f.vence < now() then
     update pagos_por_completar set estado = 'vencido', actualizado = now() where id_pedido = f.id_pedido;
@@ -362,7 +360,7 @@ $$;
 revoke execute on function public.pagos_usar_del_pedido(text) from public, anon, authenticated;
 grant execute on function public.pagos_usar_del_pedido(text) to service_role;
 
--- Limpieza diaria: además, los pedidos por completar viejos (completos o vencidos de hace más de 7 días)
+-- Limpieza diaria: conserva pagos y referencias usadas; marca vencidos al superar 3 días.
 create or replace function public.pagos_limpiar()
 returns jsonb
 language plpgsql
@@ -370,35 +368,35 @@ security definer
 set search_path = public
 as $$
 declare
-  v_hoy timestamptz := date_trunc('day', now() at time zone 'America/Caracas') at time zone 'America/Caracas';
-  v_borrados int;
   v_vencidos int;
-  v_viejos int;
+  v_parciales int;
 begin
-  delete from pagos where estado = 'usado' and monto > 0 and coalesce(usado, tomado, recibido) < v_hoy;
-  get diagnostics v_borrados = row_count;
-   update pagos set estado = 'vencido' where estado = 'verificado' and recibido < v_hoy and monto > 0;
+  update pagos set estado = 'verificado', id_pedido = null, tomado = null
+   where estado = 'vencido' and recibido >= now() - interval '3 days' and monto > 0 and usado is null and id_pedido is null;
+  update pagos set estado = 'vencido' where estado = 'verificado' and recibido < now() - interval '3 days' and monto > 0;
   get diagnostics v_vencidos = row_count;
-   delete from pagos where estado = 'vencido' and monto > 0 and recibido < now() - interval '7 days';
-  get diagnostics v_viejos = row_count;
-   update pagos_por_completar set estado = 'vencido', actualizado = now()
-    where estado = 'pendiente' and (vence < now() or creado < v_hoy);
-  delete from pagos_por_completar where estado <> 'pendiente' and actualizado < now() - interval '7 days';
-  return jsonb_build_object('usados_borrados', v_borrados, 'vencidos', v_vencidos, 'vencidos_borrados', v_viejos);
+  update pagos_por_completar set estado = 'pendiente', actualizado = now()
+   where estado = 'vencido' and vence > now();
+  update pagos_por_completar set estado = 'vencido', actualizado = now()
+   where estado = 'pendiente' and vence < now();
+  get diagnostics v_parciales = row_count;
+  return jsonb_build_object('usados_borrados', 0, 'vencidos', v_vencidos, 'vencidos_borrados', 0,
+    'parciales_vencidos', v_parciales, 'pagos_conservados', true);
 end;
 $$;
 revoke execute on function public.pagos_limpiar() from public, anon, authenticated;
 grant execute on function public.pagos_limpiar() to service_role;
 
 -- =====================================================================
--- REVISIÓN (2026-11-14): huellas de los pagos usados que se borran y mensaje de dos pedidos a la vez
+-- REVISIÓN (2026-11-14): huellas de pagos usados y mensaje de dos pedidos a la vez
 -- =====================================================================
--- Cuando la limpieza diaria borra un pago usado, su referencia queda aquí (60 días): si MacroDroid vuelve a
--- mandar esa notificación, no renace como pago libre (api/_lib/pagos.js la toma como duplicada).
+-- Cuando se archiva una referencia usada, queda aquí para que una notificación repetida no la haga renacer libre.
+-- La política final (pagos_solo_hoy.sql, nombre histórico) conserva estas huellas sin vencimiento.
 create table if not exists public.pagos_usados (
   referencia text primary key,
   usado      timestamptz not null default now()
 );
+create index if not exists pagos_usados_ultimos5 on public.pagos_usados ((right(referencia, 5)), usado desc);
 alter table public.pagos_usados enable row level security;
 revoke all on public.pagos_usados from anon, authenticated;
 
@@ -440,47 +438,46 @@ set search_path = public
 as $$
 declare
   v pagos%rowtype;
-  v_hoy timestamptz := pagos_inicio_hoy_ve();
+  v_limite timestamptz := now() - interval '3 days';
 begin
   if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
     select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
     if found then
-      if v.recibido < v_hoy then return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
+      if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado = 'verificado' and recibido >= v_hoy
+   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+     and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
     update pagos set estado = 'en_proceso', id_pedido = left(p_id_pedido, 80), juego = left(p_juego, 30), tomado = now()
      where id = v.id;
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
-              and recibido >= v_hoy and estado in ('en_proceso', 'verificado')) then
+  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
     return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and recibido < v_hoy
-              and estado in ('verificado', 'en_proceso', 'por_completar', 'vencido')) then
-    return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'vencido') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
     return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+  if exists (select 1 from pagos_usados where right(referencia, 5) = p_ultimos5) then
+    return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+              and estado in ('verificado', 'vencido') and recibido < v_limite) then
+    return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   return jsonb_build_object('encontrado', false, 'motivo', 'no_existe');
 end;
 $$;
 revoke execute on function public.pagos_tomar(text, text, text) from public, anon, authenticated;
 grant execute on function public.pagos_tomar(text, text, text) to service_role;
 
--- Las huellas de más de 60 días se borran con la limpieza diaria
+-- La política final reemplaza esta limpieza y conserva las huellas permanentemente.
 create or replace function public.pagos_limpiar_huellas()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  delete from pagos_usados where usado < now() - interval '60 days';
   return null;
 end;
 $$;
@@ -536,36 +533,36 @@ set search_path = public
 as $$
 declare
   v pagos%rowtype;
-  v_hoy timestamptz := pagos_inicio_hoy_ve();
+  v_limite timestamptz := now() - interval '3 days';
 begin
   if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
     select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
     if found then
-      if v.recibido < v_hoy then return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
+      if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado = 'verificado' and recibido >= v_hoy
+   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+     and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
     update pagos set estado = 'en_proceso', id_pedido = left(p_id_pedido, 80), juego = left(p_juego, 30), tomado = now()
      where id = v.id;
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
-              and recibido >= v_hoy and estado in ('en_proceso', 'verificado')) then
+  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
     return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and recibido < v_hoy
-              and estado in ('verificado', 'en_proceso', 'por_completar', 'vencido')) then
-    return jsonb_build_object('encontrado', false, 'motivo', 'dia_anterior'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'vencido') then
-    return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
     return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+  if exists (select 1 from pagos_usados where right(referencia, 5) = p_ultimos5) then
+    return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
+  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+              and estado in ('verificado', 'vencido') and recibido < v_limite) then
+    return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   perform pagos_anotar_intento(p_ultimos5);
   return jsonb_build_object('encontrado', false, 'motivo', 'no_existe');
 end;
@@ -577,9 +574,9 @@ grant execute on function public.pagos_tomar(text, text, text) to service_role;
 revoke truncate, trigger, references on public.recargas from anon, authenticated;
 
 -- =====================================================================
--- PANEL (2026-11-14): buscar también los pagos usados que la limpieza diaria ya borró
+-- PANEL (2026-11-14): buscar pagos usados archivados, aunque su fila ya no esté en pagos
 -- =====================================================================
--- Sus referencias quedan 60 días en pagos_usados (nadie las lee salvo esta función, solo administradores).
+-- Las huellas de pagos usados no vencen (nadie las lee salvo esta función, solo administradores).
 -- admin.html → Pagos: el buscador las muestra como "Usado (ya borrado)" y "Agregar pago a mano" avisa si los
 -- últimos 5 dígitos ya existen.
 create or replace function public.admin_pagos_usados_buscar(p_digitos text)

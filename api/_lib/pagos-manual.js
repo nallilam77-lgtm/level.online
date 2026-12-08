@@ -22,7 +22,6 @@ import { conCache } from './externo.js';
 import { limpiarMontoVES, formatearVES } from './recarga-comun.js';
 import { tokenDe, datosDeLaRecarga, marcarSolicitudPago, guardarPorVerificar, conHistorial } from './historial.js';
 import { cifrar, descifrar } from './cifrado.js';
-import { esHoyVE, inicioDiaVE } from './fecha-ve.js';
 
 // Si la página del cliente es vieja (sin js/pago-manual.js), esto es lo que ve en la ventana de error
 // (el cliente no sabe que el pago se revisa a mano: solo que su recarga está pendiente)
@@ -33,6 +32,12 @@ export const PREFIJO_RECHAZO = '❌ Pago rechazado: ';
 // Una referencia rechazada no se puede volver a mandar a "Revisar pagos" durante estos días (las resueltas
 // se borran a los 7: no subir de 7)
 const DIAS_RECHAZO = 7;
+const DIAS_PAGO_VALIDO = 3;
+const dentroPlazoPago = (valor) => {
+  const fecha = Date.parse(valor);
+  const ahora = Date.now();
+  return Number.isFinite(fecha) && fecha >= ahora - DIAS_PAGO_VALIDO * 864e5 && fecha <= ahora;
+};
 export const mensajeRechazada = (motivo) => `❌ Este pago fue rechazado${motivo ? `: ${motivo}` : '.'} Si crees que es un error, escríbenos por WhatsApp con tu comprobante.`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const corto = (v, max) => String(v ?? '').trim().slice(0, max) || null;
@@ -65,6 +70,14 @@ export async function pagosManualActivo() {
 export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
   try {
     if (!/^\d{5}$/.test(String(ultimos5)) || !(await pagosManualActivo())) return null;
+    // Un pago usado, aunque ya esté archivado, nunca debe convertirse en una solicitud para soltarlo a mano.
+    const [usado, huella] = await Promise.all([
+      leerDonde('pagos', `referencia=like.*${ultimos5}&estado=eq.usado&order=usado.desc&limit=1`, 'referencia,usado'),
+      leerDonde('pagos_usados', `referencia=like.*${ultimos5}&order=usado.desc&limit=1`, 'referencia,usado'),
+    ]);
+    const pagoUsado = usado?.[0] || huella?.[0];
+    if (pagoUsado) return { usado: true, referencia: pagoUsado.referencia };
+
     const desde = new Date(Date.now() - DIAS_RECHAZO * 864e5).toISOString();
     const [rechazada] = (await leerDonde('pagos_solicitudes',
       `ultimos5=eq.${ultimos5}&estado=eq.rechazado&resuelto=gt.${desde}&order=resuelto.desc&limit=1`, 'nota')) || [];
@@ -77,11 +90,11 @@ export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
       const [fila] = (await leerDonde('pagos_solicitudes',
         `ultimos5=eq.${ultimos5}&estado=eq.pendiente&order=creado.asc&limit=1`, 'id,id_pedido,creado')) || [];
       if (!fila) return null;
-      if (!esHoyVE(fila.creado)) return { fueraDeFecha: true };
+      if (!dentroPlazoPago(fila.creado)) return { fueraDePlazo: true };
       return idPedido && fila.id_pedido === String(idPedido) ? fila.id : { repetida: true };
     };
     let id = await pendiente();
-    if (id?.fueraDeFecha) return id;
+    if (id?.fueraDePlazo) return id;
     if (id?.repetida) {
       console.info(`🖐️ Referencia repetida en Revisar pagos: …${ultimos5} · ${juego} (ya hay una pendiente)`);
       return id;
@@ -151,25 +164,34 @@ export async function guardarPagoManual({ referencia, monto, remitente = null, n
 }
 
 /**
- * Al soltar CON referencia completa: ¿ya llegó por la macro (3 días) un pago con los mismos 5 dígitos pero escrito
- * distinto? El banco y MacroDroid no siempre usan el mismo formato (p. ej. "0050938468018" en la app del banco y
+ * Al soltar CON referencia completa: ¿ya existe un pago con los mismos 5 dígitos pero escrito distinto?
+ * El banco y MacroDroid no siempre usan el mismo formato (p. ej. "0050938468018" en la app del banco y
  * "932038468018" en la notificación): sin esto se guardaba un pago nuevo y el de la macro quedaba LIBRE para otra
  * recarga (pasó el 2026-11-16 con …68018). Devuelve la respuesta 409 { llego } o null. distinto = el administrador
  * confirmó que es OTRO pago.
  */
 async function otroFormato(ultimos5, escrita, distinto) {
   if (distinto) return null;
-  const desde = new Date(Date.now() - 3 * 864e5).toISOString();
-  const iguales = (await leerDonde('pagos', `referencia=like.*${ultimos5}&recibido=gt.${desde}&order=recibido.desc`, 'referencia,monto,estado')
-    .catch(() => [])) || [];
-  if (iguales.some((p) => p.referencia === escrita)) return null;   // es exactamente ese: se usa ese
-  // Los usados que la limpieza diaria ya pasó a pagos_usados también cuentan (no tienen monto guardado)
-  if (!iguales.length) {
-    const usados = (await leerDonde('pagos_usados', `referencia=like.*${ultimos5}&usado=gt.${desde}`, 'referencia').catch(() => [])) || [];
-    const u = usados.find((x) => x.referencia !== escrita);
-    if (u) iguales.push({ referencia: u.referencia, monto: 0, estado: 'usado' });
+  let iguales;
+  let usados;
+  try {
+    [iguales, usados] = await Promise.all([
+      leerDonde('pagos', `referencia=like.*${ultimos5}&order=recibido.desc`, 'referencia,monto,estado'),
+      leerDonde('pagos_usados', `referencia=like.*${ultimos5}&order=usado.desc`, 'referencia,usado'),
+    ]);
+  } catch (error) {
+    console.error('⚠️ pagos a mano: no se pudo comprobar si esa referencia ya se usó:', error.message);
+    return { status: 'error', message: 'No se pudo comprobar si la referencia ya se usó. Intenta de nuevo.' };
   }
-  const p = iguales[0];
+  iguales ||= [];
+  usados ||= [];
+  const exacto = iguales.find((p) => p.referencia === escrita);
+  if (exacto?.estado === 'usado' || usados.some((p) => p.referencia === escrita)) {
+    return { status: 'error', message: `❌ Esa referencia ya fue usada: ${escrita}. No la sueltes otra vez.` };
+  }
+  if (exacto) return null;   // es exactamente ese pago; la base comprobará si sigue libre
+  const usado = usados.find((p) => p.referencia !== escrita);
+  const p = iguales.find((pago) => pago.referencia !== escrita) || (usado && { ...usado, monto: 0, estado: 'usado' });
   if (!p) return null;
   return { status: 'error', llego: { referencia: p.referencia, monto: Number(p.monto) || 0, estado: p.estado },
     message: `Ya llegó por la macro el pago ${p.referencia} (${formatearVES(Number(p.monto) || 0)} Bs, "${p.estado}"), que termina igual. Si es el mismo pago, usa esa referencia; si de verdad es otro pago, confírmalo.` };
@@ -235,8 +257,8 @@ export async function solicitudResolver(req, res) {
     return res.status(503).json({ status: 'error', message: 'No se pudo leer. Intenta de nuevo.' });
   }
   if (!fila) return res.status(404).json({ status: 'error', message: 'Esa solicitud ya no existe.' });
-  if (accion !== 'rechazar' && !esHoyVE(fila.creado)) {
-    return res.status(409).json({ status: 'error', message: 'Esta solicitud es de un día anterior. La página solo procesa pagos de hoy (hora de Venezuela); puedes rechazarla o atenderla por soporte.' });
+  if (accion !== 'rechazar' && !dentroPlazoPago(fila.creado)) {
+    return res.status(409).json({ status: 'error', message: 'Esta solicitud ya pasó el plazo de 3 días; recházala o atiéndela por soporte.' });
   }
   if (accion === 'deshacer') return deshacerRechazo(req, res, fila, b, actorAdmin);
   if (fila.estado !== 'pendiente') return res.status(409).json({ status: 'error', message: `Esa solicitud ya está ${fila.estado}.` });
@@ -284,12 +306,11 @@ export async function solicitudResolver(req, res) {
     try {
       const [soltada] = (await leerDonde('pagos_solicitudes', `ultimos5=eq.${fila.ultimos5}&estado=eq.aprobado&id=neq.${id}&resuelto=gt.${desde}`, 'id')) || [];
       if (soltada) return res.status(409).json({ status: 'error', message: `En los últimos 3 días ya soltaste otro pago que termina en ${fila.ultimos5}. Para soltar este, escribe su referencia completa del banco (tiene que ser distinta).` });
-      const [llego] = (await leerDonde('pagos', `referencia=like.*${fila.ultimos5}&recibido=gt.${desde}&order=recibido.desc`, 'estado')) || [];
+      const [llego] = (await leerDonde('pagos', `referencia=like.*${fila.ultimos5}&order=recibido.desc&limit=1`, 'estado')) || [];
       if (llego) return res.status(409).json({ status: 'error', message: `Ya llegó un pago que termina en ${fila.ultimos5} (está "${llego.estado}"). Si es el mismo pago, escribe su referencia completa y se usa ese; si es otro, escribe la referencia completa de este.` });
-      // La limpieza diaria pasa los pagos usados a "pagos_usados": también cuentan (2026-11-20: un pago de 780 Bs
-      // dio dos recargas porque el cliente recargó con el pago real y después se soltó su solicitud sin referencia)
-      const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${fila.ultimos5}&usado=gt.${desde}`, 'referencia')) || [];
-      if (usado) return res.status(409).json({ status: 'error', message: `Ya se usó un pago que termina en ${fila.ultimos5} (${usado.referencia}) en los últimos 3 días: casi seguro el cliente ya recargó con él. Revisa sus recargas; si de verdad es otro pago, escribe su referencia completa.` });
+      // Los pagos usados y sus huellas se conservan; sin la referencia completa no se suelta un sufijo ya gastado.
+      const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${fila.ultimos5}&order=usado.desc&limit=1`, 'referencia,usado')) || [];
+      if (usado) return res.status(409).json({ status: 'error', message: `Ya se usó un pago que termina en ${fila.ultimos5} (${usado.referencia}). Revisa sus recargas; si de verdad es otro pago, escribe la referencia completa.` });
       const [hecha] = (await leerDonde('recargas', `referencia=eq.${fila.ultimos5}&estado=in.(completado,en_proceso)&id_pedido=neq.${encodeURIComponent(fila.id_pedido || '-')}&creado=gt.${desde}`, 'cuenta,paquete')) || [];
       if (hecha) return res.status(409).json({ status: 'error', message: `Ya hay una recarga hecha con la referencia …${fila.ultimos5} (${hecha.paquete}, ${hecha.cuenta}) en los últimos 3 días. Si es el mismo pago, ya se entregó: rechaza esta. Si es otro pago, escribe su referencia completa.` });
     } catch (error) {
@@ -311,8 +332,9 @@ export async function solicitudResolver(req, res) {
   }
   if (!tomada?.length) return res.status(409).json({ status: 'error', message: 'Esa solicitud ya no está pendiente.' });
   // Si la notificación de ESE pago ya llegó y está libre, se usa ese mismo (no se guarda otra vez)
-  const [existente] = escrita ? ((await leer('pagos', { referencia }, 'estado').catch(() => [])) || []) : [];
-  const r = existente?.estado === 'verificado' ? { ok: true }
+  const [existente] = escrita ? ((await leer('pagos', { referencia }, 'estado,recibido').catch(() => [])) || []) : [];
+  const pagoYaLibre = ['verificado', 'vencido'].includes(existente?.estado) && dentroPlazoPago(existente.recibido);
+  const r = pagoYaLibre ? { ok: true }
     : await guardarPagoManual({ referencia, monto, nota: sinReferencia ? `Soltado a mano sin referencia completa (${fila.juego})` : `Soltado a mano (${fila.juego})` });
   if (!r.ok) {
     // El pago no quedó: la solicitud vuelve a pendiente para corregir la referencia
@@ -453,9 +475,9 @@ async function deshacerRechazo(req, res, fila, b, actorAdmin) {
 // =========================================================================
 export async function soltarAutomatico(id, referencia) {
   const [fila] = (await leer('pagos_solicitudes', { id }, 'id,ultimos5,juego,monto,estado,id_pedido,creado')) || [];
-  if (!fila || fila.estado !== 'pendiente' || !esHoyVE(fila.creado) || !String(referencia).endsWith(fila.ultimos5)) return { ok: false, motivo: 'no aplica hoy' };
+  if (!fila || fila.estado !== 'pendiente' || !dentroPlazoPago(fila.creado) || !String(referencia).endsWith(fila.ultimos5)) return { ok: false, motivo: 'fuera del plazo de 3 días' };
   const [pago] = (await leer('pagos', { referencia }, 'estado,monto,recibido')) || [];
-  if (!pago || pago.estado !== 'verificado' || !esHoyVE(pago.recibido)) return { ok: false, motivo: 'el pago no es de hoy o ya no está libre' };
+  if (!pago || pago.estado !== 'verificado' || !dentroPlazoPago(pago.recibido)) return { ok: false, motivo: 'el pago venció o ya no está libre' };
   const ahora = new Date().toISOString();
   const tomada = await actualizar('pagos_solicitudes', `id=eq.${id}&estado=eq.pendiente`, { estado: 'aprobado', resuelto: ahora, referencia, nota: 'auto' }, 'id');
   if (!tomada?.length) return { ok: false, motivo: 'ya no está pendiente' };
@@ -480,7 +502,7 @@ export async function soltarAutomatico(id, referencia) {
 
 /** Solicitudes pendientes cuyo pago ya llegó (una sola solicitud y un solo pago libre con esos 5 dígitos). */
 export async function buscarParaSoltar(ultimos5) {
-  const desde = inicioDiaVE();
+  const desde = new Date(Date.now() - DIAS_PAGO_VALIDO * 864e5).toISOString();
   const filtro = ultimos5 ? `ultimos5=eq.${ultimos5}&` : '';
   const pendientes = (await leerDonde('pagos_solicitudes', `${filtro}estado=eq.pendiente&creado=gte.${desde}&order=creado.asc`, 'id,ultimos5,creado,monto,ip')) || [];
   // Una conexión con varias solicitudes esperando (podría estar probando números al azar): nada automático

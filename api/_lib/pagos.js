@@ -29,8 +29,8 @@ async function soltarSiEsperaban(ultimos5, base) {
   }
 }
 
-// Limpieza diaria (pagos_limpiar de supabase/pagos.sql): la primera vez que llega un pago cada día
-// (hora de Venezuela) en esta instancia, después de responder.
+// Actualiza vencimientos de 3 días sin borrar pagos ni huellas: la primera vez que llega un pago cada día
+// en esta instancia, después de responder.
 let ultimaLimpieza = '';
 function limpiarSiToca() {
   const hoy = new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
@@ -117,8 +117,7 @@ export async function pagoRecibido(req, res) {
   try {
     const ya = await leer('pagos', { referencia }, 'id');
     if (Array.isArray(ya) && ya.length) return responder(200, { status: 'success', duplicado: true, message: 'Pago ya registrado' });
-    // Ya se usó y la limpieza diaria lo borró: un aviso repetido no lo hace renacer libre
-    // (si esa consulta falla, igual protege la regla de la base al guardar: pagos_no_repetir_usado)
+    // Los pagos usados se conservan; una huella histórica también evita que un aviso repetido los haga renacer.
     const usada = await leer('pagos_usados', { referencia }, 'referencia').catch(() => null);
     if (Array.isArray(usada) && usada.length) return responder(200, { status: 'success', duplicado: true, message: 'Pago ya usado' });
     // ¿Este pago ya se soltó a mano SIN la referencia completa (Revisar pagos, _lib/pagos-manual.js)? Entonces
