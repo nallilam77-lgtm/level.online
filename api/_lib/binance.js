@@ -123,7 +123,12 @@ export async function crearIntento(req, res) {
   const precioFinal = d.precio;
   // El monto USDT de venta = costo × (1 + ganancia USDT). Si no hay costo, se deriva del precio Bs.
   let base = await precioUsdt(juego, paquete);
-  if (!(base > 0)) base = precio / tasa;
+  if (!(base > 0)) {
+    // Sin costo USD: el USDT debe coincidir con el precio que la página muestra (Bs × factor),
+    // no con Bs/tasa a secas (que cobraría de más respecto a lo mostrado).
+    const { factor } = await factorUsdt();
+    base = factor ? precio * factor : precio / tasa;
+  }
   if (d.desc && precio > 0) base = Math.round(base * (precioFinal / precio) * 100) / 100;
   const r = await rpc('binance_reservar', { p_usuario: usuario, p_juego: juego, p_paquete: paquete, p_id_jugador: id, p_zona: zona, p_base: base });
   if (r?.status !== 'success') return res.status(409).json({ status: 'error', message: r?.message || 'No se pudo reservar el monto.' });
@@ -243,10 +248,8 @@ export async function alLlegarPago(referencia) {
 export const juegosBinance = () => Object.keys(JUEGOS);
 
 /** Config pública para que la tienda muestre el botón y convierta precios a USDT. */
-export async function configPublica(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  if (!supabaseActivo()) return res.status(200).json({ status: 'success', activo: false });
-  const { payId, tasa } = await configBinance();
+/** Factor Bs→USDT: el precio Bs lleva la ganancia Bs y la tasa Bs/USD; el USDT lleva la ganancia USDT. */
+async function factorUsdt() {
   const [g, t, gb] = await Promise.all([
     leer('configuracion', { clave: 'ganancia_usdt' }, 'valor').catch(() => []),
     leer('configuracion', { clave: 'tasa_usd' }, 'valor').catch(() => []),
@@ -255,9 +258,16 @@ export async function configPublica(req, res) {
   const gananciaUsdt = Number(g?.[0]?.valor ?? 4);
   const tasaUsd = Number(t?.[0]?.valor);
   const gananciaBs = Number(gb?.[0]?.valor);
-  // Factor Bs→USDT: el precio Bs lleva la ganancia Bs y la tasa Bs/USD; el USDT lleva la ganancia USDT.
   const factor = Number.isFinite(tasaUsd) && tasaUsd > 0 && Number.isFinite(gananciaBs)
     ? (1 + gananciaUsdt / 100) / (tasaUsd * (1 + gananciaBs / 100)) : null;
+  return { gananciaUsdt, factor };
+}
+
+export async function configPublica(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!supabaseActivo()) return res.status(200).json({ status: 'success', activo: false });
+  const { payId, tasa } = await configBinance();
+  const { gananciaUsdt, factor } = await factorUsdt();
   return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa, gananciaUsdt, factor });
 }
 
