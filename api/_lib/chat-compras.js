@@ -143,6 +143,10 @@ async function cerrarIntento(id_pedido, estado, resultado) {
 /** POST /api/recargar?accion=chat_comprar — la confirma el cliente, la ejecuta el servidor. */
 export async function chatComprar(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // El chat de soporte ya NO procesa recargas (decisión del dueño 2026-12-09): solo consulta y explica.
+  // Las recargas se hacen en la página del juego. Se deja el camino cerrado para que nadie lo use por error.
+  return res.status(403).json({ status: 'error', message: 'El chat no procesa recargas. Haz la recarga desde la página del juego.' });
+  /* eslint-disable no-unreachable */
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido.' });
   if (!supabaseActivo()) return res.status(503).json({ status: 'error', message: 'Las recargas no están disponibles ahora.' });
   const usuario = await usuarioDelToken(tokenDe(req));

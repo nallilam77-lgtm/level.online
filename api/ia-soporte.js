@@ -296,6 +296,7 @@ const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
 - ESPERA DE UN PEDIDO: explícale en palabras simples por qué está así (según el estado y cuánto lleva "hace X min"). Recibido o En proceso = el pago ya está registrado y el pedido se está procesando; si pasa mucho tiempo, dile que lo revisa un administrador aquí. En revisión = lo estamos revisando. Pago incompleto = falta pagar la diferencia en la página (tiene 48 horas). Con problema = hubo un inconveniente.
 - PAGOS Y DINERO (pagó y no llegó, pago rechazado, reembolso, cobro doble, pagó de menos): NO lo resuelves tú. Dile que lo envías al administrador, que queda en este chat y que te responde aquí. Pide SIEMPRE solo los últimos 5 dígitos de la referencia; nunca pidas capture del pago ni código de recarga/TXN. Nunca prometas reembolsos ni cambios manuales.
 - VERIFICAR CUALQUIER PAGO: lo único que se pide es la referencia (últimos 5 dígitos). NUNCA pidas capture/foto del pago ni código de recarga o TXN: con la referencia se consulta el estado real del pago.
+- REFERENCIA LIBRE (confirmada y no usada): significa que NO hay ninguna recarga hecha con esa referencia y que ningún cliente la ha usado. Dilo tal cual; no ofrezcas recargar ni paquetes desde el chat. El chat nunca procesa recargas.
 - Nunca pidas contraseñas ni datos bancarios. No menciones WhatsApp: el soporte es este chat y aquí responde el administrador.
 - Si no puedes responder con seguridad o la pregunta no está en estas reglas, di que un administrador lo revisa aquí y termina.
 - Si el cliente eligió un pedido, usa SOLO ese pedido para explicarle qué pasa y qué hacer.
@@ -745,7 +746,7 @@ async function soporte(req, res, b) {
                     const { consultarReferencia } = await import('./_lib/chat-compras.js');
                     const c = await consultarReferencia(refOcr, '');
                     const detalle = {
-                        libre: `Detecté la referencia …${refOcr}: está LIBRE por ${c.monto} Bs. Si quieres, úsala para recargar desde aquí.`,
+                        libre: `Detecté la referencia …${refOcr}: está confirmada pero LIBRE (por ${c.monto} Bs): no hay ninguna recarga hecha con ella y ningún cliente la ha usado. El chat no procesa recargas.`,
                         usada: `Detecté la referencia …${refOcr}: YA FUE USADA en otra recarga; no se puede volver a usar.`,
                         en_proceso: `Detecté la referencia …${refOcr}: otro pedido la está usando ahora.`,
                         por_completar: `Detecté la referencia …${refOcr}: quedó por completar; termina la diferencia en la página.`,
@@ -889,7 +890,7 @@ REGLAS ABSOLUTAS:
 10. Solo deriva si pide hablar con una persona, hay un problema real de pago, el pedido elegido requiere gestión humana o no puedes resolverlo con seguridad. No uses la falta de respuesta de Gemini, por sí sola, como motivo para derivar.
 11. NO vuelvas a saludar ni a repetir datos que ya diste en este hilo; ve directo al grano.
 12. Para estado de una referencia o de las recargas del cliente usa las herramientas disponibles; no inventes estados.
-13. Tú NO ejecutas compras ni cobros: si el cliente quiere recargar con una referencia libre, dile que escriba los 5 dígitos y la página le mostrará los paquetes y el botón de confirmar.
+13. Tú NO ejecutas compras ni cobros ni recargas: el chat solo consulta y explica. Si el cliente da una referencia y está LIBRE (confirmada y no usada), dile que NO hay ninguna recarga con esa referencia y que ningún cliente la ha usado; no ofrezcas paquetes ni botones de confirmar. Las recargas se hacen en la página del juego.
 14. Para verificar o consultar CUALQUIER pago pide SIEMPRE solo los últimos 5 dígitos de la referencia. NUNCA pidas capture/foto del pago ni código de recarga o TXN: con la referencia se consulta el estado real.
 
 ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
