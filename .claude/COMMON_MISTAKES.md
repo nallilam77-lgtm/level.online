@@ -309,3 +309,5 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 
 - El validador de ID (/api/juego?juego=X&accion=verificar) responde { valid, player_name } SIN campo "verificado". Comprobar d.valid === true (exito) / d.valid === false (ID invalido); cualquier otra cosa = servicio no disponible. Asumir d.verificado hacia fallar el verify en la pagina USDT (2026-12-09).
 - Cloudflare puede servir HTML viejo de public/usdt.html tras un despliegue; para probar en vivo anadir un query unico (&cb=timestamp) o recargar sin cache. Los JS ya usan ?v=N.
+
+- Cloudflare guarda el 404 de imagenes que se pidieron ANTES de existir/commitearse (paso con tik_tok.png y img/productos/tik tok/tarjeta.png). Al agregar assets nuevos, usar ?v=1 en el src (logo CONFIG y imagen de catalogoPublico) para romper el 404 cacheado; si no, naturalWidth=0 aunque el archivo ya exista.
