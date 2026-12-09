@@ -144,11 +144,12 @@
 
   // Binance Pay (USDT): Pay ID público + tasa de venta (Bs por USDT). Vacío = método oculto.
   async function cargarBinance() {
-    const { data } = await cliente.from('configuracion').select('clave,valor').in('clave', ['binance_pay_id', 'binance_tasa_usdt', 'ganancia_usdt']);
+    const { data } = await cliente.from('configuracion').select('clave,valor').in('clave', ['binance_pay_id', 'binance_tasa_usdt', 'ganancia_usdt', 'usdt_activo']);
     const de = (c) => (data || []).find((x) => x.clave === c)?.valor;
     $('binancePayId').value = String(de('binance_pay_id') ?? '');
     $('binanceTasa').value = de('binance_tasa_usdt') ?? '';
     $('binanceGanancia').value = de('ganancia_usdt') ?? 4;
+    $('binanceActivo').checked = de('usdt_activo') !== false;
   }
   $('formBinance').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -162,8 +163,9 @@
       { clave: 'binance_pay_id', valor: payId, publico: true, actualizado: ahora },
       { clave: 'binance_tasa_usdt', valor: Number.isFinite(tasa) && tasa > 0 ? tasa : null, publico: false, actualizado: ahora },
       { clave: 'ganancia_usdt', valor: Number.isFinite(gan) && gan >= 0 ? gan : 4, publico: false, actualizado: ahora },
+      { clave: 'usdt_activo', valor: $('binanceActivo').checked, publico: true, actualizado: ahora },
     ], { onConflict: 'clave' });
-    msg.textContent = error ? 'No se pudo guardar.' : (payId ? '✅ Binance activo con esa tasa y ganancia.' : 'Binance oculto (sin Pay ID).');
+    msg.textContent = error ? 'No se pudo guardar.' : (payId ? ($('binanceActivo').checked ? '✅ Binance activo con esa tasa y ganancia.' : 'Binance configurado pero PAUSADO (clientes no lo ven).') : 'Binance oculto (sin Pay ID).');
   });
 
   // Sorteo de videos: lista de participaciones y marcar los 2 ganadores.
