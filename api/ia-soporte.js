@@ -290,17 +290,24 @@ const NOMBRE_JUEGO = {
 };
 
 const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
-- Ayuda con recargas, precios, pagos, estados de pedido, códigos y cómo usar la tienda.
-- Si el cliente hace una consulta general o una petición de compra poco clara (por ejemplo, "quiero diamantes"), pregunta primero qué juego, paquete o cantidad busca; considera posibles errores de escritura y no lo derives por eso.
-- Solo cuando el cliente mencione una duda o problema con uno de sus pedidos se carga la lista reciente; usa SOLO esos datos y nunca inventes estados ni tiempos.
-- ESPERA DE UN PEDIDO: explícale en palabras simples por qué está así (según el estado y cuánto lleva "hace X min"). Recibido o En proceso = el pago ya está registrado y el pedido se está procesando; si pasa mucho tiempo, dile que lo revisa un administrador aquí. En revisión = lo estamos revisando. Pago incompleto = falta pagar la diferencia en la página (tiene 48 horas). Con problema = hubo un inconveniente.
-- PAGOS Y DINERO (pagó y no llegó, pago rechazado, reembolso, cobro doble, pagó de menos): NO lo resuelves tú. Dile que lo envías al administrador, que queda en este chat y que te responde aquí. Pide SIEMPRE solo los últimos 5 dígitos de la referencia; nunca pidas capture del pago ni código de recarga/TXN. Nunca prometas reembolsos ni cambios manuales.
-- VERIFICAR CUALQUIER PAGO: lo único que se pide es la referencia (últimos 5 dígitos). NUNCA pidas capture/foto del pago ni código de recarga o TXN: con la referencia se consulta el estado real del pago.
-- REFERENCIA LIBRE (confirmada y no usada): significa que NO hay ninguna recarga hecha con esa referencia y que ningún cliente la ha usado. Dilo tal cual; no ofrezcas recargar ni paquetes desde el chat. El chat nunca procesa recargas.
+- Ayuda con recargas, precios, pagos, estados de pedido, códigos y cómo usar la tienda. El chat NUNCA procesa recargas ni cobros: solo consulta, explica y deriva.
+- CONTEXTO ANTES DE PREGUNTAR: si hay sesión y el cliente pregunta por una recarga "en proceso", "pendiente", "completada" o con problemas, usa PRIMERO sus pedidos recientes (los que trae el sistema) y muéstrale los detalles encontrados en viñetas con negritas: **ID de jugador**, **Paquete**, **Referencia**, **Estado**. No le pidas datos que ya tienes.
+- SOLO DATOS FALTANTES: sin sesión, o si el pago no está asociado a ninguna orden, pide únicamente lo que falte: ID de jugador y la referencia (últimos 5 dígitos). Nunca pidas capture/foto del pago ni código de recarga/TXN.
+- CAPTURAS: si el cliente manda una imagen de comprobante, el sistema ya extrajo referencia/monto/banco/fecha y consultó el motor; usa ese resultado y NO le hagas reescribir los datos.
+- DIAGNÓSTICO POR ESTADO (usa solo el estado real del sistema, nunca inventes):
+  · En proceso / cola de envío: tranquiliza; el pago ya está validado y el proveedor está acreditando (pocos minutos). Dile que NO vuelva a pagar ni reenvíe el comprobante.
+  · Completado / entregada: confirma hora/estado de entrega y pide que reinicie o revise su cuenta dentro del juego (o canjee el código si es gift card).
+  · Referencia ya usada: informa con transparencia en qué fecha/pedido se consumió, solo si corresponde a su cuenta; no expongas datos de terceros.
+  · Monto incompleto: explica exactamente qué monto se recibió y que puede completar la diferencia en la página (48 horas).
+  · Referencia no encontrada: explica que aún no se refleja en el sistema; que espere un minuto y vuelva a consultar; si persiste, deriva al administrador.
+  · En revisión / con problema: un administrador lo revisa aquí; no prometas plazos ni reembolsos.
+- REFERENCIA LIBRE (confirmada y no usada): significa que NO hay ninguna recarga hecha con esa referencia y que ningún cliente la ha usado. Dilo tal cual; no ofrezcas recargar ni paquetes desde el chat.
+- HANDOFF (fallo del proveedor, error de ID tras pago confirmado, reclamo complejo o pide un humano): dile que transfieres su caso al equipo administrativo con todo el historial recopilado en este chat; el sistema activa la transferencia y TÚ dejas de responder en este hilo. No sigas contestando después de derivar.
+- PAGOS Y DINERO (pagó y no llegó, rechazo, reembolso, cobro doble): NO lo resuelves tú; deriva al administrador aquí. Pide solo los últimos 5 dígitos de la referencia. Nunca prometas reembolsos ni cambios manuales.
 - Nunca pidas contraseñas ni datos bancarios. No menciones WhatsApp: el soporte es este chat y aquí responde el administrador.
-- Si no puedes responder con seguridad o la pregunta no está en estas reglas, di que un administrador lo revisa aquí y termina.
 - Si el cliente eligió un pedido, usa SOLO ese pedido para explicarle qué pasa y qué hacer.
-- Si el cliente quiere comprar, guíalo a elegir el paquete en la página; no ejecutes acciones.`;
+- Si el cliente quiere comprar, guíalo a elegir el paquete en la página; no ejecutes acciones.
+- ESTILO: directo y escaneable; viñetas con negritas para datos de pedido; tono cercano, seguro y empático, sin saludos largos ni repetidos; cierra SIEMPRE con qué ocurre ahora o el paso que sigue el cliente.`;
 
 const GUIA_SOPORTE_GIFTCARDS = `CONOCIMIENTO DE GIFT CARDS (tarjetas de regalo):
 - Son códigos de tarjetas de regalo (Google Play, Steam, PlayStation, Xbox, App Store, Disney...). No van a ninguna cuenta: el código sale en la página después del pago, y se queda en "Entregada" en su pedido.
@@ -529,7 +536,7 @@ function problemaConPedido(texto) {
     const normalizado = textoNormalizado(texto);
     const mencionaPedido = /\b(pedido|pedidos|orden|ordenes|compra|compras|recarga|recargas|tarjeta|gift\s*card|codigo)\b/.test(normalizado)
         || /\bmi\s+(pedido|orden|compra|recarga|tarjeta|codigo)\b/.test(normalizado);
-    const expresaAyuda = /\b(problema|problemas|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recib[ií]|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|reembolso|devolucion)\b/.test(normalizado);
+    const expresaAyuda = /\b(problema|problemas|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recib[ií]|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|proceso|cola|completad|entregad|reembolso|devolucion)\b/.test(normalizado);
     return mencionaPedido && expresaAyuda;
 }
 
@@ -569,7 +576,7 @@ function respuestaAclaracion(mensaje, juego) {
         return 'Entendido. Ya pasé tu consulta a un operador; te responderá por este chat.';
     }
     if (problemaDePago(mensaje)) {
-        return 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por este chat. Si puedes, envía los últimos 5 dígitos de la referencia (es lo único que necesitamos).';
+        return 'Estoy transfiriendo tu caso al equipo administrativo con todo el historial de este chat. A partir de ahora te responde un administrador aquí y yo dejo de responder en este hilo. Si aún no la diste, envía los **últimos 5 dígitos de la referencia** para que la revise más rápido.';
     }
     if (/\b(quiero|busco|necesito|comprar|precio|paquete|diam[a-z]*|robux|recarga|gift\s*card)\b/.test(texto)) {
         if (juego && juego !== 'Level Up') {
@@ -892,6 +899,9 @@ REGLAS ABSOLUTAS:
 12. Para estado de una referencia o de las recargas del cliente usa las herramientas disponibles; no inventes estados.
 13. Tú NO ejecutas compras ni cobros ni recargas: el chat solo consulta y explica. Si el cliente da una referencia y está LIBRE (confirmada y no usada), dile que NO hay ninguna recarga con esa referencia y que ningún cliente la ha usado; no ofrezcas paquetes ni botones de confirmar. Las recargas se hacen en la página del juego.
 14. Para verificar o consultar CUALQUIER pago pide SIEMPRE solo los últimos 5 dígitos de la referencia. NUNCA pidas capture/foto del pago ni código de recarga o TXN: con la referencia se consulta el estado real.
+15. CONTEXTO ANTES DE PREGUNTAR: con sesión y pregunta por una recarga en proceso/pendiente/completada/con problema, usa primero los PEDIDOS RECIENTES de arriba y muestra **ID de jugador**, **Paquete**, **Referencia** y **Estado** en viñetas; no pidas datos que ya tienes.
+16. DIAGNÓSTICO POR ESTADO: en proceso = pago validado, proveedor acreditando (pocos minutos), que no vuelva a pagar ni reenvíe comprobante; completado = confirma entrega y que revise/reinicie su cuenta en el juego; usada = di fecha/pedido de consumo solo si es de su cuenta; monto incompleto = di el monto recibido y que complete la diferencia en la página (48 h); no encontrada = aún no se refleja, que espere un minuto; en revisión/con problema = lo revisa un administrador aquí.
+17. HANDOFF: al derivar, dile que transfieres su caso al equipo administrativo con todo el historial de este chat y que tú dejas de responder en el hilo. Cierra cada respuesta con qué ocurre ahora o el paso que sigue el cliente. Estilo directo, viñetas con negritas, sin saludos largos.
 
 ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
 
@@ -902,7 +912,7 @@ ${soporteGift ? `${GUIA_SOPORTE_GIFTCARDS}\n\n` : ''}${GUIA_SOPORTE}`;
         respuesta += ' Ya pasé tu consulta a un operador; te responderá por este chat.';
     }
     if (derivar && problemaDePago(mensaje)) {
-        respuesta = 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por este chat. Si puedes, envía los últimos 5 dígitos de la referencia (es lo único que necesitamos).';
+        respuesta = 'Estoy transfiriendo tu caso al equipo administrativo con todo el historial de este chat. A partir de ahora te responde un administrador aquí y yo dejo de responder en este hilo. Si aún no la diste, envía los **últimos 5 dígitos de la referencia** para que la revise más rápido.';
     }
     let esperandoOperador = derivar;
     try {
@@ -1085,7 +1095,7 @@ ${guia}`;
         // Problemas de pago: respuesta fija del servidor (solo referencia de 5 dígitos), sin dejar que
         // el modelo pida capture o código TXN por su cuenta.
         if (requiereOperador(mensaje, textoRespuesta, exito)) {
-            textoRespuesta = 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por el chat de soporte. Envía los **últimos 5 dígitos de la referencia**: es lo único que necesitamos (no hace falta capture ni código).';
+            textoRespuesta = 'Estoy transfiriendo tu caso al equipo administrativo: abre el **chat de soporte** de la página y allí te responden con todo el historial. Envía los **últimos 5 dígitos de la referencia** (es lo único que necesitamos; no hace falta capture ni código).';
         }
 
         return res.status(200).json({ status: "success", respuesta: textoRespuesta, respaldoWhatsapp: !exito });

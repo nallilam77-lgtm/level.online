@@ -646,7 +646,7 @@
   function necesitaSelectorPedido(mensaje) {
     const texto = String(mensaje).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const pedido = /\b(pedido|pedidos|orden|ordenes|compra|compras|recarga|recargas|tarjeta|gift\s*card|codigo)\b/.test(texto);
-    const problema = /\b(problema|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recibi|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|reembolso|devolucion)\b/.test(texto);
+    const problema = /\b(problema|reclamo|reclamar|duda|consulta|estado|espera|tarda|demora|no llega|no me llego|no recibi|no aparece|no funciona|pago|cobro|error|ayuda|pendiente|proceso|cola|completad|entregad|reembolso|devolucion)\b/.test(texto);
     return pedido && problema;
   }
 
