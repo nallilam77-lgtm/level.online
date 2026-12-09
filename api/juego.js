@@ -35,6 +35,10 @@ export default async function handler(req, res) {
     if (Object.hasOwn(ACCIONES_ARENA, req.query.accion)) return (await import('./_lib/arena.js'))[ACCIONES_ARENA[req.query.accion]](req, res);
     // Panel → Precios: un pedido que espera stock se cambia por otro paquete (solo administrador; _lib/esperas.js)
     if (req.query.accion === 'espera_cambiar') return (await import('./_lib/esperas.js')).cambiarEspera(req, res);
+    // Sorteo de videos (2×560 diamantes): participar público; lista y ganador solo administrador (_lib/sorteo.js)
+    if (req.query.accion === 'sorteo_participar') return (await import('./_lib/sorteo.js')).participar(req, res);
+    if (req.query.accion === 'sorteo_admin_lista') return (await import('./_lib/sorteo.js')).adminLista(req, res);
+    if (req.query.accion === 'sorteo_admin_ganador') return (await import('./_lib/sorteo.js')).adminGanador(req, res);
     const juego = await cargarJuego(req.query.juego);
     if (!juego) {
       return res.status(400).json({ status: "error", message: "Juego no válido." });

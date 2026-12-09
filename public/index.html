@@ -423,6 +423,44 @@
     .btn-consultar:hover, .btn-consultar:focus-visible { transform: translateY(-1px); box-shadow: var(--shadow-glow-hover); }
     .btn-consultar:active { transform: scale(0.97); }
 
+    /* --- Sorteo de videos (2×560 diamantes) --- */
+    .sorteo-section { max-width: 550px; margin: 16px auto 48px; padding: 0 16px; }
+    .sorteo-box {
+      background: var(--surface); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid rgba(var(--accent-neon-rgb), 0.35); border-radius: var(--radius-card);
+      padding: 24px; box-shadow: var(--shadow-lg), 0 10px 25px -5px rgba(var(--accent-neon-rgb), 0.2);
+      position: relative; overflow: hidden;
+    }
+    .sorteo-box::before { content: ''; position: absolute; top: -1px; left: 12%; right: 12%; height: 2px; background: linear-gradient(90deg, transparent, var(--accent-neon), var(--accent-cyan), transparent); }
+    .sorteo-etiqueta { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(var(--accent-neon-rgb), 0.12); border: 1px solid rgba(var(--accent-neon-rgb), 0.4); color: var(--accent-neon); font: 800 10px 'Montserrat', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+    .sorteo-box h3 { font-family: 'Montserrat', sans-serif; color: var(--text-main); font-size: 20px; font-weight: 900; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .sorteo-box h3 span { color: var(--accent-neon); }
+    .sorteo-desc { color: var(--text-muted); font-size: 12.5px; line-height: 1.6; margin-bottom: 14px; }
+    .sorteo-desc strong { color: var(--accent-cyan); }
+    .sorteo-pasos { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+    .sorteo-pasos li { display: flex; gap: 8px; align-items: flex-start; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+    .sorteo-pasos li b { color: var(--accent-cyan); flex-shrink: 0; }
+    .sorteo-campo { display: grid; gap: 6px; margin-bottom: 12px; }
+    .sorteo-campo label { color: var(--text-muted); font-size: 11px; font-weight: 700; }
+    .sorteo-campo input {
+      min-height: 46px; width: 100%; padding: 10px 13px; border: 1px solid var(--border-glass); border-radius: 12px;
+      background: rgba(11, 17, 32, 0.9); color: var(--text-main); font: 600 14px 'Poppins', sans-serif; outline: none;
+    }
+    .sorteo-campo input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(var(--accent-cyan-rgb), 0.15); }
+    .sorteo-red { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 10px; padding: 3px 10px; border-radius: 999px; background: rgba(var(--accent-cyan-rgb), 0.1); border: 1px solid rgba(var(--accent-cyan-rgb), 0.3); color: var(--accent-cyan); font: 700 10px 'Poppins', sans-serif; }
+    .sorteo-red[hidden] { display: none; }
+    .sorteo-enviar {
+      width: 100%; min-height: 50px; border: 0; border-radius: 14px; cursor: pointer;
+      background: var(--cta-gradient); color: var(--on-cta); font: 900 14px 'Montserrat', sans-serif; text-transform: uppercase; letter-spacing: 0.5px;
+      box-shadow: 0 6px 20px -6px rgba(var(--accent-neon-rgb), 0.5); transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .sorteo-enviar:hover { transform: translateY(-2px); box-shadow: 0 10px 26px -6px rgba(var(--accent-neon-rgb), 0.65); }
+    .sorteo-enviar:disabled { opacity: 0.6; cursor: wait; transform: none; }
+    .sorteo-msg { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; text-align: center; color: var(--text-muted); }
+    .sorteo-msg.ok { color: var(--accent-neon); font-weight: 700; }
+    .sorteo-msg.err { color: #f87171; }
+    @media (min-width: 650px) { .sorteo-section { max-width: 750px; margin-bottom: 64px; } }
+
     /* --- Acceso al Panel de Creadores --- */
     .creadores-cta { max-width: 550px; margin: 0 auto 48px; padding: 0 16px; }
     .creadores-cta-enlace {
@@ -883,7 +921,35 @@
     <div data-instalar-app hidden></div>
 
     <!-- SECCIÓN: CONSULTAR ESTADO DE ÓRDENES -->
-    <section class="consulta-section animate-up delay-1" id="consulta">
+    <!-- SORTEO DE VIDEOS: ocupa el lugar del buscador en el inicio. La consulta de recargas
+         sigue disponible por enlace directo (?consulta=ID) para el flujo de "ver estado de mi pedido". -->
+    <section class="sorteo-section animate-up delay-1" id="sorteo" aria-labelledby="sorteoTitulo">
+      <div class="sorteo-box">
+        <span class="sorteo-etiqueta">🎬 Evento activo</span>
+        <h3 id="sorteoTitulo">Sorteo: <span>2 × 560 diamantes</span></h3>
+        <p class="sorteo-desc">Sube un video a tus redes recomendando <strong>LEVEL UP</strong>: muestra cómo llegar a <strong>levelupstore.online</strong> y cómo es el proceso de recarga (no necesitas recargar), enseña el enlace y etiquétanos. Ganan los <strong>2 videos con mejor rendimiento</strong>. Pega tu link abajo para quedar registrado.</p>
+        <ul class="sorteo-pasos">
+          <li><b>1.</b> Graba el video (TikTok, Reels, Shorts…) mostrando la tienda y el enlace.</li>
+          <li><b>2.</b> Etiquétanos y publícalo en público.</li>
+          <li><b>3.</b> Pega el enlace aquí. ¡Listo, ya participas!</li>
+        </ul>
+        <form id="sorteoForm" novalidate>
+          <div class="sorteo-campo">
+            <label for="sorteoEnlace">Enlace de tu video *</label>
+            <input type="url" id="sorteoEnlace" inputmode="url" autocomplete="off" placeholder="https://www.tiktok.com/@tuusuario/video/…" required>
+          </div>
+          <span class="sorteo-red" id="sorteoRed" hidden></span>
+          <div class="sorteo-campo">
+            <label for="sorteoContacto">ID de Free Fire o @usuario (para contactarte si ganas)</label>
+            <input type="text" id="sorteoContacto" maxlength="60" autocomplete="off" placeholder="Ej. 8081285854 o @tuusuario">
+          </div>
+          <button type="submit" class="sorteo-enviar" id="sorteoEnviar">🍀 Participar en el sorteo</button>
+          <p class="sorteo-msg" id="sorteoMsg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="consulta-section animate-up delay-1" id="consulta" hidden>
       <div class="consulta-box">
         <h3>🔍 Consulta tus Últimas Recargas</h3>
         <p class="consulta-subtitulo">Escribe el ID o usuario con el que recargaste</p>
@@ -1332,15 +1398,68 @@
   </script>
 
   <script>
-    // "Ver el estado de mi pedido" (js/pago-manual.js): /?consulta=<ID>#consulta busca ese ID sola
+    // "Ver el estado de mi pedido" (js/pago-manual.js): /?consulta=<ID>#consulta busca ese ID sola.
+    // En el inicio normal la consulta está oculta (la sustituye el sorteo); aquí se revela solo con el enlace.
     (function () {
       var id = new URLSearchParams(location.search).get('consulta');
       if (!id) return;
+      var sec = document.getElementById('consulta');
+      if (sec) sec.hidden = false;
       window.addEventListener('load', function () {
         var campo = document.getElementById('inputPlayerId');
         if (!campo || typeof validarYConsultar !== 'function') return;
         campo.value = id.trim().slice(0, 40);
         validarYConsultar();
+        if (sec) sec.scrollIntoView({ block: 'center' });
+      });
+    })();
+  </script>
+
+  <script>
+    // Sorteo de videos: valida el enlace, detecta la red y registra (sin duplicados).
+    (function () {
+      var form = document.getElementById('sorteoForm');
+      if (!form) return;
+      var enlace = document.getElementById('sorteoEnlace');
+      var contacto = document.getElementById('sorteoContacto');
+      var red = document.getElementById('sorteoRed');
+      var msg = document.getElementById('sorteoMsg');
+      var btn = document.getElementById('sorteoEnviar');
+      var NOMBRES = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X / Twitter', otro: 'Otra red' };
+      function detectar(u) {
+        if (/tiktok\.com/i.test(u)) return 'tiktok';
+        if (/instagram\.com/i.test(u)) return 'instagram';
+        if (/(youtube\.com|youtu\.be)/i.test(u)) return 'youtube';
+        if (/(facebook\.com|fb\.watch)/i.test(u)) return 'facebook';
+        if (/(twitter\.com|x\.com)/i.test(u)) return 'x';
+        return 'otro';
+      }
+      enlace.addEventListener('input', function () {
+        var u = enlace.value.trim();
+        if (/^https?:\/\/.+\..+/.test(u)) { red.hidden = false; red.textContent = '✓ ' + NOMBRES[detectar(u)]; }
+        else red.hidden = true;
+      });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var u = enlace.value.trim();
+        msg.className = 'sorteo-msg';
+        if (!/^https?:\/\/.+\..+/.test(u)) { msg.textContent = 'Pega un enlace válido que empiece por http:// o https://'; msg.classList.add('err'); return; }
+        btn.disabled = true; msg.textContent = 'Registrando tu video…';
+        fetch('/api/juego?accion=sorteo_participar', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enlace: u, contacto: contacto.value.trim() }),
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (d.status === 'success') {
+            msg.textContent = d.message || '¡Listo! Tu video ya está participando.';
+            msg.classList.add('ok');
+            form.reset(); red.hidden = true;
+          } else {
+            msg.textContent = d.message || 'No se pudo registrar. Intenta de nuevo.';
+            msg.classList.add('err');
+          }
+        }).catch(function () {
+          msg.textContent = 'Sin conexión. Intenta de nuevo.'; msg.classList.add('err');
+        }).finally(function () { btn.disabled = false; });
       });
     })();
   </script>

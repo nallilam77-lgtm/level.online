@@ -129,6 +129,7 @@
     if (b.dataset.seccion === 'precios') cargarPrecios();
     if (b.dataset.seccion === 'roblox') cargarRoblox();
     if (b.dataset.seccion === 'canjes') cargarCanjes();
+    if (b.dataset.seccion === 'sorteo') cargarSorteo().catch(() => {});
     if (b.dataset.seccion === 'arena') { cargarArena(); cargarDuelos(); }
     if (b.dataset.seccion === 'manuales') cargarManuales();
     if (b.dataset.seccion === 'revision') { cargarRevision(); cargarRuleta().catch(() => {}); }
@@ -160,6 +161,38 @@
     ], { onConflict: 'clave' });
     msg.textContent = error ? 'No se pudo guardar.' : (payId ? '✅ Binance activo con esa tasa.' : 'Binance oculto (sin Pay ID).');
   });
+
+  // Sorteo de videos: lista de participaciones y marcar los 2 ganadores.
+  const RED_SORTEO = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X', otro: 'Otra' };
+  async function cargarSorteo() {
+    const lista = $('listaSorteo');
+    lista.replaceChildren(el('li', 'vacio', 'Cargando…'));
+    const r = await llamarAdmin('sorteo_admin_lista');
+    const videos = r.status === 'success' && Array.isArray(r.videos) ? r.videos : [];
+    lista.replaceChildren();
+    if (!videos.length) { lista.append(el('li', 'vacio', 'Todavía no hay videos participantes.')); return; }
+    videos.forEach((v) => {
+      const li = el('li', 'pedido');
+      const cabeza = el('div', 'pedido-cabeza');
+      cabeza.append(el('strong', '', RED_SORTEO[v.red] || v.red), el('span', 'etiqueta ' + (v.ganador ? 'etiqueta--completado' : 'etiqueta--en_proceso'), v.ganador ? '🏆 Ganador' : 'Participando'));
+      li.append(cabeza);
+      li.append(el('span', '', `Contacto: ${v.contacto || '—'} · ${horaCorta(v.creado)}`));
+      const a = el('a', 'enlace-wa', 'Abrir video');
+      a.href = v.enlace; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      li.append(a);
+      const acc = el('div', 'acciones-cuenta');
+      acc.append(boton(v.ganador ? 'Quitar ganador' : '🏆 Marcar ganador', 'btn-ver', async (b) => {
+        b.disabled = true;
+        try {
+          await llamarAdmin('sorteo_admin_ganador', { id: v.id, ganador: !v.ganador });
+          await cargarSorteo();
+        } catch (e) { $('mensajeSorteo').textContent = 'No se pudo actualizar.'; b.disabled = false; }
+      }));
+      li.append(acc);
+      lista.append(li);
+    });
+  }
+  $('btnSorteoRefrescar').addEventListener('click', () => cargarSorteo().catch(() => {}));
 
   // ---------------------------------------------------------------- categorías y tarjetas plegables
   // Arriba, una fila de CATEGORÍAS (los .grupo-pestanas de admin.html); solo se ven las subpestañas de la elegida.

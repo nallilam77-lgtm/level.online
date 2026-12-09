@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=90" defer></script>
+  <script src="/js/admin.js?v=91" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -63,6 +63,7 @@
             <button type="button" role="tab" data-seccion="roblox" aria-selected="false">Roblox</button>
             <button type="button" role="tab" data-seccion="canjes" aria-selected="false">Canjes</button>
             <button type="button" role="tab" data-seccion="creadores" aria-selected="false">Creadores</button>
+            <button type="button" role="tab" data-seccion="sorteo" aria-selected="false">Sorteo</button>
           </div>
         </div>
         <div class="grupo-pestanas" role="group" aria-label="Clientes">
@@ -804,6 +805,19 @@
       <!-- ======================= SISTEMA ======================= -->
 
       <!-- AJUSTES: lo que cambia cómo funciona la tienda (tabla configuracion) -->
+      <!-- SORTEO DE VIDEOS: participaciones recibidas; marcar los 2 ganadores (2×560 diamantes). -->
+      <section class="seccion" id="seccion-sorteo" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Sorteo de videos (2 × 560 diamantes)</h2>
+            <button type="button" class="btn-ver" id="btnSorteoRefrescar">Refrescar</button>
+          </div>
+          <p class="nota">Cada fila es un video participante. Abre el enlace para verlo y marca los <strong>2 ganadores</strong> con el botón. El contacto (ID de Free Fire o @usuario) te sirve para premiar.</p>
+          <ul class="pedidos" id="listaSorteo"></ul>
+          <p class="mensaje-form" id="mensajeSorteo" role="status"></p>
+        </div>
+      </section>
+
       <section class="seccion" id="seccion-ajustes" hidden>
         <!-- Revisar pagos: configuracion "pagos_manual" (privado; sin valor = encendido; Vercel lo lee cada 15 s) -->
         <div class="tarjeta">
