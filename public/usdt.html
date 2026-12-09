@@ -183,8 +183,9 @@
 
     function sesion() { return window.Sesion && window.Sesion.hay(); }
     function arranque() {
-      if (!sesion()) { $('login').hidden = false; $('flujo').hidden = true; return; }
-      $('login').hidden = true; $('flujo').hidden = false;
+      // Los precios en USDT se ven siempre; la cuenta solo se exige al generar el monto.
+      $('login').hidden = sesion();
+      $('flujo').hidden = false;
       if (t.sinId) $('pasoPaq').hidden = false;
       cargar();
     }
@@ -240,6 +241,7 @@
 
     $('tGenerar').addEventListener('click', async function () {
       if (!sel) return;
+      if (!sesion()) { msg('Para pagar con USDT necesitas cuenta. Entra con Google arriba y vuelve aquí.', 'err'); return; }
       var id = $('tId').value.trim(), zona = $('tZona').value.trim();
       if (!t.sinId && !t.rx.test(id)) { msg('Verifica tu ID primero (paso 1).', 'err'); return; }
       $('tGenerar').disabled = true; msg('Reservando tu monto único…');
