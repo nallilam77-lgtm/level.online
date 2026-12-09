@@ -16,3 +16,6 @@
 - `api/_lib/externo.js`: regla de reintentos y presupuestos de tiempo
 
 Notas de temas concretos: añadirlas en `docs/learnings/` y listarlas aquí.
+
+- `docs/learnings/MACRO_BINANCE_USDT.md`: pago con Binance Pay (USDT) por monto único con céntimos
+  reservados + macro de MacroDroid paso a paso (fase 1: registro; fase 2: match y recarga automática).
