@@ -246,7 +246,7 @@
     const chips = $('soporteChips');
     const flujoCaja = $('soporteFlujo');
     if (chips) chips.hidden = escalado;
-    if (escalado && flujoCaja) { flujoCaja.hidden = true; flujoCaja.replaceChildren(); flujo = null; }
+    if (escalado && flujoCaja) { flujoCaja.hidden = true; flujoCaja.replaceChildren(); }
     mostrarOperador(escalado || esperandoOperador);
     const estado = $('soporteEstado');
     if (estado) estado.textContent = escalado ? 'Con un administrador' : 'En línea';
@@ -666,7 +666,7 @@
     try {
       const r = await llamar({
         mensaje, pedido: pedidoElegido, pedidoContexto, juego: nombreJuego(), juegoId: paginaJuego(), catalogo: catalogoTexto(),
-        flujoCompra: Boolean(flujo),
+        flujoCompra: false,
       });
       escribiendo.remove();
       if (r.sinSesion) { mostrarLogin(); return; }

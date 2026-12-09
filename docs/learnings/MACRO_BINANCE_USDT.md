@@ -54,7 +54,9 @@ Es seguro: el servidor frena los duplicados solo.
 
 ---
 
-La tienda ya tiene la fase 2: checkout en `/binance.html` (botón "Pagar con Binance" en Free Fire,
-Blood Strike y Mobile Legends), monto único con céntimos y auto-acreditación al llegar el pago.
+La tienda tiene el checkout USDT en `/usdt.html` (catálogo de juegos → página del juego con precios en
+USDT, categorías, códigos de descuento, monto único con micro-céntimos y auto-acreditación al llegar el
+pago). `/binance.html` queda como checkout genérico equivalente. El interruptor público es
+`configuracion.usdt_activo` (Panel → Ajustes → Binance): en false los clientes no ven ni pueden usar USDT.
 Configura el Pay ID y la tasa en Panel → Ajustes → "Binance Pay (USDT)".
-Diseño y reglas de seguridad: `supabase/binance_usdt.sql` + `api/_lib/binance.js`.
+Diseño y reglas de seguridad: `supabase/binance_usdt.sql` + `supabase/usdt_micro_sorteo.sql` + `api/_lib/binance.js`.

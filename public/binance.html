@@ -80,6 +80,7 @@
     const msg=(t,cl)=>{const m=$('msg');m.textContent=t;m.className='msg'+(cl?' '+cl:'');};
     // Monto único con micro-céntimos: hasta 6 decimales (1.540001), sin perder el sufijo.
     const fmtU=(m)=>{let s=Number(m).toFixed(6).replace(/0+$/,'');if(s.endsWith('.'))s+='00';if((s.split('.')[1]||'').length<2)s=Number(m).toFixed(2);return s;};
+    const esc=(s)=>String(s==null?'':s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
     async function cargarPaquetes(){
       const juego=$('juego').value;
@@ -97,7 +98,7 @@
           const bs=parseFloat(String(p.precio).replace(/\./g,'').replace(',','.'))||0;
           const usdt=tasa>0?(bs/tasa):0;
           const etiqueta=tasa>0?(usdt.toFixed(2)+' USDT'):(p.precio+' Bs');
-          return `<option value="${p.n.replace(/"/g,'&quot;')}">${p.n} · ${etiqueta}</option>`;
+          return `<option value="${esc(p.n)}">${esc(p.n)} · ${etiqueta}</option>`;
         }).join('')||'<option>Sin paquetes</option>';
       }catch(e){ $('paquete').innerHTML='<option>Error al cargar</option>'; }
     }

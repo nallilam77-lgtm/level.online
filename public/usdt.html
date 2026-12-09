@@ -162,7 +162,8 @@
   </main>
 
   <script>
-  function iniciarUSDT() {
+  function iniciarUSDT(cfg0) {
+    if (cfg0) cfg = cfg0;
     var $ = function (id) { return document.getElementById(id); };
     // Tema + reglas de ID de cada juego (mismos acentos que el catálogo del inicio).
     var J = {
@@ -188,6 +189,7 @@
 
     function bs(t) { var s = String(t).replace(/[^\d.,-]/g, ''); if (!s) return 0; var c = s.lastIndexOf(','), p = s.lastIndexOf('.'); if (c > p) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0; return parseFloat(s.replace(/,/g, '')) || 0; }
     function fmtU(m) { var s = Number(m).toFixed(6).replace(/0+$/, ''); if (s.endsWith('.')) s += '00'; if ((s.split('.')[1] || '').length < 2) s = Number(m).toFixed(2); return s; }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function msg(t, c) { var m = $('tMsg'); m.textContent = t; m.className = 'msg' + (c ? ' ' + c : ''); }
 
     // Catálogo: todos los juegos, todos en USDT.
@@ -224,7 +226,7 @@
       msg('Cargando paquetes…');
       try {
         var r = await fetch('/api/juego?juego=' + juego + '&accion=precios'); var d = await r.json();
-        var c = await fetch('/api/juego?accion=binance_config'); cfg = await c.json();
+        if (!cfg) { var c = await fetch('/api/juego?accion=binance_config'); cfg = await c.json(); }
         if (!cfg.activo || !cfg.factor) { msg('Binance no está configurado todavía. Vuelve pronto.', 'err'); return; }
         secciones = Array.isArray(d.secciones) ? d.secciones : [];
         var lista = [];
@@ -256,7 +258,7 @@
         var wrap = document.createElement('div'); wrap.className = 'grupo-paquetes' + (gi === 0 ? ' abierto' : '');
         wrap.innerHTML = '<button type="button" class="grupo-cabecera">'
           + '<span class="grupo-icono">' + (ICONOS[g.clave] || '📦') + '</span>'
-          + '<span class="grupo-textos"><span class="grupo-titulo">' + g.titulo + '</span>'
+          + '<span class="grupo-textos"><span class="grupo-titulo">' + esc(g.titulo) + '</span>'
           + '<span class="grupo-detalle">' + g.lista.length + ' opciones · desde <strong>' + desde.toFixed(2) + ' USDT</strong></span></span>'
           + '<span class="grupo-flecha">▾</span></button>'
           + '<div class="grupo-cuerpo"><div class="grupo-recorte"><div class="pgrid"></div></div></div>';
@@ -264,7 +266,7 @@
         var grid = wrap.querySelector('.pgrid');
         g.lista.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'paq';
-          b.innerHTML = '<strong>' + p.n + '</strong><span class="u">' + p.usdt.toFixed(2) + ' USDT</span>';
+          b.innerHTML = '<strong>' + esc(p.n) + '</strong><span class="u">' + p.usdt.toFixed(2) + ' USDT</span>';
           b.addEventListener('click', function () {
             sel = p;
             [].forEach.call(cont.querySelectorAll('.paq'), function (x) { x.classList.remove('sel'); });
@@ -364,7 +366,7 @@
       + '<p class="intro">El pago con USDT está temporalmente desactivado. Vuelve pronto; mientras tanto puedes recargar en Bs desde el inicio.</p>';
   }
   fetch('/api/juego?accion=binance_config').then(function (r) { return r.json(); }).then(function (c) {
-    if (c && c.activo) iniciarUSDT(); else avisoApagado();
+    if (c && c.activo) iniciarUSDT(c); else avisoApagado();
   }).catch(avisoApagado);
   </script>
 </body>
