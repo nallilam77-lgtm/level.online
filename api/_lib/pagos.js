@@ -45,7 +45,7 @@ function limpiarSiToca() {
     .catch((error) => console.error('⚠️ manuales: no se pudieron borrar las contraseñas viejas:', error.message)));
 }
 
-const ORIGENES = new Set(['pago_movil', 'bdv', 'transferencia']);
+const ORIGENES = new Set(['pago_movil', 'bdv', 'transferencia', 'binance_usdt']);
 
 /**
  * Solicitud de "Revisar pagos" soltada (con o sin referencia completa) en los últimos 3 días, con
@@ -88,8 +88,13 @@ export async function pagoRecibido(req, res) {
     return res.status(401).json({ status: 'error', message: 'No autorizado' });
   }
 
-  const referencia = String(b.referencia ?? '').replace(/\D/g, '');
-  const montoTexto = String(b.monto ?? '').trim().slice(0, 40);
+  const esBinance = String(b.origen ?? '') === 'binance_usdt';
+  // Binance: la macro puede mandar el monto con la moneda ("1.05 USDT") y la referencia como fecha.
+  let referencia = String(b.referencia ?? '').replace(/\D/g, '');
+  if (esBinance && !/^\d{4,30}$/.test(referencia)) {
+    referencia = String(b.fecha ?? '').replace(/\D/g, '');   // fecha/hora UTC de la notificación → 14 dígitos
+  }
+  const montoTexto = String(b.monto ?? '').replace(/usdt/ig, '').trim().slice(0, 40);
   const monto = limpiarMontoVES(montoTexto);
   // Ya pasó la clave: toda respuesta dice lo que llegó, para verlo en las variables de MacroDroid
   const recibido = {
@@ -121,8 +126,8 @@ export async function pagoRecibido(req, res) {
     const usada = await leer('pagos_usados', { referencia }, 'referencia').catch(() => null);
     if (Array.isArray(usada) && usada.length) return responder(200, { status: 'success', duplicado: true, message: 'Pago ya usado' });
     // ¿Este pago ya se soltó a mano SIN la referencia completa (Revisar pagos, _lib/pagos-manual.js)? Entonces
-    // llega ya usado: si quedara libre, el cliente podría recargar dos veces con el mismo pago.
-    const cubierta = await pagoYaSoltado(referencia, monto).catch((error) => {
+    // llega ya usado: si quedara libre, el cliente podría recargar dos veces con el mismo pago. (Solo VES.)
+    const cubierta = esBinance ? null : await pagoYaSoltado(referencia, monto).catch((error) => {
       console.error('⚠️ pago_recibido: no se pudo revisar los pagos soltados a mano:', error.message);
       return null;
     });
@@ -131,6 +136,7 @@ export async function pagoRecibido(req, res) {
     await guardar('pagos', {
       referencia, monto: Math.round(monto * 100) / 100, monto_texto: montoTexto || null,
       remitente: String(b.telefono ?? '').trim().slice(0, 80) || null, origen,
+      moneda: esBinance ? 'USDT' : 'VES',
       ...(cubierta && { estado: 'usado', usado: new Date().toISOString(), id_pedido: cubierta.id_pedido, juego: cubierta.juego }),
     });
     if (cubierta) {
@@ -139,10 +145,16 @@ export async function pagoRecibido(req, res) {
       console.info(`💵 Pago …${referencia.slice(-5)} llegó después de soltarlo a mano: queda usado`);
       return responder(200, { status: 'success', message: 'Pago guardado (ya se había soltado a mano: queda usado)' });
     }
-    console.info(`💵 Pago recibido en Supabase: …${referencia.slice(-5)} · ${monto} Bs · ${origen}`);
+    console.info(`💵 Pago recibido en Supabase: …${referencia.slice(-5)} · ${monto} ${esBinance ? 'USDT' : 'Bs'} · ${origen}`);
     limpiarSiToca();
-    // ¿Alguien lo esperaba en "Revisar pagos"? Se le suelta solo (_lib/pagos-manual.js → soltarAutomatico)
-    waitUntil(soltarSiEsperaban(referencia.slice(-5), `https://${String(req.headers['x-forwarded-host'] || req.headers.host || 'www.levelupstore.online')}`));
+    if (esBinance) {
+      // Binance: acredita el único intento pendiente con ese monto exacto (push).
+      waitUntil(import('./binance.js').then((m) => m.alLlegarPago(referencia))
+        .catch((error) => console.error('⚠️ binance: no se pudo auto-acreditar:', error.message)));
+    } else {
+      // ¿Alguien lo esperaba en "Revisar pagos"? Se le suelta solo (_lib/pagos-manual.js → soltarAutomatico)
+      waitUntil(soltarSiEsperaban(referencia.slice(-5), `https://${String(req.headers['x-forwarded-host'] || req.headers.host || 'www.levelupstore.online')}`));
+    }
     return responder(200, { status: 'success', message: 'Pago guardado en Supabase' });
   } catch (error) {
     if (/Supabase 409/.test(error.message)) return responder(200, { status: 'success', duplicado: true, message: 'Pago ya registrado' });

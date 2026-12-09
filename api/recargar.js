@@ -17,6 +17,10 @@ export default async function handler(req, res) {
     if (req.query.accion === 'recarga_rapida') return (await import('./_lib/recarga-rapida.js')).recargaRapida(req, res);
     // Recarga asistida desde el mini chat de soporte: la confirma el cliente, la ejecuta el servidor (180 s)
     if (req.query.accion === 'chat_comprar') return (await import('./_lib/chat-compras.js')).chatComprar(req, res);
+    // Binance Pay (USDT) por monto único: reservar / estado / "Ya pagué" (match exacto + entrega)
+    if (req.query.accion === 'binance_crear') return (await import('./_lib/binance.js')).crearIntento(req, res);
+    if (req.query.accion === 'binance_estado') return (await import('./_lib/binance.js')).estadoIntento(req, res);
+    if (req.query.accion === 'binance_ya_pague') return (await import('./_lib/binance.js')).yaPague(req, res);
     // COMPATIBILIDAD TEMPORAL: la página anterior de Free Fire llamaba a /api/recargar sin ?juego.
     // Quitar este valor por defecto junto con las redirecciones de vercel.json.
     const juego = await cargarJuego(req.query.juego ?? 'freefire');

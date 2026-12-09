@@ -160,10 +160,15 @@ function clasificar(pedidos, partes) {
 export async function rehacerRevision(req, res) {
   const c = await comun(req, res);
   if (!c) return;
-  const { idPedido, recarga, apiKey } = c;
+  return rehacerNucleo({ ...c, limiteMs: 26000 }, res);
+}
+
+// Núcleo reutilizable desde el servidor (p. ej. Binance USDT): misma lógica anti-doble-entrega,
+// sin la comprobación de administrador (quien lo llama ya validó el pago por su cuenta).
+export async function rehacerNucleo({ idPedido, recarga, apiKey, limiteMs = 26000 }, res) {
   // Vercel corta api/juego.js a los 30 s: lista hasta los 9 s y los pedidos se reparten lo que quede hasta los 26 s
   const inicio = Date.now();
-  const limite = inicio + 26000;
+  const limite = inicio + limiteMs;
   if (!['en_revision', 'problema'].includes(recarga.estado)) {
     return res.status(409).json({ status: 'error', message: `La recarga está "${recarga.estado}": solo se rehace una en revisión o con problema.` });
   }

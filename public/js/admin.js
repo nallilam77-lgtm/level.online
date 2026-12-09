@@ -137,8 +137,29 @@
     // Recarga rápida: se limpia al abrirla (cada venta empieza de cero)
     if (b.dataset.seccion === 'rapida') reiniciarRapida();
     // Ajustes: cuentas de Pago Móvil, modo de Free Fire y Google Sheets (tabla configuracion)
-    if (b.dataset.seccion === 'ajustes') { cargarMantenimiento().catch(() => {}); cargarPagosManual().catch(() => {}); cargarAvisos().catch(() => {}); cargarCuentasPm(); cargarModoFF().catch(() => {}); cargarHojas().catch(() => {}); }
+    if (b.dataset.seccion === 'ajustes') { cargarMantenimiento().catch(() => {}); cargarPagosManual().catch(() => {}); cargarAvisos().catch(() => {}); cargarCuentasPm(); cargarModoFF().catch(() => {}); cargarHojas().catch(() => {}); cargarBinance().catch(() => {}); }
   }));
+
+  // Binance Pay (USDT): Pay ID público + tasa de venta (Bs por USDT). Vacío = método oculto.
+  async function cargarBinance() {
+    const { data } = await cliente.from('configuracion').select('clave,valor').in('clave', ['binance_pay_id', 'binance_tasa_usdt']);
+    const de = (c) => (data || []).find((x) => x.clave === c)?.valor;
+    $('binancePayId').value = String(de('binance_pay_id') ?? '');
+    $('binanceTasa').value = de('binance_tasa_usdt') ?? '';
+  }
+  $('formBinance').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const payId = $('binancePayId').value.trim();
+    const tasa = parseFloat(String($('binanceTasa').value).replace(',', '.'));
+    const msg = $('mensajeBinance');
+    if (payId && !(Number.isFinite(tasa) && tasa > 0)) { msg.textContent = 'Pon la tasa de venta (Bs por 1 USDT).'; return; }
+    const ahora = new Date().toISOString();
+    const { error } = await cliente.from('configuracion').upsert([
+      { clave: 'binance_pay_id', valor: payId, publico: true, actualizado: ahora },
+      { clave: 'binance_tasa_usdt', valor: Number.isFinite(tasa) && tasa > 0 ? tasa : null, publico: false, actualizado: ahora },
+    ], { onConflict: 'clave' });
+    msg.textContent = error ? 'No se pudo guardar.' : (payId ? '✅ Binance activo con esa tasa.' : 'Binance oculto (sin Pay ID).');
+  });
 
   // ---------------------------------------------------------------- categorías y tarjetas plegables
   // Arriba, una fila de CATEGORÍAS (los .grupo-pestanas de admin.html); solo se ven las subpestañas de la elegida.
@@ -3053,7 +3074,7 @@
   }
 
   // ---------------------------------------------------------------- pagos (supabase/pagos.sql)
-  const ORIGEN_PAGO = { pago_movil: 'Pago móvil', bdv: 'BDV a BDV', transferencia: 'Transferencia', manual: 'Agregado a mano', otro: 'Otro' };
+  const ORIGEN_PAGO = { pago_movil: 'Pago móvil', bdv: 'BDV a BDV', transferencia: 'Transferencia', manual: 'Agregado a mano', binance_usdt: 'Binance USDT', otro: 'Otro' };
   const ESTADO_PAGO = { verificado: ['Libre', 'etiqueta--completado'], en_proceso: ['En proceso', 'etiqueta--en_proceso'],
     usado: ['Usado', 'etiqueta--reembolsado'], por_completar: ['Por completar', 'etiqueta--incompleto'], vencido: ['Vencido', 'etiqueta--problema'] };
   let pagos = [];

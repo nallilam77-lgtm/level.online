@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=89" defer></script>
+  <script src="/js/admin.js?v=90" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -874,6 +874,20 @@
           <p class="nota">Las cuentas con <strong>Mostrar en la tienda</strong> salen en las 7 tiendas y el perfil: el cliente elige a cuál paga y la <strong>predeterminada</strong> ya viene marcada. El aviso sale debajo de los botones. Deja <strong>encendidas las macros de las cuentas que se muestran</strong>.</p>
           <div class="cuentas-pm" id="cuentasPm"><p class="nota">Cargando…</p></div>
           <p class="mensaje-form" id="mensajePm" role="status"></p>
+        </div>
+
+        <!-- Binance Pay (USDT): Pay ID público + tasa de venta. El monto único se calcula con esta tasa. -->
+        <div class="tarjeta">
+          <h2>Binance Pay (USDT)</h2>
+          <p class="nota">Pay ID/correo que ve el cliente y la tasa de venta (Bs por 1 USDT). El cliente paga un monto único con céntimos; la macro de Binance lo registra y se acredita solo. Deja el Pay ID vacío para ocultar el método.</p>
+          <form class="formulario" id="formBinance" novalidate>
+            <div class="dos-campos">
+              <label class="campo">Pay ID / correo Binance<input type="text" id="binancePayId" maxlength="80" placeholder="Ej. 123456789" autocomplete="off"></label>
+              <label class="campo">Tasa de venta (Bs por 1 USDT)<input type="text" id="binanceTasa" inputmode="decimal" placeholder="Ej. 240" autocomplete="off"></label>
+            </div>
+            <button type="submit" class="btn btn--chico" id="btnBinance">Guardar Binance</button>
+            <p class="mensaje-form" id="mensajeBinance" role="status"></p>
+          </form>
         </div>
 
         <!-- Free Fire: pedir directo a Central One sin la hoja (configuracion "ff_modo"; api/_lib/juegos/freefire.js) -->

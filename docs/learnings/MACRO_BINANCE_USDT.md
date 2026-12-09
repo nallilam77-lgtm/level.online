@@ -18,8 +18,8 @@ Texto de entrada en todas: `{not_text}` (la primera variable `texto` guarda ese 
 | `monto` | `de ([0-9][0-9.,]*) USDT` | 1 |
 | `fecha` | `el (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})` | 1 |
 
-Variable `referencia` = a `fecha` quítale todo lo que no sea número
-(Reemplazar texto: `-` → nada, `:` → nada, espacio → nada). Queda: `20261209010640`.
+No hace falta limpiar la referencia: el servidor la saca de `fecha`. Y si `monto` llega con
+"USDT" pegado (ej. `1.05 USDT`), el servidor lo limpia solo.
 
 ## 3. Acción: HTTP Request (POST)
 
@@ -31,7 +31,7 @@ Content-Type: `application/json`
 
 Cuerpo (pega esto y cambia solo LA_CLAVE):
 ```json
-{"clave":"LA_CLAVE","origen":"binance_usdt","referencia":"[v=referencia]","monto":"[v=monto]","telefono":"BINANCE"}
+{"clave":"LA_CLAVE","origen":"binance_usdt","fecha":"[v=fecha]","monto":"[v=monto]","telefono":"BINANCE"}
 ```
 Timeout 20 s · Guardar respuesta en variable `resp`.
 
@@ -48,6 +48,7 @@ Es seguro: el servidor frena los duplicados solo.
 
 ---
 
-Hoy la macro solo REGISTRA los pagos (salen con origen "otro": normal).
-El cobro automático con monto único (checkout Binance + "Ya pagué") es la fase 2, aún sin construir.
-Diseño completo y reglas de seguridad: ver historial de este archivo (commit 80926bf).
+La tienda ya tiene la fase 2: checkout en `/binance.html` (botón "Pagar con Binance" en Free Fire,
+Blood Strike y Mobile Legends), monto único con céntimos y auto-acreditación al llegar el pago.
+Configura el Pay ID y la tasa en Panel → Ajustes → "Binance Pay (USDT)".
+Diseño y reglas de seguridad: `supabase/binance_usdt.sql` + `api/_lib/binance.js`.

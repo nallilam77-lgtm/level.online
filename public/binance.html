@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Binance Pay (USDT) · Level Up</title>
+  <meta name="theme-color" content="#0b1120">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="/js/sesion.js?v=6" defer></script>
+  <style>
+    :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--binance:#f0b90b;--text:#f1f5f9;--muted:#94a3b8;}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Poppins',sans-serif;background:radial-gradient(circle at top,#083344,#0b1120 60%);color:var(--text);min-height:100vh;padding:20px 16px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;}
+    .card{width:min(100%,460px);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px 18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -10px rgba(0,0,0,.6);}
+    h1{font-family:'Montserrat',sans-serif;font-size:22px;font-weight:900;text-align:center;color:var(--binance);letter-spacing:.5px;}
+    .sub{text-align:center;color:var(--muted);font-size:12px;margin:6px 0 18px;}
+    label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 6px;}
+    select,input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(11,17,32,.9);color:var(--text);font:600 14px 'Poppins',sans-serif;}
+    select:focus,input:focus{outline:2px solid var(--cyan);border-color:transparent;}
+    .btn{width:100%;min-height:50px;margin-top:16px;border:0;border-radius:14px;font:900 14px 'Montserrat',sans-serif;cursor:pointer;background:linear-gradient(135deg,var(--binance),#f8d12f);color:#0b1120;}
+    .btn:disabled{opacity:.55;cursor:wait;}
+    .btn--cyan{background:linear-gradient(135deg,var(--cyan),var(--neon));}
+    .monto{margin:16px 0;padding:16px;border:1px solid var(--binance);border-radius:16px;background:rgba(240,185,11,.08);text-align:center;}
+    .monto .cifra{font:900 30px 'Montserrat',sans-serif;color:var(--binance);}
+    .monto .pay{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-all;}
+    .copy{margin-top:10px;min-height:40px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:rgba(11,17,32,.9);color:var(--cyan);font:700 12px 'Poppins',sans-serif;cursor:pointer;}
+    .reloj{text-align:center;color:var(--neon);font:700 13px 'Montserrat',sans-serif;margin:8px 0;}
+    .msg{margin-top:12px;font-size:12px;line-height:1.5;text-align:center;color:var(--muted);white-space:pre-line;}
+    .msg.ok{color:var(--neon);} .msg.err{color:#f87171;}
+    .back{display:inline-block;margin-bottom:12px;color:var(--cyan);font-size:12px;font-weight:700;text-decoration:none;}
+    [hidden]{display:none !important;}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <a class="back" href="/index.html">← Volver al inicio</a>
+    <h1>🟡 Binance Pay (USDT)</h1>
+    <p class="sub">Paga el monto EXACTO que te mostramos. Se confirma solo al llegar.</p>
+
+    <div id="paso1">
+      <label for="juego">Juego</label>
+      <select id="juego">
+        <option value="freefire">Free Fire</option>
+        <option value="bloodstrike">Blood Strike</option>
+        <option value="mobilelegends">Mobile Legends</option>
+      </select>
+      <label for="paquete">Paquete</label>
+      <select id="paquete"><option>Cargando…</option></select>
+      <label for="id">ID de jugador</label>
+      <input id="id" inputmode="numeric" autocomplete="off" placeholder="Ej. 8081285854">
+      <div id="zonaWrap" hidden>
+        <label for="zona">Zona ID</label>
+        <input id="zona" inputmode="numeric" autocomplete="off" placeholder="Ej. 1234">
+      </div>
+      <button class="btn" id="generar">Generar monto a pagar</button>
+    </div>
+
+    <div id="paso2" hidden>
+      <div class="monto">
+        <div class="cifra" id="cifra">—</div>
+        <div class="pay">Pay ID / correo: <strong id="payId">—</strong></div>
+        <button class="copy" id="copiar">Copiar monto</button>
+      </div>
+      <div class="reloj" id="reloj">15:00</div>
+      <button class="btn btn--cyan" id="yaPague">Ya pagué</button>
+      <button class="copy" id="cancelar" style="width:100%;margin-top:10px;">Cancelar y elegir otro</button>
+    </div>
+
+    <p class="msg" id="msg" role="status"></p>
+  </main>
+
+  <script>
+  (function(){
+    const $=(id)=>document.getElementById(id);
+    const params=new URLSearchParams(location.search);
+    if(params.get('juego')) $('juego').value=params.get('juego');
+    let intento=null, reloj=null, sondeo=null;
+    const msg=(t,cl)=>{const m=$('msg');m.textContent=t;m.className='msg'+(cl?' '+cl:'');};
+
+    async function cargarPaquetes(){
+      const juego=$('juego').value;
+      $('zonaWrap').hidden = juego!=='mobilelegends';
+      $('paquete').innerHTML='<option>Cargando…</option>';
+      try{
+        const r=await fetch('/api/juego?juego='+juego+'&accion=precios');
+        const d=await r.json();
+        const lista=(d.catalogo||[]).map(p=>({n:String(p.diamantes||p.paquete||p.producto||''),precio:p.precio})).filter(p=>p.n);
+        $('paquete').innerHTML=lista.map(p=>`<option value="${p.n.replace(/"/g,'&quot;')}">${p.n} · ${p.precio} Bs</option>`).join('')||'<option>Sin paquetes</option>';
+      }catch(e){ $('paquete').innerHTML='<option>Error al cargar</option>'; }
+    }
+    $('juego').addEventListener('change',cargarPaquetes);
+    cargarPaquetes();
+
+    function tick(){
+      if(!intento) return;
+      const ms=Date.parse(intento.vence)-Date.now();
+      if(ms<=0){ $('reloj').textContent='Vencido'; clearInterval(reloj); msg('El monto venció. Genera uno nuevo.','err'); return; }
+      const s=Math.floor(ms/1000);
+      $('reloj').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    }
+
+    $('generar').addEventListener('click',async()=>{
+      $('generar').disabled=true; msg('Reservando tu monto único…');
+      try{
+        const r=await fetch('/api/recargar?accion=binance_crear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({juego:$('juego').value,paquete:$('paquete').value,id:$('id').value.trim(),zona:$('zona').value.trim()})});
+        const d=await r.json();
+        if(d.status!=='success'){ msg(d.message||'No se pudo generar.','err'); return; }
+        intento=d;
+        $('cifra').textContent=Number(d.monto).toFixed(2)+' USDT';
+        $('payId').textContent=d.payId;
+        $('paso1').hidden=true; $('paso2').hidden=false;
+        msg('Envía EXACTAMENTE ese monto a ese Pay ID. No redondees.');
+        clearInterval(reloj); reloj=setInterval(tick,1000); tick();
+      }catch(e){ msg('Sin conexión. Intenta de nuevo.','err'); }
+      finally{ $('generar').disabled=false; }
+    });
+
+    $('copiar').addEventListener('click',async()=>{
+      try{ await navigator.clipboard.writeText(Number(intento.monto).toFixed(2)); $('copiar').textContent='✓ Copiado'; setTimeout(()=>$('copiar').textContent='Copiar monto',2000);}catch(e){}
+    });
+
+    async function revisar(){
+      if(!intento) return;
+      const r=await fetch('/api/recargar?accion=binance_estado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idPedido:intento.idPedido})});
+      const d=await r.json();
+      if(d.estado && d.estado!=='pendiente'){
+        clearInterval(reloj); clearInterval(sondeo);
+        msg((d.resultado&&d.resultado.message)||('Estado: '+d.estado), d.estado==='en_proceso'||d.estado==='completada'?'ok':'err');
+        $('yaPague').disabled=true;
+      }
+    }
+
+    $('yaPague').addEventListener('click',async()=>{
+      $('yaPague').disabled=true; msg('Buscando tu pago…');
+      try{
+        const r=await fetch('/api/recargar?accion=binance_ya_pague',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idPedido:intento.idPedido})});
+        const d=await r.json();
+        if(d.estado && d.estado!=='pendiente'){ clearInterval(reloj); msg(d.message||('Estado: '+d.estado), d.estado==='en_proceso'?'ok':'err'); return; }
+        msg('Aún no llega. Revisamos cada 20 s durante 10 minutos.');
+        clearInterval(sondeo);
+        let vueltas=0;
+        sondeo=setInterval(()=>{ vueltas++; revisar(); if(vueltas>=30){clearInterval(sondeo);} },20000);
+      }catch(e){ msg('Sin conexión.','err'); }
+      finally{ $('yaPague').disabled=false; }
+    });
+
+    $('cancelar').addEventListener('click',()=>{ clearInterval(reloj); clearInterval(sondeo); intento=null; $('paso2').hidden=true; $('paso1').hidden=false; msg(''); });
+  })();
+  </script>
+</body>
+</html>
