@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="/js/sesion.js?v=6" defer></script>
   <style>
     :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;}
     *{box-sizing:border-box;margin:0;padding:0}
@@ -81,14 +82,17 @@
         if(form){
           var enlace=form.querySelector('[data-enlace]'),red=form.querySelector('[data-red]'),msg=form.querySelector('[data-msg]'),btn=form.querySelector('.btn'),contacto=form.querySelector('[data-contacto]');
           enlace.addEventListener('input',function(){var u=enlace.value.trim();if(/^https?:\/\/.+\..+/.test(u)){red.hidden=false;red.textContent='✓ '+NOMBRES[detectar(u)];}else red.hidden=true;});
-          form.addEventListener('submit',function(e){
+          form.addEventListener('submit',async function(e){
             e.preventDefault();
             var u=enlace.value.trim();msg.className='msg';
             if(!/^https?:\/\/.+\..+/.test(u)){msg.textContent='Pega un enlace válido (http:// o https://).';msg.classList.add('err');return;}
+            if(!(window.Sesion&&window.Sesion.hay())){msg.innerHTML='Para participar necesitas cuenta. <a href="/perfil.html?volver=/eventos.html&entrar=1" style="color:var(--cyan);font-weight:700;">Entrar con Google</a>';msg.classList.add('err');return;}
             btn.disabled=true;msg.textContent='Registrando…';
-            fetch('/api/juego?accion=sorteo_participar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enlace:u,contacto:contacto.value.trim()})})
+            var tok='';try{tok=await window.Sesion.token();}catch(_){}
+            fetch('/api/juego?accion=sorteo_participar',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({enlace:u,contacto:contacto.value.trim()})})
               .then(function(r){return r.json();}).then(function(dd){
                 if(dd.status==='success'){msg.textContent=dd.message||'¡Listo! Ya estás participando.';msg.classList.add('ok');form.reset();red.hidden=true;}
+                else if(dd.login){msg.innerHTML='Para participar necesitas cuenta. <a href="/perfil.html?volver=/eventos.html&entrar=1" style="color:var(--cyan);font-weight:700;">Entrar con Google</a>';msg.classList.add('err');}
                 else{msg.textContent=dd.message||'No se pudo registrar.';msg.classList.add('err');}
               }).catch(function(){msg.textContent='Sin conexión.';msg.classList.add('err');})
               .finally(function(){btn.disabled=false;});

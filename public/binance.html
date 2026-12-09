@@ -78,6 +78,8 @@
     if(params.get('juego')) $('juego').value=params.get('juego');
     let intento=null, reloj=null, sondeo=null;
     const msg=(t,cl)=>{const m=$('msg');m.textContent=t;m.className='msg'+(cl?' '+cl:'');};
+    // Monto único con micro-céntimos: hasta 6 decimales (1.540001), sin perder el sufijo.
+    const fmtU=(m)=>{let s=Number(m).toFixed(6).replace(/0+$/,'');if(s.endsWith('.'))s+='00';if((s.split('.')[1]||'').length<2)s=Number(m).toFixed(2);return s;};
 
     async function cargarPaquetes(){
       const juego=$('juego').value;
@@ -117,7 +119,7 @@
         const d=await r.json();
         if(d.status!=='success'){ msg(d.message||'No se pudo generar.','err'); return; }
         intento=d;
-        $('cifra').textContent=Number(d.monto).toFixed(2)+' USDT';
+        $('cifra').textContent=fmtU(d.monto)+' USDT';
         $('payId').textContent=d.payId;
         $('paso1').hidden=true; $('paso2').hidden=false;
         msg('Envía EXACTAMENTE ese monto a ese Pay ID. No redondees.');
@@ -127,7 +129,7 @@
     });
 
     $('copiar').addEventListener('click',async()=>{
-      try{ await navigator.clipboard.writeText(Number(intento.monto).toFixed(2)); $('copiar').textContent='✓ Copiado'; setTimeout(()=>$('copiar').textContent='Copiar monto',2000);}catch(e){}
+      try{ await navigator.clipboard.writeText(fmtU(intento.monto)); $('copiar').textContent='✓ Copiado'; setTimeout(()=>$('copiar').textContent='Copiar monto',2000);}catch(e){}
     });
 
     async function revisar(){

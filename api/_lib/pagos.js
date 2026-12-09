@@ -14,6 +14,17 @@ import { tokenDe } from './historial.js';
 import { cambiarPago } from './motor-pagos.js';
 import { guardarPagoManual, buscarParaSoltar, pedirSoltar } from './pagos-manual.js';
 import { registrarErrorRuntime } from './errores-runtime.js';
+
+// USDT admite hasta 6 decimales (Binance Pay muestra micro-céntimos). No redondear a 2: se
+// perdería el sufijo único que distingue dos órdenes del mismo precio.
+function montoUSDT(texto) {
+  let t = String(texto ?? '').trim().replace(/\s|USDT/ig, '');
+  if (!t) return 0;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (t.includes(',')) t = t.replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1e6) / 1e6 : 0;
+}
 import { inicioDiaVE } from './fecha-ve.js';
 
 // El pago que acaba de llegar es de un cliente que esperaba en "Revisar pagos": se le hace la recarga (en recargar.js,
@@ -96,7 +107,8 @@ export async function pagoRecibido(req, res) {
     referencia = String(b.fecha ?? '').replace(/\D/g, '');   // fecha/hora UTC de la notificación → 14 dígitos
   }
   const montoTexto = montoCrudo.replace(/usdt/ig, '').trim().slice(0, 40);
-  const monto = limpiarMontoVES(montoTexto);
+  // USDT conserva hasta 6 decimales (micro-céntimos únicos); VES se redondea a 2.
+  const monto = esBinance ? montoUSDT(montoTexto) : limpiarMontoVES(montoTexto);
   // Ya pasó la clave: toda respuesta dice lo que llegó, para verlo en las variables de MacroDroid
   const recibido = {
     referencia: String(b.referencia ?? '').slice(0, 60), monto: montoTexto,

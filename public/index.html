@@ -579,6 +579,14 @@
       white-space: nowrap;
     }
     .catalogo-count strong { color: var(--accent-neon); font-size: 13px; }
+    .catalogo-usdt {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+      border-radius: 999px; background: linear-gradient(135deg, #f0b90b, #f8d12f); color: #0b1120;
+      font: 900 11px 'Montserrat', sans-serif; text-decoration: none; letter-spacing: 0.3px;
+      box-shadow: 0 6px 18px -6px rgba(240, 185, 11, 0.5); transition: transform 0.2s ease;
+    }
+    .catalogo-usdt:hover { transform: translateY(-2px); }
+    @media (max-width: 480px) { .catalogo-header { flex-wrap: wrap; } .catalogo-usdt { order: 3; width: 100%; justify-content: center; } }
     .grid-container {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -978,6 +986,7 @@
           </div>
         </div>
         <span class="catalogo-count"><strong>15</strong> JUEGOS</span>
+        <a class="catalogo-usdt" href="/usdt.html">🟡 Pagar con USDT</a>
       </header>
       <div class="grid-container">
         <!-- Tarjeta Free Fire -->

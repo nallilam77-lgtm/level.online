@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Pagar con USDT · Level Up</title>
+  <meta name="theme-color" content="#0b1120">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="/js/sesion.js?v=6" defer></script>
+  <style>
+    :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--text:#f1f5f9;--muted:#94a3b8;--acc:#f0b90b;--acc2:#f8d12f;--neon:#39ff14;--cyan:#22d3ee;}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Poppins',sans-serif;background:radial-gradient(circle at top,rgba(var(--acc-rgb,240,185,11),.14),#0b1120 60%);color:var(--text);min-height:100vh;padding:20px 16px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;}
+    .card{width:min(100%,480px);background:var(--surface);border:1px solid rgba(var(--acc-rgb,240,185,11),.35);border-radius:20px;padding:22px 18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -10px rgba(0,0,0,.6);}
+    .back{display:inline-block;margin-bottom:12px;color:var(--cyan);font-size:12px;font-weight:700;text-decoration:none;}
+    .hero{text-align:center;margin-bottom:14px;}
+    .hero img{height:56px;max-width:70%;object-fit:contain;margin:0 auto 6px;display:block;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5));}
+    .hero h1{font-family:'Montserrat',sans-serif;font-size:22px;font-weight:900;text-transform:uppercase;color:var(--acc);letter-spacing:.5px;}
+    .hero p{color:var(--muted);font-size:12px;margin-top:4px;}
+    .usdt-tag{display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(240,185,11,.12);border:1px solid rgba(240,185,11,.4);color:var(--acc);font:800 10px 'Montserrat',sans-serif;letter-spacing:1px;margin-bottom:8px;}
+    label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:12px 0 6px;}
+    select,input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(11,17,32,.9);color:var(--text);font:600 14px 'Poppins',sans-serif;}
+    select:focus,input:focus{outline:2px solid var(--acc);border-color:transparent;}
+    .btn{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:14px;font:900 13px 'Montserrat',sans-serif;cursor:pointer;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1120;text-transform:uppercase;}
+    .btn:disabled{opacity:.55;cursor:wait;}
+    .btn--ghost{background:rgba(148,163,184,.15);color:var(--text);}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
+    .paq{padding:12px 8px;border:1px solid var(--border);border-radius:14px;background:rgba(15,23,42,.6);text-align:center;cursor:pointer;transition:border-color .2s,box-shadow .2s;}
+    .paq strong{display:block;font:800 12px 'Montserrat',sans-serif;color:var(--text);overflow-wrap:anywhere;}
+    .paq .u{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(var(--acc-rgb,240,185,11),.1);border:1px solid rgba(var(--acc-rgb,240,185,11),.35);color:var(--acc);font:900 12px 'Montserrat',sans-serif;}
+    .paq.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 6px 18px -6px rgba(var(--acc-rgb,240,185,11),.5);}
+    .paq.off{opacity:.45;cursor:not-allowed;}
+    .monto{margin:14px 0;padding:16px;border:1px solid var(--acc);border-radius:16px;background:rgba(var(--acc-rgb,240,185,11),.08);text-align:center;}
+    .monto .cifra{font:900 30px 'Montserrat',sans-serif;color:var(--acc);}
+    .monto .pay{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-all;}
+    .reloj{text-align:center;color:var(--neon);font:700 14px 'Montserrat',sans-serif;margin:8px 0;}
+    .msg{margin-top:12px;font-size:12.5px;line-height:1.5;text-align:center;color:var(--muted);white-space:pre-line;}
+    .msg.ok{color:var(--neon);font-weight:700;} .msg.err{color:#f87171;}
+    .step{font:800 11px 'Montserrat',sans-serif;color:var(--acc);text-transform:uppercase;letter-spacing:1px;margin:16px 0 6px;}
+    [hidden]{display:none !important;}
+    .login{ text-align:center;padding:20px 0;}
+    .login a{display:inline-block;margin-top:10px;padding:12px 20px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--neon));color:#0b1120;font:900 13px 'Montserrat',sans-serif;text-decoration:none;}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <a class="back" href="/index.html">← Volver al inicio</a>
+    <div class="hero">
+      <span class="usdt-tag">🟡 PAGO EN USDT · BINANCE</span>
+      <img id="logo" alt="">
+      <h1 id="titulo">Level Up</h1>
+      <p id="sub">Precios en USDT · solo paquetes disponibles y con stock</p>
+    </div>
+
+    <div class="login" id="login" hidden>
+      <p class="msg">Entra con tu cuenta para pagar con USDT y ver el estado de tu recarga.</p>
+      <a id="entrar" href="/perfil.html?volver=/usdt.html&entrar=1">Entrar con Google</a>
+    </div>
+
+    <div id="flujo" hidden>
+      <label for="juego">Juego</label>
+      <select id="juego"></select>
+
+      <div id="pasoId">
+        <div class="step">1 · Verifica tu ID</div>
+        <input id="id" inputmode="numeric" autocomplete="off" placeholder="ID de jugador">
+        <div id="zonaWrap" hidden><label for="zona">Zona ID</label><input id="zona" inputmode="numeric" placeholder="Ej. 1234"></div>
+        <button class="btn" id="verificar">Verificar ID</button>
+      </div>
+
+      <div id="pasoPaq" hidden>
+        <div class="step">2 · Elige tu paquete</div>
+        <div class="grid" id="grid"></div>
+        <button class="btn" id="generar" disabled>Generar monto a pagar</button>
+      </div>
+
+      <div id="pasoPago" hidden>
+        <div class="step">3 · Paga y confirma</div>
+        <div class="monto">
+          <div class="cifra" id="cifra">—</div>
+          <div class="pay">Pay ID / correo: <strong id="payId">—</strong></div>
+          <button class="btn btn--ghost" id="copiar" style="margin-top:10px;">Copiar monto</button>
+        </div>
+        <div class="reloj" id="reloj"></div>
+        <button class="btn" id="ya">Ya pagué</button>
+        <button class="btn btn--ghost" id="reiniciar">Elegir otro paquete</button>
+      </div>
+
+      <p class="msg" id="msg" role="status"></p>
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    var $=function(id){return document.getElementById(id);};
+    var TEMAS={
+      freefire:{n:'Free Fire',acc:'#ff9900',acc2:'#ffcc00',rgb:'255,153,0',logo:'/img/juegos/emblema-freefire.webp',valida:true,zona:false},
+      bloodstrike:{n:'Blood Strike',acc:'#ff1a1a',acc2:'#ff6b6b',rgb:'255,26,26',logo:'/img/juegos/emblema-bloodstrike.webp',valida:true,zona:false},
+      mobilelegends:{n:'Mobile Legends',acc:'#f5b800',acc2:'#ffc94a',rgb:'245,184,0',logo:'/img/juegos/emblema-mobilelegends.webp',valida:true,zona:true}
+    };
+    var juego=(new URLSearchParams(location.search).get('juego')||'freefire');
+    if(!TEMAS[juego])juego='freefire';
+    var cfg=null,paquetes=[],sel=null,intento=null,reloj=null,sondeo=null,idOk=false;
+    function tema(){var t=TEMAS[juego];document.documentElement.style.setProperty('--acc',t.acc);document.documentElement.style.setProperty('--acc2',t.acc2);document.documentElement.style.setProperty('--acc-rgb',t.rgb);$('logo').src=t.logo;$('titulo').textContent=t.n;$('zonaWrap').hidden=!t.zona;}
+    function msg(t,c){var m=$('msg');m.textContent=t;m.className='msg'+(c?' '+c:'');}
+    function bs(t){var s=String(t).replace(/[^\d.,-]/g,'');if(!s)return 0;var c=s.lastIndexOf(','),p=s.lastIndexOf('.');if(c>p)return parseFloat(s.replace(/\./g,'').replace(',', '.'))||0;return parseFloat(s.replace(/,/g,''))||0;}
+    // Monto único con micro-céntimos: muestra hasta 6 decimales (1.540001), sin perder el sufijo.
+    function fmtU(m){var s=Number(m).toFixed(6).replace(/0+$/,'');if(s.endsWith('.'))s+='00';var d=(s.split('.')[1]||'');if(d.length<2)s=Number(m).toFixed(2);return s;}
+    // selector de juegos
+    $('juego').innerHTML=Object.keys(TEMAS).map(function(k){return '<option value="'+k+'"'+(k===juego?' selected':'')+'>'+TEMAS[k].n+'</option>';}).join('');
+    $('juego').addEventListener('change',function(){juego=this.value;tema();sel=null;idOk=false;$('pasoPaq').hidden=true;$('pasoPago').hidden=true;$('pasoId').hidden=false;cargar();});
+    tema();
+
+    function sesión(){return window.Sesion&&window.Sesion.hay();}
+    function arranque(){
+      if(!sesión()){$('login').hidden=false;$('flujo').hidden=true;return;}
+      $('login').hidden=true;$('flujo').hidden=false;cargar();
+    }
+    if(window.Sesion)arranque();else window.addEventListener('load',arranque);
+
+    async function cargar(){
+      msg('Cargando paquetes…');
+      try{
+        var r=await fetch('/api/juego?juego='+juego+'&accion=precios');var d=await r.json();
+        var c=await fetch('/api/juego?accion=binance_config');cfg=await c.json();
+        if(!cfg.activo){msg('Binance no está configurado todavía. Vuelve pronto.','err');return;}
+        var lista=(d.catalogo||[]).filter(function(p){return !p.agotado&&p.en_stock!==false&&p.stock!=='agotado';});
+        paquetes=lista.map(function(p){var b=bs(p.precio);return {n:String(p.diamantes||p.paquete||p.producto||''),usdt:cfg.factor?b*cfg.factor:0};}).filter(function(p){return p.n&&p.usdt>0;});
+        pintar();
+        msg('');
+      }catch(e){msg('No se pudieron cargar los paquetes.','err');}
+    }
+    function pintar(){
+      var g=$('grid');g.innerHTML='';
+      paquetes.forEach(function(p){
+        var b=document.createElement('button');b.type='button';b.className='paq';b.innerHTML='<strong>'+p.n+'</strong><span class="u">'+p.usdt.toFixed(2)+' USDT</span>';
+        b.addEventListener('click',function(){sel=p;[...g.children].forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');$('generar').disabled=false;});
+        g.append(b);
+      });
+      if(!paquetes.length)g.innerHTML='<p class="msg">No hay paquetes con stock ahora.</p>';
+    }
+    $('verificar').addEventListener('click',async function(){
+      var id=$('id').value.trim(),zona=$('zona').value.trim();
+      if(!/^\d{3,15}$/.test(id)){msg('Escribe un ID válido.','err');return;}
+      if(TEMAS[juego].zona&&!/^\d{1,6}$/.test(zona)){msg('Escribe la Zona ID.','err');return;}
+      $('verificar').disabled=true;msg('Verificando…');
+      try{
+        var r=await fetch('/api/juego?juego='+juego+'&accion=verificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,zona:zona})});
+        var d=await r.json();
+        if(d.verificado&&d.valid){idOk=true;msg('✓ ID confirmado'+(d.player_name?': '+d.player_name:''),'ok');$('pasoId').hidden=true;$('pasoPaq').hidden=false;}
+        else if(d.verificado&&!d.valid){msg(d.message||'Ese ID no existe. Revísalo.','err');}
+        else{msg('No se pudo verificar ahora. Intenta de nuevo.','err');}
+      }catch(e){msg('Sin conexión.','err');}
+      finally{$('verificar').disabled=false;}
+    });
+    $('generar').addEventListener('click',async function(){
+      if(!sel)return;
+      $('generar').disabled=true;msg('Reservando tu monto único…');
+      try{
+        var r=await fetch('/api/recargar?accion=binance_crear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({juego:juego,paquete:sel.n,id:$('id').value.trim(),zona:$('zona').value.trim()})});
+        var d=await r.json();
+        if(d.status!=='success'){msg(d.message||'No se pudo generar.','err');$('generar').disabled=false;return;}
+        intento=d;
+        $('cifra').textContent=fmtU(d.monto)+' USDT';
+        $('payId').textContent=d.payId;
+        $('pasoPaq').hidden=true;$('pasoPago').hidden=false;
+        msg('Envía EXACTAMENTE ese monto a ese Pay ID. Se confirma solo al llegar.');
+        clearInterval(reloj);reloj=setInterval(function(){var ms=Date.parse(d.vence)-Date.now();if(ms<=0){$('reloj').textContent='Vencido';clearInterval(reloj);return;}var s=Math.floor(ms/1000);$('reloj').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');},1000);
+      }catch(e){msg('Sin conexión.','err');$('generar').disabled=false;}
+    });
+    $('copiar').addEventListener('click',function(){if(intento)navigator.clipboard.writeText(fmtU(intento.monto)).catch(function(){});});
+    function revisar(){
+      if(!intento)return;
+      fetch('/api/recargar?accion=binance_estado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idPedido:intento.idPedido})}).then(function(r){return r.json();}).then(function(d){
+        if(d.estado&&d.estado!=='pendiente'){clearInterval(reloj);clearInterval(sondeo);msg((d.resultado&&d.resultado.message)||('Estado: '+d.estado),d.estado==='en_proceso'||d.estado==='completada'?'ok':'err');$('ya').disabled=true;}
+      }).catch(function(){});
+    }
+    $('ya').addEventListener('click',function(){
+      if(!intento)return;
+      $('ya').disabled=true;msg('Buscando tu pago…');
+      fetch('/api/recargar?accion=binance_ya_pague',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idPedido:intento.idPedido})}).then(function(r){return r.json();}).then(function(d){
+        if(d.estado&&d.estado!=='pendiente'){clearInterval(reloj);msg(d.message||d.estado,'ok');return;}
+        msg('Aún no llega. Revisamos cada 20 s durante 10 minutos.');
+        clearInterval(sondeo);var v=0;sondeo=setInterval(function(){v++;revisar();if(v>=30)clearInterval(sondeo);},20000);
+      }).catch(function(){msg('Sin conexión.','err');}).finally(function(){$('ya').disabled=false;});
+    });
+    $('reiniciar').addEventListener('click',function(){clearInterval(reloj);clearInterval(sondeo);intento=null;sel=null;$('pasoPago').hidden=true;$('pasoPaq').hidden=false;$('generar').disabled=true;msg('');});
+  })();
+  </script>
+</body>
+</html>
