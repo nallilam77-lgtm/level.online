@@ -10,7 +10,7 @@
     farlight: { nombre: 'Farlight 84', zona: 'FARLIGHT 84', logo: '/img/juegos/farlight.png', validaId: false },
     marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', logo: '/img/juegos/marvelrivals.png', validaId: false },
     lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', logo: '/img/juegos/lordsmobile.png', validaId: false },
-    robloxid: { nombre: 'Roblox por ID', zona: 'ROBLOX POR ID', logo: '/img/juegos/emblema-roblox.webp?v=1', validaId: false },
+    robloxid: { nombre: 'Roblox por ID', zona: 'ROBLOX POR ID', logo: '/img/juegos/emblema-roblox.webp?v=1', validaId: false, usaUsuario: true },
   };
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];
@@ -101,8 +101,8 @@
       : catalogoBase.some((item) => item.requiereId === true);
     if (necesitaId && !idConfirmado) {
       label.textContent = 'Paso 1 de 4';
-      value.textContent = 'Confirma tu ID de jugador';
-      button.textContent = 'CONFIRMAR ID';
+      value.textContent = config.usaUsuario ? 'Confirma tu usuario de Roblox' : 'Confirma tu ID de jugador';
+      button.textContent = config.usaUsuario ? 'CONFIRMAR USUARIO' : 'CONFIRMAR ID';
     } else if (!seleccionado) {
       label.textContent = 'Paso 2 de 4';
       value.textContent = 'Selecciona tu paquete';
@@ -123,9 +123,11 @@
     $('verificarId').hidden = !tienePaquetesConId;
     aceptoIdWrap.hidden = !tienePaquetesConId || config.validaId;
     avisoId.hidden = !tienePaquetesConId || config.validaId;
-    $('verificarId').textContent = config.validaId ? 'VERIFICAR ID' : 'CONFIRMAR ID';
-    idInput.placeholder = `Escribe tu ID de ${config.nombre}`;
-    $('confirmoIdTexto').textContent = `Confirmo que el ID de ${config.nombre} está escrito correctamente.`;
+    $('verificarId').textContent = config.validaId ? 'VERIFICAR ID' : (config.usaUsuario ? 'CONFIRMAR USUARIO' : 'CONFIRMAR ID');
+    idInput.placeholder = config.usaUsuario ? 'Escribe tu usuario de Roblox (ej: MiUsuario_123)' : `Escribe tu ID de ${config.nombre}`;
+    $('confirmoIdTexto').textContent = config.usaUsuario
+      ? 'Confirmo que el usuario de Roblox está escrito correctamente.'
+      : `Confirmo que el ID de ${config.nombre} está escrito correctamente.`;
   }
 
   function actualizarBotonPaso() {
@@ -261,7 +263,7 @@
       if (!idConfirmado) validacion = null;
     }
     $('notaValidacion').textContent = necesitaId
-      ? (config.validaId ? 'Comprobaremos el ID antes de tomar tu pago.' : 'La recarga se enviará al ID que escribas; revisa bien los números antes de pagar.')
+      ? (config.validaId ? 'Comprobaremos el ID antes de tomar tu pago.' : (config.usaUsuario ? 'La recarga se enviará al usuario que escribas; revísalo bien antes de pagar.' : 'La recarga se enviará al ID que escribas; revisa bien los números antes de pagar.'))
       : 'Este paquete se entrega como código digital y no requiere ID de jugador.';
     actualizarPaso('pago');
     actualizarSticky();
@@ -303,7 +305,7 @@
     const id = idInput.value.trim();
     if (!/^[A-Za-z0-9._-]{3,40}$/.test(id)) {
       idConfirmado = false;
-      idStatus.textContent = 'Escribe un ID de 3 a 40 letras o números.';
+      idStatus.textContent = config.usaUsuario ? 'Escribe un usuario de 3 a 40 letras o números.' : 'Escribe un ID de 3 a 40 letras o números.';
       idStatus.className = 'id-status error';
       actualizarBotonPaso();
       return false;
@@ -311,14 +313,14 @@
     if (!config.validaId) {
       if (!aceptoId.checked) {
         idConfirmado = false;
-        idStatus.textContent = 'Confirma que el ID está escrito correctamente antes de continuar.';
+        idStatus.textContent = config.usaUsuario ? 'Confirma que el usuario está escrito correctamente antes de continuar.' : 'Confirma que el ID está escrito correctamente antes de continuar.';
         idStatus.className = 'id-status warning';
         actualizarBotonPaso();
         return false;
       }
       idConfirmado = true;
       validacion = { valid: true, verificado: true };
-      idStatus.textContent = `ID confirmado: ${id}`;
+      idStatus.textContent = `${config.usaUsuario ? 'Usuario confirmado' : 'ID confirmado'}: ${id}`;
       idStatus.className = 'id-status ok';
       actualizarBotonPaso();
       window.Fidelidad?.consultar({ id });
@@ -335,7 +337,7 @@
       validacion = data;
       if (data.verificado && data.valid) {
         idConfirmado = true;
-        idStatus.textContent = data.player_name ? `ID confirmado: ${data.player_name}` : 'ID confirmado.';
+        idStatus.textContent = data.player_name ? `${config.usaUsuario ? 'Usuario confirmado' : 'ID confirmado'}: ${data.player_name}` : (config.usaUsuario ? 'Usuario confirmado.' : 'ID confirmado.');
         idStatus.className = 'id-status ok';
         actualizarBotonPaso();
         window.Fidelidad?.consultar({ id });
@@ -343,13 +345,13 @@
       }
       idConfirmado = false;
       if (data.verificado && !data.valid) {
-        idStatus.textContent = data.message || 'No encontramos esta cuenta. Corrige el ID antes de continuar.';
+        idStatus.textContent = data.message || (config.usaUsuario ? 'No encontramos esta cuenta. Corrige el usuario antes de continuar.' : 'No encontramos esta cuenta. Corrige el ID antes de continuar.');
         idStatus.className = 'id-status error';
         actualizarBotonPaso();
         return false;
       }
       validacion = null;
-      idStatus.textContent = 'No pudimos verificar el ID. Intenta de nuevo antes de continuar.';
+      idStatus.textContent = config.usaUsuario ? 'No pudimos verificar el usuario. Intenta de nuevo antes de continuar.' : 'No pudimos verificar el ID. Intenta de nuevo antes de continuar.';
       idStatus.className = 'id-status warning';
       actualizarBotonPaso();
       return false;
@@ -362,7 +364,7 @@
       return false;
     } finally {
       boton.disabled = false;
-      boton.textContent = config.validaId ? 'VERIFICAR ID' : 'CONFIRMAR ID';
+      boton.textContent = config.validaId ? 'VERIFICAR ID' : (config.usaUsuario ? 'CONFIRMAR USUARIO' : 'CONFIRMAR ID');
       validarEstado();
     }
   }
@@ -393,7 +395,7 @@
     if (!seleccionado.requiereId || !config.validaId) {
       if (!await comprobarId()) return;
     } else if (!validacion?.verificado || !validacion.valid) {
-      mostrar('Verifica el ID antes de continuar.', 'error');
+      mostrar(config.usaUsuario ? 'Verifica el usuario antes de continuar.' : 'Verifica el ID antes de continuar.', 'error');
       return;
     }
     const referencia = $('referencia').value.replace(/\D/g, '');

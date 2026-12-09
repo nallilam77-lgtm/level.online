@@ -8,15 +8,22 @@
   <meta property="og:image" content="https://www.levelupstore.online/img/og-roblox.jpg?v=1">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/tiendas-adicionales.css?v=4"><link rel="stylesheet" href="/css/mis-recargas.css?v=1"><link rel="stylesheet" href="/css/pie-legal.css"><link rel="stylesheet" href="/css/descuento.css"><link rel="stylesheet" href="/css/fidelidad.css?v=1"><link rel="stylesheet" href="/css/fichas-tienda.css?v=1"><link rel="stylesheet" href="/css/sesion.css?v=1"><link rel="stylesheet" href="/css/canal.css?v=1"><link rel="stylesheet" href="/css/soporte-chat.css?v=11">
-  <script src="/js/mantenimiento.js?v=1" async></script><script src="/js/sesion.js?v=6" defer></script><script src="/js/fidelidad.js?v=5" defer></script><script src="/js/fichas-tienda.js?v=3" defer></script><script src="/js/descuento.js" defer></script><script src="/js/datos-pago.js?v=7" defer></script><script src="/js/pago-manual.js?v=13" defer></script><script src="/js/mis-recargas.js?v=2" defer></script><script src="/js/soporte-chat.js?v=14" defer></script><script src="/js/whatsapp-cliente.js?v=2" defer></script><script src="/js/canal.js?v=2" defer></script><script src="/js/version-nueva.js?v=2" defer></script><script src="/js/aviso-juego.js?v=2" data-juego="robloxid" defer></script><script src="/js/tiendas-adicionales.js?v=6" defer></script>
+  <script src="/js/mantenimiento.js?v=1" async></script><script src="/js/sesion.js?v=6" defer></script><script src="/js/fidelidad.js?v=5" defer></script><script src="/js/fichas-tienda.js?v=3" defer></script><script src="/js/descuento.js" defer></script><script src="/js/datos-pago.js?v=7" defer></script><script src="/js/pago-manual.js?v=13" defer></script><script src="/js/mis-recargas.js?v=2" defer></script><script src="/js/soporte-chat.js?v=14" defer></script><script src="/js/whatsapp-cliente.js?v=2" defer></script><script src="/js/canal.js?v=2" defer></script><script src="/js/version-nueva.js?v=2" defer></script><script src="/js/aviso-juego.js?v=2" data-juego="robloxid" defer></script><script src="/js/tiendas-adicionales.js?v=7" defer></script>
   <style>:root{--game-accent:#0066ff;--game-accent-rgb:0,102,255;--game-text:#4d94ff;--game-rgb:0,102,255;--game-gradient:linear-gradient(135deg,#003fbf,#0066ff);--on-game:#ffffff;--on-game-cta:var(--on-game);--hero-overlay:rgba(11,17,32,.47);--surface:rgba(15,23,42,.6);--border-glass:rgba(148,163,184,.15);--text-main:#f1f5f9;--text-muted:#94a3b8;--glass-blur:12px;--shadow-lg:0 10px 15px -3px rgba(0,0,0,.4),0 4px 6px -4px rgba(0,0,0,.4);--shadow-glow:0 10px 25px -5px rgba(0,102,255,.2)}
-    .reglas-box{background:var(--surface);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));border:1px solid var(--border-glass);border-radius:16px;box-shadow:var(--shadow-lg),var(--shadow-glow);padding:24px;margin:0 0 24px;display:grid;gap:12px}
-    .reglas-box h2{font:800 15px 'Montserrat',sans-serif;color:var(--game-text);text-transform:uppercase;letter-spacing:.5px;margin:0}
-    .reglas-box ul{list-style:none;display:grid;gap:12px;margin:0;padding:0}
+    .reglas-box{background:var(--surface);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));border:1px solid var(--border-glass);border-radius:16px;box-shadow:var(--shadow-lg),var(--shadow-glow);padding:0;margin:0 0 24px;overflow:hidden}
+    .reglas-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:20px 24px;background:none;border:0;cursor:pointer;text-align:left}
+    .reglas-toggle h2{font:800 15px 'Montserrat',sans-serif;color:var(--game-text);text-transform:uppercase;letter-spacing:.5px;margin:0;flex:1 1 auto}
+    .reglas-flecha{flex:0 0 auto;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--game-accent-rgb),.12);color:var(--game-text);transition:transform .25s ease}
+    .reglas-box.abierto .reglas-flecha{transform:rotate(180deg)}
+    .reglas-cuerpo{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+    .reglas-box.abierto .reglas-cuerpo{grid-template-rows:1fr}
+    .reglas-recorte{overflow:hidden;min-height:0}
+    .reglas-box ul{list-style:none;display:grid;gap:12px;margin:0;padding:0 24px 24px}
     .reglas-box li{display:grid;gap:4px;padding:0 0 0 14px;border-left:2px solid rgba(var(--game-accent-rgb),.45)}
     .reglas-box li strong{font:700 13px 'Montserrat',sans-serif;color:var(--text-main)}
     .reglas-box li span{font:400 12.5px/1.55 'Poppins',sans-serif;color:var(--text-muted)}
-    @media (max-width:480px){.reglas-box{padding:20px 16px;margin-bottom:16px}}
+    .reglas-nota{padding:0 24px 16px;font:400 11.5px 'Poppins',sans-serif;color:var(--text-muted)}
+    @media (max-width:480px){.reglas-toggle{padding:16px}.reglas-box ul{padding:0 16px 16px}.reglas-nota{padding:0 16px 12px}.reglas-box{margin-bottom:16px}}
   </style>
 </head>
 <body class="pagina-juego" data-juego="robloxid">
@@ -24,8 +31,12 @@
     <nav class="topbar"><a href="/index.html" class="btn-back">&#9664; Volver al Inicio</a><a href="/perfil.html" data-sesion class="sesion-boton">Entrar</a></nav>
     <header class="hero juego-hero" id="arteJuego"><div class="hero-copy"><p class="kicker" id="nombreJuego">ROBLOX POR ID</p><h1 id="tituloJuego">Roblox por ID</h1><p id="subtituloJuego">Robux directos a tu cuenta por usuario.</p></div><img class="hero-logo" id="logoJuego" alt=""></header>
     <div class="trust-row"><span>&#9889; Recarga directa</span><span>&#127873; Paquetes con stock</span><span>&#128274; Pago verificado</span><span>&#128172; Soporte en la p&aacute;gina</span></div>
-    <section class="reglas-box" aria-labelledby="reglasTitulo">
-      <h2 id="reglasTitulo">Lee esto antes de comprar: qué estás comprando</h2>
+    <section class="reglas-box" id="reglasBox" aria-labelledby="reglasTitulo">
+      <button type="button" class="reglas-toggle" id="reglasToggle" aria-expanded="false" aria-controls="reglasCuerpo">
+        <h2 id="reglasTitulo">Lee esto antes de comprar: qué estás comprando</h2>
+        <span class="reglas-flecha" aria-hidden="true">▾</span>
+      </button>
+      <div class="reglas-cuerpo" id="reglasCuerpo"><div class="reglas-recorte">
       <ul>
         <li><strong>Robux directos a tu cuenta, no un código.</strong><span>Este producto acredita los Robux del paquete directamente en la cuenta de Roblox del usuario que escribas. No recibes un código gift card ni tienes que canjear nada: entra solo a tu saldo.</span></li>
         <li><strong>Escribe tu usuario exacto de Roblox.</strong><span>Es el nombre de usuario (@usuario) con el que inicias sesión, no el correo ni el ID numérico del perfil. Respeta mayúsculas, números y guiones bajos. Una recarga enviada a un usuario equivocado no se puede revertir ni transferir.</span></li>
@@ -37,7 +48,20 @@
         <li><strong>Elige (18+) o (U18) según la edad de tu cuenta.</strong><span>Los paquetes marcados <b>(18+)</b> son para cuentas de Roblox configuradas con 18 años o más; los <b>(U18)</b> para cuentas de menores de 18. Compra el que corresponda a la edad real de tu cuenta: el equivocado puede no acreditarse.</span></li>
         <li><strong>Una vez acreditado, no hay reembolso.</strong><span>Los Robux entregados a una cuenta no se pueden retirar ni devolver. Por eso revisa usuario y paquete antes de confirmar.</span></li>
       </ul>
+      <p class="reglas-nota">Toca de nuevo el título para ocultar esta guía.</p>
+      </div></div>
     </section>
+    <script>
+      (function () {
+        var box = document.getElementById('reglasBox');
+        var btn = document.getElementById('reglasToggle');
+        if (!box || !btn) return;
+        btn.addEventListener('click', function () {
+          var abierto = box.classList.toggle('abierto');
+          btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+        });
+      })();
+    </script>
     <ol class="stepper" id="stepper" aria-label="Progreso de tu recarga"><li class="stepper-item active" data-step="id"><span class="stepper-dot">1</span><span class="stepper-label">Usuario</span></li><li class="stepper-item" data-step="paquete"><span class="stepper-dot">2</span><span class="stepper-label">Paquete</span></li><li class="stepper-item" data-step="pago"><span class="stepper-dot">3</span><span class="stepper-label">Pago</span></li><li class="stepper-item" data-step="confirmar"><span class="stepper-dot">4</span><span class="stepper-label">Confirmar</span></li></ol>
     <div id="fidelidadEstado" class="fidelidad" hidden></div>
     <section class="account-step" id="accountSection" hidden><h2 class="step-title" id="stepTitleId"><span class="step-num">1</span> INGRESA TU USUARIO DE ROBLOX</h2><div id="grupoId" hidden><label class="field" for="idJugador">Usuario de Roblox<input class="input" id="idJugador" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej: MiUsuario_123"></label><p class="note" id="notaValidacion"></p><p class="warn" id="avisoId" hidden>No podemos confirmar si este usuario existe. Revisa cuidadosamente que coincida con tu cuenta antes de confirmar.</p><label class="checkline" id="confirmoId" hidden><input type="checkbox" id="confirmoIdCheck"><span id="confirmoIdTexto"></span></label><button class="btn-verify" id="verificarId" type="button">CONFIRMAR USUARIO</button><p class="id-status" id="idStatus" role="status" aria-live="polite"></p></div></section>
