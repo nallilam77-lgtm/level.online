@@ -84,8 +84,9 @@
     // El soporte sigue disponible en el botón flotante de chat.
     const JUEGO_BINANCE = { 'freefire.html': 'freefire', 'bloodstrike.html': 'bloodstrike', 'mobilelegends.html': 'mobilelegends' }[RUTA];
     if (JUEGO_BINANCE) {
-      const binance = crear('a', 'tienda-ayuda-atajo tienda-ayuda-atajo--principal', '🟡 Pagar con Binance (USDT)');
-      binance.href = '/binance.html?juego=' + JUEGO_BINANCE;
+      const binance = crear('button', 'tienda-ayuda-atajo tienda-ayuda-atajo--principal', '🟡 Pagar con Binance (USDT)');
+      binance.id = 'btnModoBinance';
+      binance.type = 'button';
       binance.style.background = 'linear-gradient(135deg,#f0b90b,#f8d12f)';
       binance.style.color = '#0b1120';
       binance.style.borderColor = 'transparent';

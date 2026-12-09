@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=92" defer></script>
+  <script src="/js/admin.js?v=93" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -932,6 +932,7 @@
               <label class="campo">Pay ID / correo Binance<input type="text" id="binancePayId" maxlength="80" placeholder="Ej. 123456789" autocomplete="off"></label>
               <label class="campo">Tasa de venta (Bs por 1 USDT)<input type="text" id="binanceTasa" inputmode="decimal" placeholder="Ej. 240" autocomplete="off"></label>
             </div>
+            <label class="campo">Ganancia en USDT (%)<input type="text" id="binanceGanancia" inputmode="decimal" placeholder="4" autocomplete="off"></label>
             <button type="submit" class="btn btn--chico" id="btnBinance">Guardar Binance</button>
             <p class="mensaje-form" id="mensajeBinance" role="status"></p>
           </form>

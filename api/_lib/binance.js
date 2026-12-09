@@ -77,7 +77,9 @@ export async function crearIntento(req, res) {
   if (!payId || !tasa) return res.status(503).json({ status: 'error', message: 'Binance no está configurado todavía (falta Pay ID o tasa en Ajustes).' });
   const precio = await precioBs(juego, paquete);
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no está disponible.' });
-  const base = precio / tasa;
+  // El monto USDT de venta = costo × (1 + ganancia USDT). Si no hay costo, se deriva del precio Bs.
+  let base = await precioUsdt(juego, paquete);
+  if (!(base > 0)) base = precio / tasa;
   const r = await rpc('binance_reservar', { p_usuario: usuario, p_juego: juego, p_paquete: paquete, p_id_jugador: id, p_zona: zona, p_base: base });
   if (r?.status !== 'success') return res.status(409).json({ status: 'error', message: r?.message || 'No se pudo reservar el monto.' });
   return res.status(200).json({ status: 'success', idPedido: r.id_pedido, monto: Number(r.monto_usdt), payId, vence: r.vence, precioBs: precio, juego });
@@ -179,5 +181,26 @@ export async function configPublica(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!supabaseActivo()) return res.status(200).json({ status: 'success', activo: false });
   const { payId, tasa } = await configBinance();
-  return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa });
+  const [g, t, gb] = await Promise.all([
+    leer('configuracion', { clave: 'ganancia_usdt' }, 'valor').catch(() => []),
+    leer('configuracion', { clave: 'tasa_usd' }, 'valor').catch(() => []),
+    leer('configuracion', { clave: 'ganancia_pct' }, 'valor').catch(() => []),
+  ]);
+  const gananciaUsdt = Number(g?.[0]?.valor ?? 4);
+  const tasaUsd = Number(t?.[0]?.valor);
+  const gananciaBs = Number(gb?.[0]?.valor);
+  // Factor Bs→USDT: el precio Bs lleva la ganancia Bs y la tasa Bs/USD; el USDT lleva la ganancia USDT.
+  const factor = Number.isFinite(tasaUsd) && tasaUsd > 0 && Number.isFinite(gananciaBs)
+    ? (1 + gananciaUsdt / 100) / (tasaUsd * (1 + gananciaBs / 100)) : null;
+  return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa, gananciaUsdt, factor });
+}
+
+/** Precio de venta en USDT de un paquete = costo_usd × cantidad × (1 + ganancia_usdt%). */
+export async function precioUsdt(juego, paquete) {
+  const filas = await rpc('precios_de', { p_juego: juego });
+  const f = (Array.isArray(filas) ? filas : []).find((x) => String(x.paquete).trim() === String(paquete).trim());
+  if (!f || !(Number(f.costo_usd) > 0)) return 0;
+  const g = await leer('configuracion', { clave: 'ganancia_usdt' }, 'valor').catch(() => []);
+  const gan = Number(g?.[0]?.valor ?? 4);
+  return Math.round(Number(f.costo_usd) * (Number(f.cantidad) || 1) * (1 + gan / 100) * 100) / 100;
 }

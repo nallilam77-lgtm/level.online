@@ -144,23 +144,26 @@
 
   // Binance Pay (USDT): Pay ID público + tasa de venta (Bs por USDT). Vacío = método oculto.
   async function cargarBinance() {
-    const { data } = await cliente.from('configuracion').select('clave,valor').in('clave', ['binance_pay_id', 'binance_tasa_usdt']);
+    const { data } = await cliente.from('configuracion').select('clave,valor').in('clave', ['binance_pay_id', 'binance_tasa_usdt', 'ganancia_usdt']);
     const de = (c) => (data || []).find((x) => x.clave === c)?.valor;
     $('binancePayId').value = String(de('binance_pay_id') ?? '');
     $('binanceTasa').value = de('binance_tasa_usdt') ?? '';
+    $('binanceGanancia').value = de('ganancia_usdt') ?? 4;
   }
   $('formBinance').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const payId = $('binancePayId').value.trim();
     const tasa = parseFloat(String($('binanceTasa').value).replace(',', '.'));
+    const gan = parseFloat(String($('binanceGanancia').value).replace(',', '.'));
     const msg = $('mensajeBinance');
     if (payId && !(Number.isFinite(tasa) && tasa > 0)) { msg.textContent = 'Pon la tasa de venta (Bs por 1 USDT).'; return; }
     const ahora = new Date().toISOString();
     const { error } = await cliente.from('configuracion').upsert([
       { clave: 'binance_pay_id', valor: payId, publico: true, actualizado: ahora },
       { clave: 'binance_tasa_usdt', valor: Number.isFinite(tasa) && tasa > 0 ? tasa : null, publico: false, actualizado: ahora },
+      { clave: 'ganancia_usdt', valor: Number.isFinite(gan) && gan >= 0 ? gan : 4, publico: false, actualizado: ahora },
     ], { onConflict: 'clave' });
-    msg.textContent = error ? 'No se pudo guardar.' : (payId ? '✅ Binance activo con esa tasa.' : 'Binance oculto (sin Pay ID).');
+    msg.textContent = error ? 'No se pudo guardar.' : (payId ? '✅ Binance activo con esa tasa y ganancia.' : 'Binance oculto (sin Pay ID).');
   });
 
   // Sorteo de videos: lista de participaciones y marcar los 2 ganadores.
