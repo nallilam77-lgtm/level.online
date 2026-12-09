@@ -11,6 +11,7 @@ import { rehacerNucleo } from './revision.js';
 import { obtenerIp, permitirUso } from './limitador.js';
 import { formatearVES, limpiarMontoVES } from './recarga-comun.js';
 import { cargarJuego } from './juegos/index.js';
+import { aplicarDescuentoARecarga, registrarUsoDescuento, normalizarCodigoDescuento } from './descuentos.js';
 
 // Juegos que aceptan USDT. `auto:true` = se entrega solo por el camino de Revisión (Central One con
 // Idempotency-Key). El resto asegura el pago (usado) y deja la recarga en revisión para completarla
@@ -116,12 +117,21 @@ export async function crearIntento(req, res) {
   if (!payId || !tasa) return res.status(503).json({ status: 'error', message: 'Binance no está configurado todavía (falta Pay ID o tasa en Ajustes).' });
   const precio = await precioBs(juego, paquete);
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no está disponible.' });
+  // Código de descuento opcional: el servidor recalcula el precio (el navegador nunca lo decide).
+  const d = await aplicarDescuentoARecarga(b.codigoDescuento, precio);
+  if (d.error) return res.status(d.error.codigo).json(d.error.cuerpo);
+  const precioFinal = d.precio;
   // El monto USDT de venta = costo × (1 + ganancia USDT). Si no hay costo, se deriva del precio Bs.
   let base = await precioUsdt(juego, paquete);
   if (!(base > 0)) base = precio / tasa;
+  if (d.desc && precio > 0) base = Math.round(base * (precioFinal / precio) * 100) / 100;
   const r = await rpc('binance_reservar', { p_usuario: usuario, p_juego: juego, p_paquete: paquete, p_id_jugador: id, p_zona: zona, p_base: base });
   if (r?.status !== 'success') return res.status(409).json({ status: 'error', message: r?.message || 'No se pudo reservar el monto.' });
-  return res.status(200).json({ status: 'success', idPedido: r.id_pedido, monto: Number(r.monto_usdt), payId, vence: r.vence, precioBs: precio, juego });
+  const codigo = normalizarCodigoDescuento(b.codigoDescuento);
+  if (d.desc && codigo) {
+    await actualizar('binance_intentos', `id_pedido=eq.${encodeURIComponent(r.id_pedido)}`, { codigo_descuento: codigo }).catch(() => {});
+  }
+  return res.status(200).json({ status: 'success', idPedido: r.id_pedido, monto: Number(r.monto_usdt), payId, vence: r.vence, precioBs: precioFinal, juego });
 }
 
 /** Estado del intento (el cliente sondea tras "Ya pagué"). */
@@ -152,6 +162,10 @@ async function entregar(intento, pago) {
     creado: new Date().toISOString(), actualizado: new Date().toISOString(),
   };
   await guardar('recargas', row, 'id_pedido').catch((e) => console.error('⚠️ binance: no se pudo crear el pedido:', e.message));
+  // El código de descuento queda usado con este pedido (el pago ya está asegurado).
+  if (intento.codigo_descuento) {
+    try { await registrarUsoDescuento({ codigo: intento.codigo_descuento, montoCobrado: Number(intento.precio_bs), idPedido: id, idJugador: intento.id_jugador, juego }); } catch (e) { /* secundario */ }
+  }
   // Juegos sin camino de entrega automática probado: el pago queda asegurado (usado) y la recarga
   // en revisión para que el administrador la complete a mano. Nunca se auto-entrega a ciegas.
   if (!JUEGOS[juego].auto) {

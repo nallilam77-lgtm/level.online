@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
   <script src="/js/sesion.js?v=6" defer></script>
+  <script src="/js/descuento.js" defer></script>
+  <link rel="stylesheet" href="/css/descuento.css">
   <style>
     :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;--glass-blur:12px;--acc:#f0b90b;--acc2:#f8d12f;--acc-rgb:240,185,11;}
     *{box-sizing:border-box;margin:0;padding:0}
@@ -65,6 +67,23 @@
     .paq strong{display:block;font:800 12px 'Montserrat',sans-serif;color:var(--text);overflow-wrap:anywhere;}
     .paq .u{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(var(--acc-rgb),.1);border:1px solid rgba(var(--acc-rgb),.35);color:var(--acc);font:900 12px 'Montserrat',sans-serif;}
     .paq.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 6px 18px -6px rgba(var(--acc-rgb),.5);}
+    /* Grupos por categoría (igual que la tienda: cabecera con ícono + desplegable) */
+    .grupos{display:flex;flex-direction:column;gap:12px;margin-top:12px;}
+    .grupo-paquetes{border-radius:16px;border:1px solid rgba(var(--acc-rgb),.22);background:linear-gradient(180deg,rgba(var(--acc-rgb),.06),rgba(15,23,42,.6) 70%);overflow:hidden;}
+    .grupo-paquetes.abierto{border-color:rgba(var(--acc-rgb),.5);}
+    .grupo-cabecera{width:100%;min-height:60px;display:flex;align-items:center;gap:12px;padding:12px 14px;background:none;border:0;color:var(--text);font-family:'Montserrat',sans-serif;text-align:left;cursor:pointer;}
+    .grupo-icono{flex:0 0 auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;background:rgba(var(--acc-rgb),.12);clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%);}
+    .grupo-textos{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+    .grupo-titulo{font-size:14px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;}
+    .grupo-detalle{font-size:11px;font-weight:600;color:var(--muted);}
+    .grupo-detalle strong{color:var(--acc);}
+    .grupo-flecha{flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--acc-rgb),.1);color:var(--acc);transition:transform .3s ease;}
+    .grupo-paquetes.abierto .grupo-flecha{transform:rotate(180deg);}
+    .grupo-cuerpo{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease;}
+    .grupo-paquetes.abierto .grupo-cuerpo{grid-template-rows:1fr;}
+    .grupo-recorte{overflow:hidden;min-height:0;}
+    .grupo-cuerpo .pgrid{margin:0;padding:6px 10px 14px;}
+    .descuento-section{margin-top:14px;}
     .monto{margin:14px 0;padding:16px;border:1px solid var(--acc);border-radius:16px;background:rgba(var(--acc-rgb),.08);text-align:center;}
     .monto .cifra{font:900 28px 'Montserrat',sans-serif;color:var(--acc);}
     .monto .pay{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-all;}
@@ -113,9 +132,17 @@
           <label class="confirm" id="tConfirmWrap" hidden><input type="checkbox" id="tConfirm"> Confirmo que el ID está bien escrito</label>
           <button class="btn" id="tVerificar">Verificar ID</button>
         </div>
+        <div class="descuento-section">
+          <label class="descuento-label" for="inputDescuento">🎟️ ¿Tienes un código de descuento? Pégalo o escríbelo aquí</label>
+          <div class="descuento-grupo">
+            <input type="text" id="inputDescuento" class="descuento-input" placeholder="Ej: LEVELUP10" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button type="button" id="btnVerificarDescuento" class="btn-descuento">VERIFICAR</button>
+          </div>
+          <div id="descuentoEstado" class="descuento-estado" role="status" aria-live="polite"></div>
+        </div>
         <div id="pasoPaq" hidden>
           <div class="step">2 · Elige tu paquete</div>
-          <div class="pgrid" id="tGrid"></div>
+          <div class="grupos" id="tGrupos"></div>
           <button class="btn" id="tGenerar" disabled>Generar monto a pagar</button>
         </div>
         <div id="pasoPago" hidden>
@@ -187,37 +214,80 @@
       $('login').hidden = sesion();
       $('flujo').hidden = false;
       if (t.sinId) $('pasoPaq').hidden = false;
+      iniciarDescuento();
       cargar();
     }
     if (window.Sesion) arranque(); else window.addEventListener('load', arranque);
 
+    var secciones = [];
     async function cargar() {
       msg('Cargando paquetes…');
       try {
         var r = await fetch('/api/juego?juego=' + juego + '&accion=precios'); var d = await r.json();
         var c = await fetch('/api/juego?accion=binance_config'); cfg = await c.json();
         if (!cfg.activo || !cfg.factor) { msg('Binance no está configurado todavía. Vuelve pronto.', 'err'); return; }
+        secciones = Array.isArray(d.secciones) ? d.secciones : [];
         var lista = [];
         if (juego === 'roblox' || juego === 'giftcards') {
           var pr = d.precios || {}, st = d.stock || {};
-          lista = Object.keys(pr).filter(function (n) { return st[n] !== 'agotado'; }).map(function (n) { return { n: n, bs: bs(pr[n]) }; });
+          lista = Object.keys(pr).filter(function (n) { return st[n] !== 'agotado'; }).map(function (n) { return { n: n, bs: bs(pr[n]), sec: '' }; });
         } else {
           lista = (d.catalogo || []).filter(function (p) { return !p.agotado && p.en_stock !== false && p.stock !== 'agotado'; })
-            .map(function (p) { return { n: String(p.diamantes || p.paquete || p.producto || ''), bs: bs(p.precio) }; });
+            .map(function (p) { return { n: String(p.diamantes || p.paquete || p.producto || ''), bs: bs(p.precio), sec: p.seccion || '' }; });
         }
-        paquetes = lista.filter(function (p) { return p.n && p.bs > 0; }).map(function (p) { return { n: p.n, usdt: p.bs * cfg.factor }; });
+        paquetes = lista.filter(function (p) { return p.n && p.bs > 0; }).map(function (p) { return { n: p.n, sec: p.sec, usdt: p.bs * cfg.factor }; });
         pintar(); msg('');
       } catch (e) { msg('No se pudieron cargar los paquetes.', 'err'); }
     }
+    var ICONOS = { diamantes: '💎', pases: '🎫', evo: '⚡', otros: '📦' };
+    function seccionDe(p) { return p.sec || (/tarjeta|pase|membres/i.test(p.n) ? 'pases' : 'diamantes'); }
     function pintar() {
-      var g = $('tGrid'); g.innerHTML = '';
-      paquetes.forEach(function (p) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'paq';
-        b.innerHTML = '<strong>' + p.n + '</strong><span class="u">' + p.usdt.toFixed(2) + ' USDT</span>';
-        b.addEventListener('click', function () { sel = p; [].forEach.call(g.children, function (x) { x.classList.remove('sel'); }); b.classList.add('sel'); $('tGenerar').disabled = false; });
-        g.append(b);
+      var cont = $('tGrupos'); cont.innerHTML = '';
+      if (!paquetes.length) { cont.innerHTML = '<p class="msg">No hay paquetes con stock ahora.</p>'; return; }
+      var defs = secciones.length ? secciones.map(function (s) { return { clave: s.clave, titulo: s.titulo }; })
+        : [{ clave: 'diamantes', titulo: 'Diamantes directos' }, { clave: 'pases', titulo: 'Pases y membresías' }];
+      var conocidos = {}; defs.forEach(function (d) { conocidos[d.clave] = true; });
+      var grupos = defs.map(function (d) { return { clave: d.clave, titulo: d.titulo, lista: paquetes.filter(function (p) { return seccionDe(p) === d.clave; }) }; }).filter(function (g) { return g.lista.length; });
+      var sueltos = paquetes.filter(function (p) { return !conocidos[seccionDe(p)]; });
+      if (sueltos.length) grupos.push({ clave: 'otros', titulo: 'Otros', lista: sueltos });
+      if (!grupos.length) grupos = [{ clave: 'general', titulo: 'Paquetes', lista: paquetes }];
+      grupos.forEach(function (g, gi) {
+        var desde = g.lista.reduce(function (m, p) { return Math.min(m, p.usdt); }, Infinity);
+        var wrap = document.createElement('div'); wrap.className = 'grupo-paquetes' + (gi === 0 ? ' abierto' : '');
+        wrap.innerHTML = '<button type="button" class="grupo-cabecera">'
+          + '<span class="grupo-icono">' + (ICONOS[g.clave] || '📦') + '</span>'
+          + '<span class="grupo-textos"><span class="grupo-titulo">' + g.titulo + '</span>'
+          + '<span class="grupo-detalle">' + g.lista.length + ' opciones · desde <strong>' + desde.toFixed(2) + ' USDT</strong></span></span>'
+          + '<span class="grupo-flecha">▾</span></button>'
+          + '<div class="grupo-cuerpo"><div class="grupo-recorte"><div class="pgrid"></div></div></div>';
+        wrap.querySelector('.grupo-cabecera').addEventListener('click', function () { wrap.classList.toggle('abierto'); });
+        var grid = wrap.querySelector('.pgrid');
+        g.lista.forEach(function (p) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'paq';
+          b.innerHTML = '<strong>' + p.n + '</strong><span class="u">' + p.usdt.toFixed(2) + ' USDT</span>';
+          b.addEventListener('click', function () {
+            sel = p;
+            [].forEach.call(cont.querySelectorAll('.paq'), function (x) { x.classList.remove('sel'); });
+            b.classList.add('sel'); $('tGenerar').disabled = false;
+          });
+          grid.append(b);
+        });
+        cont.append(wrap);
       });
-      if (!paquetes.length) g.innerHTML = '<p class="msg">No hay paquetes con stock ahora.</p>';
+    }
+    // Código de descuento (mismo componente que las tiendas): el servidor devuelve precios descontados.
+    var descuento = { codigo: function () { return null; } };
+    function iniciarDescuento() {
+      if (!window.CodigoDescuento) return;
+      descuento = window.CodigoDescuento.iniciar({
+        juego: juego,
+        alAplicar: function (cat) {
+          paquetes = (cat || []).map(function (p) { return { n: String(p.diamantes || p.paquete || p.producto || p.nombre || ''), bs: bs(p.precio), sec: p.seccion || '' }; })
+            .filter(function (p) { return p.n && p.bs > 0; }).map(function (p) { return { n: p.n, sec: p.sec, usdt: p.bs * cfg.factor }; });
+          sel = null; $('tGenerar').disabled = true; pintar();
+        },
+        alQuitar: function () { sel = null; $('tGenerar').disabled = true; cargar(); },
+      });
     }
 
     $('tVerificar').addEventListener('click', async function () {
@@ -248,7 +318,7 @@
       $('tGenerar').disabled = true; msg('Reservando tu monto único…');
       try {
         var tok = await window.Sesion.token();
-        var r = await fetch('/api/recargar?accion=binance_crear', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ juego: juego, paquete: sel.n, id: id, zona: zona }) });
+        var r = await fetch('/api/recargar?accion=binance_crear', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ juego: juego, paquete: sel.n, id: id, zona: zona, codigoDescuento: descuento.codigo() }) });
         var d = await r.json();
         if (d.status !== 'success') { msg(d.message || 'No se pudo generar.', 'err'); $('tGenerar').disabled = false; return; }
         intento = d;
