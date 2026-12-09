@@ -99,12 +99,26 @@ export async function pagoRecibido(req, res) {
     return res.status(401).json({ status: 'error', message: 'No autorizado' });
   }
 
-  // Binance: la macro manda el monto con la moneda ("1.05 USDT"); el "USDT" define la moneda.
-  const montoCrudo = String(b.monto ?? '');
-  const esBinance = String(b.origen ?? '') === 'binance_usdt' || /usdt/i.test(montoCrudo);
+  // Binance: la macro manda el monto con la moneda ("1.05 USDT") o el texto completo de la notificación
+  // en "texto". Si las variables de MacroDroid no se sustituyeron (quedan "[v=…]"), se rescata el monto
+  // y la fecha del texto; sin fecha se usa la hora UTC de llegada como referencia (el match es por monto).
+  const textoNot = String(b.texto ?? '');
+  let montoCrudo = String(b.monto ?? '');
+  if (/\[v=/.test(montoCrudo) && textoNot) {
+    const mm = textoNot.match(/([0-9][0-9.,]*)\s*USDT/i);
+    if (mm) montoCrudo = mm[1];
+  }
+  const esBinance = String(b.origen ?? '') === 'binance_usdt' || /usdt/i.test(montoCrudo) || /usdt/i.test(textoNot);
   let referencia = String(b.referencia ?? '').replace(/\D/g, '');
   if (esBinance && !/^\d{4,30}$/.test(referencia)) {
     referencia = String(b.fecha ?? '').replace(/\D/g, '');   // fecha/hora UTC de la notificación → 14 dígitos
+  }
+  if (esBinance && !/^\d{4,30}$/.test(referencia) && textoNot) {
+    const fm = textoNot.match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+    if (fm) referencia = (fm[1] + fm[2]).replace(/\D/g, '');
+  }
+  if (esBinance && !/^\d{4,30}$/.test(referencia)) {
+    referencia = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   }
   const montoTexto = montoCrudo.replace(/usdt/ig, '').trim().slice(0, 40);
   // USDT conserva hasta 6 decimales (micro-céntimos únicos); VES se redondea a 2.
@@ -113,12 +127,9 @@ export async function pagoRecibido(req, res) {
   const recibido = {
     referencia: String(b.referencia ?? '').slice(0, 60), monto: montoTexto,
     origen: String(b.origen ?? '').slice(0, 30), telefono: String(b.telefono ?? '').slice(0, 80),
+    texto: textoNot.slice(0, 120),
   };
   const responder = (codigo, cuerpo) => res.status(codigo).json({ ...cuerpo, recibido });
-  if (!/^\d{4,30}$/.test(referencia)) {
-    console.error(`⚠️ pago_recibido: referencia inválida ("${recibido.referencia.slice(0, 40)}")`);
-    return responder(400, { status: 'error', message: 'Referencia vacía o inválida' });
-  }
   if (!(monto > 0) || !Number.isFinite(monto)) {
     console.error('⚠️ pago_recibido: MacroDroid envió un monto cero o no interpretable; el pago no se guardó.');
     registrarErrorRuntime({
@@ -128,7 +139,11 @@ export async function pagoRecibido(req, res) {
       codigoHttp: 400,
       mensaje: `MacroDroid envió un monto cero o no interpretable; texto original: ${montoTexto || 'vacío'}. El pago no se guardó.`,
     });
-    return responder(400, { status: 'error', message: 'Monto inválido o cero' });
+    return responder(400, { status: 'error', message: esBinance ? 'La macro no envió un monto USDT interpretable: define la variable monto o manda el texto de la notificación en "texto".' : 'Monto inválido o cero' });
+  }
+  if (!/^\d{4,30}$/.test(referencia)) {
+    console.error(`⚠️ pago_recibido: referencia inválida ("${recibido.referencia.slice(0, 40)}")`);
+    return responder(400, { status: 'error', message: 'Referencia vacía o inválida' });
   }
   const origen = esBinance ? 'binance_usdt' : (ORIGENES.has(String(b.origen)) ? String(b.origen) : 'otro');
 

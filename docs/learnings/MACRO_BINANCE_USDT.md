@@ -1,7 +1,8 @@
 # Macro Binance → Level Up (copiar y pegar)
 
 La clave es la misma de tu macro de Pago Móvil (`MACRODROID_CLAVE_VERCEL`).
-Ojo: Binance solo muestra 2 decimales → los montos únicos de la tienda serán tipo `12.37`, no `12.37001`.
+Binance Pay muestra hasta 6 decimales → los montos únicos de la tienda llevan micro-céntimos
+(ej. `0.680001`) para que dos órdenes del mismo precio nunca coincidan.
 
 ---
 
@@ -9,17 +10,17 @@ Ojo: Binance solo muestra 2 decimales → los montos únicos de la tienda serán
 
 **Notificación recibida** → App: **Binance** → Texto contiene: `USDT de`
 
-## 2. Variables (acción "Establecer variable" → Expresión regular)
+## 2. Variables (opcional)
 
-Texto de entrada en todas: `{not_text}` (la primera variable `texto` guarda ese valor directo).
+Si ya tienes variables `monto` y `fecha` sacadas por regex de `{not_text}`, úsalas.
+**Si no, no hace falta crear ninguna:** el servidor acepta el texto completo de la notificación
+en el campo `texto` y él mismo saca el monto (`… USDT`) y la fecha. Eso evita el error
+`Referencia vacía o inválida` con `[v=referencia]` / `[v=monto]` sin sustituir (variables no definidas).
 
-| Variable | Patrón | Grupo |
+| Variable (opcional) | Patrón | Grupo |
 |---|---|---|
 | `monto` | `de ([0-9][0-9.,]*) USDT` | 1 |
 | `fecha` | `el (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})` | 1 |
-
-No hace falta limpiar la referencia: el servidor la saca de `fecha`. Y si `monto` llega con
-"USDT" pegado (ej. `1.05 USDT`), el servidor lo limpia solo.
 
 ## 3. Acción: HTTP Request (POST)
 
@@ -29,7 +30,12 @@ https://www.levelupstore.online/api/juego?accion=pago_recibido
 ```
 Content-Type: `application/json`
 
-Cuerpo (pega esto y cambia solo LA_CLAVE):
+Cuerpo SIMPLE (recomendado, pega esto y cambia solo LA_CLAVE):
+```json
+{"clave":"LA_CLAVE","origen":"binance_usdt","texto":"{not_text}","telefono":"BINANCE"}
+```
+
+Cuerpo con variables (solo si ya las definiste en el paso 2):
 ```json
 {"clave":"LA_CLAVE","origen":"binance_usdt","fecha":"[v=fecha]","monto":"[v=monto]","telefono":"BINANCE"}
 ```
