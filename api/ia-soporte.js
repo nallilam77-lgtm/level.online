@@ -1081,6 +1081,11 @@ ${guia}`;
         if (!exito) {
             textoRespuesta = "¡Hola! En este momento tenemos alta demanda. Abre el chat de soporte y te atendemos en la página.";
         }
+        // Problemas de pago: respuesta fija del servidor (solo referencia de 5 dígitos), sin dejar que
+        // el modelo pida capture o código TXN por su cuenta.
+        if (requiereOperador(mensaje, textoRespuesta, exito)) {
+            textoRespuesta = 'Entiendo. Pasé el caso de tu pago a un operador; te responderá por el chat de soporte. Envía los **últimos 5 dígitos de la referencia**: es lo único que necesitamos (no hace falta capture ni código).';
+        }
 
         return res.status(200).json({ status: "success", respuesta: textoRespuesta, respaldoWhatsapp: !exito });
     } catch (error) {
