@@ -1,56 +1,18 @@
 -- LEVEL UP · Roblox por ID (Robux directos al usuario) con 5% de ganancia (2026-12-09).
 -- Aditivo e idempotente. Los paquetes se autocrean desde el catálogo de Central One (solo productos
--- directos, requires_target) y el precio = costo × tasa × (1 + 5%). El resto de juegos sigue con la
--- ganancia global (ganancia_pct).
+-- directos, requires_target) en la sección "robux", cuya ganancia es 5% (precios_secciones.ganancia).
+-- El resto de juegos sigue con la ganancia global (ganancia_pct) o la de su sección.
 
 begin;
 
--- Ganancia por juego: configuracion "ganancia_<juego>" si existe; si no, la global.
-create or replace function public.precios_de(p_juego text)
-returns table (id bigint, paquete text, producto text, cantidad smallint, precio_manual numeric, costo_usd numeric,
-               precio_calculado numeric, precio numeric, en_stock boolean, stock integer, visto timestamptz,
-               orden smallint, activo boolean, fichas_manual integer, fichas integer, precio_cobro numeric)
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  with conf as (select codigos_tasa() as tasa,
-                       coalesce(
-                         (select case when jsonb_typeof(valor) = 'number' and (valor #>> '{}')::numeric >= 0
-                                      then (valor #>> '{}')::numeric end
-                            from configuracion where clave = 'ganancia_' || p_juego),
-                         precios_ganancia()) as ganancia,
-                       (select bs_por_ficha from juego_ajustes where id = 1) as bs_ficha),
-  base as (
-    select p.id, p.paquete, p.producto, p.cantidad, p.precio_manual, p.orden, p.activo, p.fichas,
-           c.costo_usd, c.costo_anterior, c.costo_cambio, c.en_stock as c_stock, c.stock as c_cantidad, c.visto as c_visto,
-           case when c.costo_usd is not null and conf.tasa is not null and conf.ganancia is not null
-                then round(c.costo_usd * p.cantidad * conf.tasa * (1 + conf.ganancia / 100), 2) end as calculado,
-           case when c.costo_usd is not null and conf.tasa is not null and conf.ganancia is not null
-                then round(least(c.costo_usd, case when c.costo_cambio > now() - interval '30 minutes' then c.costo_anterior end)
-                           * p.cantidad * conf.tasa * (1 + conf.ganancia / 100), 2) end as calculado_cobro,
-           conf.bs_ficha
-      from precios p cross join conf left join centralone_catalogo c on c.producto = p.producto
-     where p.juego = p_juego
-  )
-  select b.id, b.paquete, b.producto, b.cantidad, b.precio_manual, b.costo_usd, b.calculado,
-         coalesce(b.precio_manual, b.calculado),
-         case when b.producto is null then true else coalesce(b.c_stock, false) end,
-         b.c_cantidad, b.c_visto, b.orden, b.activo, b.fichas,
-         coalesce(b.fichas, case when coalesce(b.precio_manual, b.calculado) > 0 and b.bs_ficha > 0
-                                 then greatest(1, floor(coalesce(b.precio_manual, b.calculado) / b.bs_ficha))::integer end),
-         coalesce(b.precio_manual, b.calculado_cobro)
-    from base b
-   order by b.orden, b.id;
-$$;
-revoke execute on function public.precios_de(text) from public, anon, authenticated;
-grant execute on function public.precios_de(text) to service_role;
+-- La tabla precios limita los juegos con un check: incluir robloxid.
+alter table public.precios drop constraint if exists precios_juego_check;
+alter table public.precios add constraint precios_juego_check check (juego = any (array['freefire','bloodstrike','mobilelegends','roblox','robloxid','fcmobile','codmobile','clashroyale','giftcards','arenabreakout','arenabreakoutinfinite','pubgmobile','honorofkings','monsterhunteroutlanders','farlight','marvelrivals','lordsmobile']));
 
--- 5% de ganancia para Roblox por ID.
-insert into configuracion (clave, valor, publico, actualizado)
-select 'ganancia_robloxid', '5'::jsonb, false, now()
-where not exists (select 1 from configuracion where clave = 'ganancia_robloxid');
+-- Sección propia de Roblox por ID con 5% de ganancia sobre el costo de Central One.
+insert into precios_secciones (juego, clave, titulo, ganancia, orden)
+values ('robloxid', 'robux', 'Robux directos a tu cuenta', 5, 1)
+on conflict (juego, clave) do update set titulo = excluded.titulo, ganancia = excluded.ganancia, orden = excluded.orden;
 
 -- Autocreación de paquetes desde el catálogo (solo directos con stock y costo). Idempotente.
 create or replace function public.robloxid_autopaquetes()
@@ -61,10 +23,11 @@ set search_path = public
 as $$
 declare n integer;
 begin
-  insert into precios (juego, paquete, producto, cantidad, activo, orden)
+  insert into precios (juego, paquete, producto, cantidad, activo, orden, seccion)
   select 'robloxid', c.nombre, c.producto, 1, true,
          (select coalesce(max(orden), 0) from precios where juego = 'robloxid')
-           + row_number() over (order by c.costo_usd)
+           + row_number() over (order by c.costo_usd),
+         'robux'
     from centralone_catalogo c
    where c.juego = 'robloxid' and c.en_stock and c.costo_usd is not null
      and not exists (select 1 from precios p where p.juego = 'robloxid' and p.producto = c.producto);
@@ -118,9 +81,10 @@ begin
     raise exception 'Ya hay un paquete llamado "%" en este juego.', v_paquete using errcode = '23505';
   end if;
   if p_id is null then
-    insert into precios (juego, paquete, producto, cantidad, precio_manual, activo, orden)
+    insert into precios (juego, paquete, producto, cantidad, precio_manual, activo, orden, seccion)
     values (p_juego, v_paquete, v_producto, coalesce(p_cantidad, 1), round(p_precio_manual, 2), coalesce(p_activo, true),
-            coalesce(p_orden, (select coalesce(max(orden), 0) + 1 from precios where juego = p_juego)))
+            coalesce(p_orden, (select coalesce(max(orden), 0) + 1 from precios where juego = p_juego)),
+            case when p_juego = 'robloxid' then 'robux' else null end)
     returning id into v_id;
   else
     update precios set paquete = v_paquete, producto = v_producto, cantidad = coalesce(p_cantidad, 1),
