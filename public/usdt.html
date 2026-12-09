@@ -11,6 +11,7 @@
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/descuento.js" defer></script>
   <link rel="stylesheet" href="/css/descuento.css">
+  <link rel="stylesheet" href="/css/catalogo.css?v=1">
   <style>
     :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;--glass-blur:12px;--acc:#f0b90b;--acc2:#f8d12f;--acc-rgb:240,185,11;}
     *{box-sizing:border-box;margin:0;padding:0}
@@ -23,33 +24,7 @@
     .tag{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(240,185,11,.12);border:1px solid rgba(240,185,11,.4);color:#f0b90b;font:800 10px 'Montserrat',sans-serif;letter-spacing:1px;}
     .intro{color:var(--muted);font-size:12.5px;margin:6px 0 18px;}
     .intro b{color:var(--cyan);}
-    /* Catálogo (igual estilo al inicio) */
-    .grid-container{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;}
-    .card{--card-accent:var(--cyan);--card-accent-rgb:34,211,238;min-width:0;min-height:126px;display:flex;flex-direction:column;align-items:center;gap:9px;border:1px solid transparent;border-radius:16px;background:transparent;color:var(--text);text-align:center;text-decoration:none;cursor:pointer;position:relative;transition:transform .22s ease,border-color .22s ease,background .22s ease;}
-    .card:hover,.card:focus-visible{transform:translateY(-2px);border-color:rgba(var(--card-accent-rgb),.18);background:rgba(var(--card-accent-rgb),.045);}
-    .card--freefire{--card-accent:#ff9900;--card-accent-rgb:255,153,0;}
-    .card--bloodstrike{--card-accent:#ff0000;--card-accent-rgb:255,0,0;}
-    .card--roblox{--card-accent:#0066ff;--card-accent-rgb:0,102,255;}
-    .card--mobilelegends{--card-accent:#f5b800;--card-accent-rgb:245,184,0;}
-    .card--fcmobile{--card-accent:#00e676;--card-accent-rgb:0,230,118;}
-    .card--codmobile{--card-accent:#d4b46a;--card-accent-rgb:212,180,106;}
-    .card--clashroyale{--card-accent:#e040fb;--card-accent-rgb:224,64,251;}
-    .card--arenabreakout{--card-accent:#c7a86c;--card-accent-rgb:199,168,108;}
-    .card--arenabreakoutinfinite{--card-accent:#29c8c0;--card-accent-rgb:41,200,192;}
-    .card--pubgmobile{--card-accent:#f5a623;--card-accent-rgb:245,166,35;}
-    .card--honorofkings{--card-accent:#d9a441;--card-accent-rgb:217,164,65;}
-    .card--monsterhunteroutlanders{--card-accent:#83c9a8;--card-accent-rgb:131,201,168;}
-    .card--farlight{--card-accent:#f07857;--card-accent-rgb:240,120,87;}
-    .card--marvelrivals{--card-accent:#ef4455;--card-accent-rgb:239,68,85;}
-    .card--lordsmobile{--card-accent:#bd9c58;--card-accent-rgb:189,156,88;}
-    .img-container{width:min(100%,74px);height:74px;aspect-ratio:1/1;margin:0 auto;border:1px solid rgba(var(--card-accent-rgb),.32);border-radius:16px;overflow:hidden;background:rgba(var(--card-accent-rgb),.1);box-shadow:0 6px 16px -10px rgba(var(--card-accent-rgb),.5);}
-    .card img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .25s ease;}
-    .card:hover .img-container img{transform:scale(1.045);}
-    .card h3{width:100%;min-height:2.4em;padding:0 3px;display:flex;align-items:center;justify-content:center;color:var(--text);font:700 11px/1.2 'Montserrat',sans-serif;text-align:center;}
-    .badge{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#f0b90b,#f8d12f);color:#0b1120;font:800 9px 'Montserrat',sans-serif;letter-spacing:.5px;}
-    @media (min-width:650px){.grid-container{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;}}
-    @media (min-width:900px){.grid-container{grid-template-columns:repeat(5,minmax(0,1fr));}}
-    @media (max-width:480px){.grid-container{gap:16px;}.card{min-height:110px;}}
+    /* Catálogo: css/catalogo.css (compartida con el inicio). */
     /* Tienda USDT del juego elegido */
     .tienda{width:min(100%,520px);margin:0 auto;}
     .hero{text-align:center;margin-bottom:14px;}

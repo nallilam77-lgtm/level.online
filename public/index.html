@@ -34,6 +34,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="css/instalar-app.css?v=1">
   <link rel="stylesheet" href="css/sesion.css?v=1">
+  <link rel="stylesheet" href="css/catalogo.css?v=1">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -588,101 +589,7 @@
     .catalogo-usdt:hover { transform: translateY(-2px); }
     .catalogo-usdt[hidden] { display: none; }
     @media (max-width: 480px) { .catalogo-header { flex-wrap: wrap; } .catalogo-usdt { order: 3; width: 100%; justify-content: center; } }
-    .grid-container {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-      max-width: none;
-      margin: 0;
-      padding: 0;
-    }
-    .card {
-      --card-accent: var(--accent-cyan); --card-accent-rgb: 34, 211, 238;
-      min-width: 0;
-      min-height: 126px;
-      height: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 9px;
-      padding: 0;
-      border: 1px solid transparent;
-      border-radius: 16px;
-      background: transparent;
-      color: var(--text-main);
-      text-align: center;
-      text-decoration: none;
-      cursor: pointer;
-      position: relative;
-      transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
-    }
-    .card:hover, .card:focus-visible {
-      transform: translateY(-2px);
-      border-color: rgba(var(--card-accent-rgb), 0.18);
-      background: rgba(var(--card-accent-rgb), 0.045);
-    }
-    .card:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
-
-    /* Acento de cada juego (el mismo que usa su página) */
-    .card--freefire { --card-accent: #ff9900; --card-accent-rgb: 255, 153, 0; }
-    .card--bloodstrike { --card-accent: #ff0000; --card-accent-rgb: 255, 0, 0; }
-    .card--roblox { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
-    .card--mobilelegends { --card-accent: #f5b800; --card-accent-rgb: 245, 184, 0; }
-    .card--fcmobile { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
-    .card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
-    .card--clashroyale { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
-    .card--arenabreakout { --card-accent: #c7a86c; --card-accent-rgb: 199, 168, 108; }
-    .card--arenabreakoutinfinite { --card-accent: #29c8c0; --card-accent-rgb: 41, 200, 192; }
-    .card--pubgmobile { --card-accent: #f5a623; --card-accent-rgb: 245, 166, 35; }
-    .card--honorofkings { --card-accent: #d9a441; --card-accent-rgb: 217, 164, 65; }
-    .card--monsterhunteroutlanders { --card-accent: #83c9a8; --card-accent-rgb: 131, 201, 168; }
-    .card--farlight { --card-accent: #f07857; --card-accent-rgb: 240, 120, 87; }
-    .card--marvelrivals { --card-accent: #ef4455; --card-accent-rgb: 239, 68, 85; }
-    .card--lordsmobile { --card-accent: #bd9c58; --card-accent-rgb: 189, 156, 88; }
-    
-    .img-container {
-      position: relative;
-      inset: auto;
-      width: min(100%, 74px);
-      height: 74px;
-      aspect-ratio: 1 / 1;
-      flex: 0 0 auto;
-      margin: 0 auto;
-      border: 1px solid rgba(var(--card-accent-rgb), 0.32);
-      border-radius: 16px;
-      overflow: hidden;
-      background: rgba(var(--card-accent-rgb), 0.1);
-      box-shadow: 0 6px 16px -10px rgba(var(--card-accent-rgb), 0.5);
-      backdrop-filter: blur(var(--glass-blur));
-      -webkit-backdrop-filter: blur(var(--glass-blur));
-    }
-    .img-container::after { content: none; }
-    .card img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      transition: transform 0.25s ease;
-    }
-    .card:hover .img-container img { transform: scale(1.045); }
-    .card h3 {
-      position: static;
-      width: 100%;
-      min-height: 2.4em;
-      height: auto;
-      padding: 0 3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--text-main);
-      font: 700 11px/1.2 'Montserrat', sans-serif;
-      text-transform: none;
-      text-align: center;
-      letter-spacing: 0;
-      overflow-wrap: anywhere;
-    }
+    /* Cuadrícula del catálogo (tarjetas/acentos/ responsive): css/catalogo.css, compartida con usdt.html. */
 
     /* Gift Cards conserva su tarjeta horizontal debajo de la cuadrícula de juegos. */
     .card--giftcards { --card-accent: #f0b429; --card-accent-rgb: 240, 180, 41; }
@@ -770,8 +677,6 @@
 
     @media (min-width: 650px) {
       .catalogo-shell { padding: 24px; }
-      .grid-container { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; gap: 32px; }
-      .card:not(.tarjeta-giftcards) { min-height: 148px; height: auto; }
       .tarjeta-giftcards { min-height: 132px; }
       .tarjeta-giftcards .gc-logo { width: 90px; height: 118px; }
       .tarjeta-giftcards .gc-marca { font-size: 12px; }
@@ -780,9 +685,6 @@
       .consulta-section, .trust-section, .creadores-cta { margin-bottom: 64px; }
       .about-section { margin-bottom: 64px; padding: 40px 32px; }
       .trust-grid { grid-template-columns: repeat(3, 1fr); gap: 32px; }
-    }
-    @media (min-width: 1200px) {
-      .grid-container { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     }
     @media (max-width: 430px) {
       .catalogo-shell { width: calc(100% - 32px); padding: 20px 16px; border-radius: 20px; }
@@ -794,10 +696,6 @@
       .catalogo-titulo { font-size: 15px; }
       .catalogo-count { gap: 4px; padding: 7px 8px; font-size: 8px; }
       .catalogo-count strong { font-size: 12px; }
-      .grid-container { gap: 24px; }
-      .card { min-height: 120px; gap: 8px; }
-      .img-container { width: min(100%, 64px); height: 64px; border-radius: 15px; }
-      .card h3 { font-size: 10px; line-height: 1.18; }
       .giftcards-wrap { width: calc(100% - 24px); margin-top: 14px; }
       .tarjeta-giftcards { min-height: 100px; gap: 10px; padding: 10px; }
       .tarjeta-giftcards .gc-logo { width: 60px; height: 80px; }
@@ -812,9 +710,9 @@
   <script src="/js/sesion.js?v=6" defer></script>
   <!-- Mini chat de soporte con sesión (el botón de WhatsApp abre este chat; js/soporte-chat.js) -->
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
-  <link rel="stylesheet" href="/css/soporte-chat.css?v=10">
+  <link rel="stylesheet" href="/css/soporte-chat.css?v=11">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=13" defer></script>
+  <script src="/js/soporte-chat.js?v=14" defer></script>
   <script src="/js/instalar-app.js?v=1" defer></script>
   <link rel="stylesheet" href="css/ranking.css?v=1">
   <script src="/js/ranking.js?v=2" defer></script>

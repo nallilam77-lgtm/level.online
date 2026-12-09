@@ -123,13 +123,12 @@
       <div class="soporte-cuerpo" id="soporteCuerpo" hidden>
         <div class="soporte-mensajes" id="soporteMensajes" role="log" aria-live="polite"></div>
         <div class="soporte-chips" id="soporteChips" role="group" aria-label="Preguntas rápidas"></div>
-        <div class="soporte-flujo" id="soporteFlujo" hidden></div>
         <div class="soporte-pedidos" id="soportePedidos" hidden>
           <p class="soporte-pedidos-titulo">Elige el pedido relacionado con tu consulta</p>
           <div class="soporte-pedidos-lista" id="soportePedidosLista"></div>
         </div>
         <form class="soporte-form" id="soporteForm">
-          <button type="button" class="soporte-adjuntar" id="soporteAdjuntar" aria-label="Adjuntar una imagen" title="Adjuntar una imagen">
+          <button type="button" class="soporte-adjuntar" id="soporteAdjuntar" hidden aria-label="Adjuntar una imagen" title="Adjuntar una imagen">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           </button>
           <input id="soporteArchivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
@@ -160,6 +159,14 @@
       const archivo = evento.target.files?.[0];
       evento.target.value = '';
       if (archivo) enviarImagen(archivo).catch(() => {});
+    });
+    // El botón de adjuntar está oculto (la IA no pide captures), pero si el cliente PEGA una imagen
+    // se lee igual con el OCR y se consulta la referencia sin hacerle reescribir nada.
+    panel.addEventListener('paste', (evento) => {
+      const item = [...(evento.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+      if (!item) return;
+      const archivo = item.getAsFile();
+      if (archivo) { evento.preventDefault(); enviarImagen(archivo).catch(() => {}); }
     });
     return panel;
   }
@@ -244,9 +251,7 @@
   function aplicarEscalado(activo) {
     escalado = Boolean(activo);
     const chips = $('soporteChips');
-    const flujoCaja = $('soporteFlujo');
     if (chips) chips.hidden = escalado;
-    if (escalado && flujoCaja) { flujoCaja.hidden = true; flujoCaja.replaceChildren(); }
     mostrarOperador(escalado || esperandoOperador);
     const estado = $('soporteEstado');
     if (estado) estado.textContent = escalado ? 'Con un administrador' : 'En línea';
