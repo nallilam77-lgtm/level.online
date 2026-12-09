@@ -11,7 +11,7 @@
     marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', logo: '/img/juegos/marvelrivals.png', validaId: false },
     lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', logo: '/img/juegos/lordsmobile.png', validaId: false },
     robloxid: { nombre: 'Roblox por ID', zona: 'ROBLOX POR ID', logo: '/img/juegos/emblema-roblox.webp?v=1', validaId: false, usaUsuario: true },
-    tiktok: { nombre: 'TikTok', zona: 'TIKTOK MONEDAS', logo: '/tik_tok.png', validaId: false, advertencia: true },
+    tiktok: { nombre: 'TikTok', zona: 'TIKTOK MONEDAS', logo: '/tik_tok.png?v=1', validaId: false, advertencia: true },
   };
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];

@@ -167,7 +167,7 @@ async function catalogoPublico(juego) {
       entregaCodigo: producto?.requires_target !== true,
       region: String(producto?.region || ''),
       ...(imagenDe(juego, producto?.name) && {
-        imagen: `/img/productos/${encodeURIComponent(configDe(juego).carpeta)}/${encodeURIComponent(imagenDe(juego, producto?.name))}`,
+        imagen: `/img/productos/${encodeURIComponent(configDe(juego).carpeta)}/${encodeURIComponent(imagenDe(juego, producto?.name))}?v=1`,
       }),
     });
   });
