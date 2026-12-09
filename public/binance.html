@@ -84,10 +84,19 @@
       $('zonaWrap').hidden = juego!=='mobilelegends';
       $('paquete').innerHTML='<option>Cargando…</option>';
       try{
-        const r=await fetch('/api/juego?juego='+juego+'&accion=precios');
-        const d=await r.json();
+        const [r,c]=await Promise.all([
+          fetch('/api/juego?juego='+juego+'&accion=precios'),
+          fetch('/api/juego?accion=binance_config'),
+        ]);
+        const d=await r.json(); const cfg=await c.json();
+        const tasa=Number(cfg.tasa)||0;
         const lista=(d.catalogo||[]).map(p=>({n:String(p.diamantes||p.paquete||p.producto||''),precio:p.precio})).filter(p=>p.n);
-        $('paquete').innerHTML=lista.map(p=>`<option value="${p.n.replace(/"/g,'&quot;')}">${p.n} · ${p.precio} Bs</option>`).join('')||'<option>Sin paquetes</option>';
+        $('paquete').innerHTML=lista.map(p=>{
+          const bs=parseFloat(String(p.precio).replace(/\./g,'').replace(',','.'))||0;
+          const usdt=tasa>0?(bs/tasa):0;
+          const etiqueta=tasa>0?(usdt.toFixed(2)+' USDT'):(p.precio+' Bs');
+          return `<option value="${p.n.replace(/"/g,'&quot;')}">${p.n} · ${etiqueta}</option>`;
+        }).join('')||'<option>Sin paquetes</option>';
       }catch(e){ $('paquete').innerHTML='<option>Error al cargar</option>'; }
     }
     $('juego').addEventListener('change',cargarPaquetes);

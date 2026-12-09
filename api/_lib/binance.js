@@ -173,3 +173,11 @@ export async function alLlegarPago(referencia) {
 }
 
 export const juegosBinance = () => Object.keys(JUEGOS);
+
+/** Config pública para que la tienda muestre el botón y convierta precios a USDT. */
+export async function configPublica(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!supabaseActivo()) return res.status(200).json({ status: 'success', activo: false });
+  const { payId, tasa } = await configBinance();
+  return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa });
+}

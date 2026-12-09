@@ -88,13 +88,14 @@ export async function pagoRecibido(req, res) {
     return res.status(401).json({ status: 'error', message: 'No autorizado' });
   }
 
-  const esBinance = String(b.origen ?? '') === 'binance_usdt';
-  // Binance: la macro puede mandar el monto con la moneda ("1.05 USDT") y la referencia como fecha.
+  // Binance: la macro manda el monto con la moneda ("1.05 USDT"); el "USDT" define la moneda.
+  const montoCrudo = String(b.monto ?? '');
+  const esBinance = String(b.origen ?? '') === 'binance_usdt' || /usdt/i.test(montoCrudo);
   let referencia = String(b.referencia ?? '').replace(/\D/g, '');
   if (esBinance && !/^\d{4,30}$/.test(referencia)) {
     referencia = String(b.fecha ?? '').replace(/\D/g, '');   // fecha/hora UTC de la notificación → 14 dígitos
   }
-  const montoTexto = String(b.monto ?? '').replace(/usdt/ig, '').trim().slice(0, 40);
+  const montoTexto = montoCrudo.replace(/usdt/ig, '').trim().slice(0, 40);
   const monto = limpiarMontoVES(montoTexto);
   // Ya pasó la clave: toda respuesta dice lo que llegó, para verlo en las variables de MacroDroid
   const recibido = {
@@ -117,7 +118,7 @@ export async function pagoRecibido(req, res) {
     });
     return responder(400, { status: 'error', message: 'Monto inválido o cero' });
   }
-  const origen = ORIGENES.has(String(b.origen)) ? String(b.origen) : 'otro';
+  const origen = esBinance ? 'binance_usdt' : (ORIGENES.has(String(b.origen)) ? String(b.origen) : 'otro');
 
   try {
     const ya = await leer('pagos', { referencia }, 'id');

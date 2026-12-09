@@ -130,6 +130,7 @@
     if (b.dataset.seccion === 'roblox') cargarRoblox();
     if (b.dataset.seccion === 'canjes') cargarCanjes();
     if (b.dataset.seccion === 'sorteo') cargarSorteo().catch(() => {});
+    if (b.dataset.seccion === 'eventos') cargarEventos().catch(() => {});
     if (b.dataset.seccion === 'arena') { cargarArena(); cargarDuelos(); }
     if (b.dataset.seccion === 'manuales') cargarManuales();
     if (b.dataset.seccion === 'revision') { cargarRevision(); cargarRuleta().catch(() => {}); }
@@ -193,6 +194,71 @@
     });
   }
   $('btnSorteoRefrescar').addEventListener('click', () => cargarSorteo().catch(() => {}));
+
+  // Eventos: crear/editar con imagen (bucket público "eventos") y activar/desactivar.
+  let eventosCache = [];
+  async function cargarEventos() {
+    const lista = $('listaEventos');
+    lista.replaceChildren(el('li', 'vacio', 'Cargando…'));
+    const r = await llamarAdmin('eventos_admin_lista');
+    eventosCache = r.status === 'success' && Array.isArray(r.eventos) ? r.eventos : [];
+    lista.replaceChildren();
+    if (!eventosCache.length) { lista.append(el('li', 'vacio', 'No hay eventos. Crea el primero arriba.')); return; }
+    eventosCache.forEach((ev) => {
+      const li = el('li', 'pedido');
+      const cabeza = el('div', 'pedido-cabeza');
+      cabeza.append(el('strong', '', ev.titulo), el('span', 'etiqueta ' + (ev.activo ? 'etiqueta--completado' : 'etiqueta--problema'), ev.activo ? 'Activo' : 'Oculto'));
+      li.append(cabeza);
+      li.append(el('span', '', `${ev.tipo === 'sorteo' ? 'Sorteo' : 'Promo'} · ${ev.premio || 'sin premio'} · ${horaCorta(ev.creado)}`));
+      const acc = el('div', 'acciones-cuenta');
+      acc.append(boton('Editar', 'btn-ver', () => {
+        $('eventoId').value = ev.id; $('eventoTitulo').value = ev.titulo; $('eventoPremio').value = ev.premio || '';
+        $('eventoDescripcion').value = ev.descripcion || ''; $('eventoTipo').value = ev.tipo; $('eventoActivo').checked = ev.activo;
+        $('mensajeEvento').textContent = 'Editando: ' + ev.titulo + ' (la imagen actual se conserva si no subes otra).';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }));
+      acc.append(boton(ev.activo ? 'Ocultar' : 'Activar', 'btn-ver', async (b) => {
+        b.disabled = true;
+        await llamarAdmin('eventos_admin_guardar', { id: ev.id, titulo: ev.titulo, descripcion: ev.descripcion, premio: ev.premio, imagen: ev.imagen, tipo: ev.tipo, activo: !ev.activo });
+        await cargarEventos();
+      }));
+      li.append(acc);
+      lista.append(li);
+    });
+  }
+  $('btnEventosRefrescar').addEventListener('click', () => cargarEventos().catch(() => {}));
+  $('btnEventoNuevo').addEventListener('click', () => {
+    $('formEvento').reset(); $('eventoId').value = ''; $('eventoActivo').checked = true; $('mensajeEvento').textContent = '';
+  });
+  $('formEvento').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const msg = $('mensajeEvento'); const btn = $('btnEventoGuardar');
+    const titulo = $('eventoTitulo').value.trim();
+    if (!titulo) { msg.textContent = 'Pon un título.'; return; }
+    btn.disabled = true; msg.textContent = 'Guardando…';
+    try {
+      let imagen = null;
+      const archivo = $('eventoImagen').files[0];
+      if (archivo) {
+        msg.textContent = 'Subiendo imagen…';
+        const ext = (archivo.type.split('/')[1] || 'webp').replace('jpeg', 'jpg');
+        const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const up = await cliente.storage.from('eventos').upload(ruta, archivo, { contentType: archivo.type, upsert: false });
+        if (up.error) { msg.textContent = 'No se pudo subir la imagen: ' + up.error.message; btn.disabled = false; return; }
+        imagen = cliente.storage.from('eventos').getPublicUrl(up.data.path).data.publicUrl;
+      } else {
+        const actual = eventosCache.find((x) => String(x.id) === String($('eventoId').value));
+        imagen = actual ? actual.imagen : null;
+      }
+      const r = await llamarAdmin('eventos_admin_guardar', {
+        id: $('eventoId').value || null, titulo, premio: $('eventoPremio').value.trim(),
+        descripcion: $('eventoDescripcion').value, imagen, tipo: $('eventoTipo').value, activo: $('eventoActivo').checked,
+      });
+      if (r.status === 'success') { msg.textContent = '✅ Evento guardado.'; $('formEvento').reset(); $('eventoId').value = ''; $('eventoActivo').checked = true; await cargarEventos(); }
+      else msg.textContent = r.message || 'No se pudo guardar.';
+    } catch (e) { msg.textContent = 'Error: ' + (e.message || 'intenta de nuevo.'); }
+    finally { btn.disabled = false; }
+  });
 
   // ---------------------------------------------------------------- categorías y tarjetas plegables
   // Arriba, una fila de CATEGORÍAS (los .grupo-pestanas de admin.html); solo se ven las subpestañas de la elegida.

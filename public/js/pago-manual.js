@@ -80,6 +80,19 @@
 
     const nav = crear('nav', 'tienda-ayuda-atajos');
     nav.setAttribute('aria-label', 'Seguimiento y soporte');
+    // En las tiendas con Binance, el atajo es "Pagar con Binance (USDT)" (precios en USDT en su checkout).
+    // El soporte sigue disponible en el botón flotante de chat.
+    const JUEGO_BINANCE = { 'freefire.html': 'freefire', 'bloodstrike.html': 'bloodstrike', 'mobilelegends.html': 'mobilelegends' }[RUTA];
+    if (JUEGO_BINANCE) {
+      const binance = crear('a', 'tienda-ayuda-atajo tienda-ayuda-atajo--principal', '🟡 Pagar con Binance (USDT)');
+      binance.href = '/binance.html?juego=' + JUEGO_BINANCE;
+      binance.style.background = 'linear-gradient(135deg,#f0b90b,#f8d12f)';
+      binance.style.color = '#0b1120';
+      binance.style.borderColor = 'transparent';
+      nav.append(binance);
+      hero.after(nav);
+      return;
+    }
     const seguimiento = crear('a', 'tienda-ayuda-atajo tienda-ayuda-atajo--principal', 'Consultar mi pedido');
     const consultaPorId = !ES_MANUAL && !ES_GIFT_CARD;
     seguimiento.href = consultaPorId

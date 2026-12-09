@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Eventos · Level Up</title>
+  <meta name="theme-color" content="#0b1120">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Poppins',sans-serif;background:radial-gradient(circle at top,#083344,#0b1120 60%);color:var(--text);min-height:100vh;padding:20px 16px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;}
+    .wrap{width:min(100%,560px);}
+    .back{display:inline-block;margin-bottom:14px;color:var(--cyan);font-size:12px;font-weight:700;text-decoration:none;}
+    h1{font-family:'Montserrat',sans-serif;font-size:24px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+    h1 span{color:var(--neon);}
+    .intro{color:var(--muted);font-size:12.5px;margin-bottom:18px;}
+    .evento{background:var(--surface);border:1px solid rgba(57,255,20,.3);border-radius:20px;padding:18px;margin-bottom:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -10px rgba(0,0,0,.6);}
+    .evento img{width:100%;max-height:260px;object-fit:cover;border-radius:14px;border:1px solid var(--border);margin-bottom:12px;}
+    .evento h2{font-family:'Montserrat',sans-serif;font-size:19px;font-weight:900;text-transform:uppercase;color:var(--text);margin-bottom:4px;}
+    .premio{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(57,255,20,.12);border:1px solid rgba(57,255,20,.4);color:var(--neon);font:800 11px 'Montserrat',sans-serif;margin-bottom:10px;}
+    .desc{color:var(--muted);font-size:12.5px;line-height:1.6;white-space:pre-line;margin-bottom:14px;}
+    .desc strong{color:var(--cyan);}
+    label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px;}
+    input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(11,17,32,.9);color:var(--text);font:600 14px 'Poppins',sans-serif;}
+    input:focus{outline:2px solid var(--cyan);border-color:transparent;}
+    .red{display:inline-flex;margin:6px 0;padding:3px 10px;border-radius:999px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.3);color:var(--cyan);font:700 10px 'Poppins',sans-serif;}
+    .red[hidden]{display:none;}
+    .btn{width:100%;min-height:50px;margin-top:14px;border:0;border-radius:14px;font:900 14px 'Montserrat',sans-serif;cursor:pointer;background:linear-gradient(135deg,var(--cyan),var(--neon));color:#0b1120;text-transform:uppercase;}
+    .btn:disabled{opacity:.6;cursor:wait;}
+    .msg{margin-top:10px;font-size:12.5px;text-align:center;color:var(--muted);}
+    .msg.ok{color:var(--neon);font-weight:700;} .msg.err{color:#f87171;}
+    .vacio{color:var(--muted);text-align:center;font-size:13px;padding:30px 0;}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="/index.html">← Volver al inicio</a>
+    <h1>Eventos <span>Level Up</span></h1>
+    <p class="intro">Participa y gana. Lee cómo funciona cada evento y registra tu participación abajo.</p>
+    <div id="lista"><p class="vacio">Cargando eventos…</p></div>
+  </main>
+
+  <script>
+  (function(){
+    var NOMBRES={tiktok:'TikTok',instagram:'Instagram',youtube:'YouTube',facebook:'Facebook',x:'X / Twitter',otro:'Otra red'};
+    function detectar(u){
+      if(/tiktok\.com/i.test(u))return 'tiktok';
+      if(/instagram\.com/i.test(u))return 'instagram';
+      if(/(youtube\.com|youtu\.be)/i.test(u))return 'youtube';
+      if(/(facebook\.com|fb\.watch)/i.test(u))return 'facebook';
+      if(/(twitter\.com|x\.com)/i.test(u))return 'x';
+      return 'otro';
+    }
+    function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    fetch('/api/juego?accion=eventos_activos').then(function(r){return r.json();}).then(function(d){
+      var lista=document.getElementById('lista');
+      var evs=d.eventos||[];
+      lista.innerHTML='';
+      if(!evs.length){lista.innerHTML='<p class="vacio">No hay eventos activos ahora. ¡Vuelve pronto!</p>';return;}
+      evs.forEach(function(ev){
+        var card=document.createElement('section');card.className='evento';
+        var html='';
+        if(ev.imagen)html+='<img src="'+esc(ev.imagen)+'" alt="">';
+        html+='<h2>'+esc(ev.titulo)+'</h2>';
+        if(ev.premio)html+='<span class="premio">🏆 '+esc(ev.premio)+'</span>';
+        if(ev.descripcion)html+='<p class="desc">'+esc(ev.descripcion)+'</p>';
+        if(ev.tipo==='sorteo'){
+          html+='<form data-sorteo novalidate>'
+            +'<label>Enlace de tu video *</label><input type="url" data-enlace inputmode="url" placeholder="https://www.tiktok.com/@tuusuario/video/…" required>'
+            +'<span class="red" data-red hidden></span>'
+            +'<label>ID de Free Fire o @usuario (para contactarte si ganas)</label><input type="text" data-contacto maxlength="60" placeholder="Ej. 8081285854 o @tuusuario">'
+            +'<button type="submit" class="btn">🍀 Participar</button>'
+            +'<p class="msg" data-msg role="status"></p></form>';
+        }
+        card.innerHTML=html;
+        lista.append(card);
+        var form=card.querySelector('[data-sorteo]');
+        if(form){
+          var enlace=form.querySelector('[data-enlace]'),red=form.querySelector('[data-red]'),msg=form.querySelector('[data-msg]'),btn=form.querySelector('.btn'),contacto=form.querySelector('[data-contacto]');
+          enlace.addEventListener('input',function(){var u=enlace.value.trim();if(/^https?:\/\/.+\..+/.test(u)){red.hidden=false;red.textContent='✓ '+NOMBRES[detectar(u)];}else red.hidden=true;});
+          form.addEventListener('submit',function(e){
+            e.preventDefault();
+            var u=enlace.value.trim();msg.className='msg';
+            if(!/^https?:\/\/.+\..+/.test(u)){msg.textContent='Pega un enlace válido (http:// o https://).';msg.classList.add('err');return;}
+            btn.disabled=true;msg.textContent='Registrando…';
+            fetch('/api/juego?accion=sorteo_participar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enlace:u,contacto:contacto.value.trim()})})
+              .then(function(r){return r.json();}).then(function(dd){
+                if(dd.status==='success'){msg.textContent=dd.message||'¡Listo! Ya estás participando.';msg.classList.add('ok');form.reset();red.hidden=true;}
+                else{msg.textContent=dd.message||'No se pudo registrar.';msg.classList.add('err');}
+              }).catch(function(){msg.textContent='Sin conexión.';msg.classList.add('err');})
+              .finally(function(){btn.disabled=false;});
+          });
+        }
+      });
+    }).catch(function(){document.getElementById('lista').innerHTML='<p class="vacio">No se pudieron cargar los eventos.</p>';});
+  })();
+  </script>
+</body>
+</html>

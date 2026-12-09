@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=91" defer></script>
+  <script src="/js/admin.js?v=92" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -64,6 +64,7 @@
             <button type="button" role="tab" data-seccion="canjes" aria-selected="false">Canjes</button>
             <button type="button" role="tab" data-seccion="creadores" aria-selected="false">Creadores</button>
             <button type="button" role="tab" data-seccion="sorteo" aria-selected="false">Sorteo</button>
+            <button type="button" role="tab" data-seccion="eventos" aria-selected="false">Eventos</button>
           </div>
         </div>
         <div class="grupo-pestanas" role="group" aria-label="Clientes">
@@ -806,6 +807,38 @@
 
       <!-- AJUSTES: lo que cambia cómo funciona la tienda (tabla configuracion) -->
       <!-- SORTEO DE VIDEOS: participaciones recibidas; marcar los 2 ganadores (2×560 diamantes). -->
+      <!-- EVENTOS: crear sorteos/promos con imagen; el inicio muestra el anuncio y /eventos.html el detalle. -->
+      <section class="seccion" id="seccion-eventos" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Eventos (sorteos y promos)</h2>
+            <button type="button" class="btn-ver" id="btnEventosRefrescar">Refrescar</button>
+          </div>
+          <p class="nota">Crea el evento y sube su imagen. El inicio muestra un anuncio que lleva a <strong>/eventos.html</strong>, donde el cliente lee cómo funciona y participa. Con <strong>Activo</strong> apagado no se muestra.</p>
+          <form class="formulario" id="formEvento" novalidate>
+            <input type="hidden" id="eventoId">
+            <div class="dos-campos">
+              <label class="campo">Título<input type="text" id="eventoTitulo" maxlength="120" placeholder="Ej. Sorteo: 2 × 560 diamantes"></label>
+              <label class="campo">Premio<input type="text" id="eventoPremio" maxlength="120" placeholder="Ej. 2 ganadores × 560 diamantes"></label>
+            </div>
+            <div class="dos-campos">
+              <label class="campo">Tipo
+                <select id="eventoTipo"><option value="sorteo">Sorteo (con formulario de video)</option><option value="promo">Promo (solo anuncio)</option></select>
+              </label>
+              <label class="campo">Imagen del evento<input type="file" id="eventoImagen" accept="image/jpeg,image/png,image/webp"></label>
+            </div>
+            <label class="campo">Descripción / cómo funciona<textarea id="eventoDescripcion" rows="5" maxlength="2000" placeholder="Explica la dinámica paso a paso…"></textarea></label>
+            <label class="opcion-pm"><input type="checkbox" id="eventoActivo" checked> Activo (se muestra en el inicio y en /eventos.html)</label>
+            <div class="acciones-cuenta">
+              <button type="submit" class="btn btn--chico" id="btnEventoGuardar">Guardar evento</button>
+              <button type="button" class="btn-ver" id="btnEventoNuevo">Nuevo / limpiar</button>
+            </div>
+            <p class="mensaje-form" id="mensajeEvento" role="status"></p>
+          </form>
+          <ul class="pedidos" id="listaEventos"></ul>
+        </div>
+      </section>
+
       <section class="seccion" id="seccion-sorteo" hidden>
         <div class="tarjeta">
           <div class="fila-titulo">

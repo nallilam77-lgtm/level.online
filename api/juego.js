@@ -39,6 +39,12 @@ export default async function handler(req, res) {
     if (req.query.accion === 'sorteo_participar') return (await import('./_lib/sorteo.js')).participar(req, res);
     if (req.query.accion === 'sorteo_admin_lista') return (await import('./_lib/sorteo.js')).adminLista(req, res);
     if (req.query.accion === 'sorteo_admin_ganador') return (await import('./_lib/sorteo.js')).adminGanador(req, res);
+    // Eventos (sorteos/promos): anuncio público + CRUD del administrador (_lib/eventos.js)
+    if (req.query.accion === 'eventos_activos') return (await import('./_lib/eventos.js')).activos(req, res);
+    if (req.query.accion === 'eventos_admin_lista') return (await import('./_lib/eventos.js')).adminLista(req, res);
+    if (req.query.accion === 'eventos_admin_guardar') return (await import('./_lib/eventos.js')).adminGuardar(req, res);
+    // Binance: config pública (Pay ID + tasa) para el botón y los precios en USDT
+    if (req.query.accion === 'binance_config') return (await import('./_lib/binance.js')).configPublica(req, res);
     const juego = await cargarJuego(req.query.juego);
     if (!juego) {
       return res.status(400).json({ status: "error", message: "Juego no válido." });

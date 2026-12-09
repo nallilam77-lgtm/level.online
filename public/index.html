@@ -461,6 +461,23 @@
     .sorteo-msg.err { color: #f87171; }
     @media (min-width: 650px) { .sorteo-section { max-width: 750px; margin-bottom: 64px; } }
 
+    /* Banner de evento en el inicio: solo anuncio, lleva a /eventos.html */
+    .evento-banner {
+      display: flex; gap: 14px; align-items: center; text-decoration: none; color: var(--text-main);
+      background: var(--surface); backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid rgba(var(--accent-neon-rgb), 0.35); border-radius: var(--radius-card);
+      padding: 14px; box-shadow: var(--shadow-lg), 0 10px 25px -5px rgba(var(--accent-neon-rgb), 0.2);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .evento-banner:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg), 0 14px 30px -6px rgba(var(--accent-neon-rgb), 0.35); }
+    .evento-banner[hidden] { display: none; }
+    .evento-banner-img { width: 84px; height: 84px; flex-shrink: 0; object-fit: cover; border-radius: 14px; border: 1px solid var(--border-glass); }
+    .evento-banner-img[hidden] { display: none; }
+    .evento-banner-cuerpo { display: grid; gap: 4px; min-width: 0; }
+    .evento-banner-titulo { font: 900 16px 'Montserrat', sans-serif; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-main); }
+    .evento-banner-premio { color: var(--accent-neon); font: 700 12px 'Poppins', sans-serif; }
+    .evento-banner-cta { color: var(--accent-cyan); font: 800 12px 'Poppins', sans-serif; }
+
     /* --- Acceso al Panel de Creadores --- */
     .creadores-cta { max-width: 550px; margin: 0 auto 48px; padding: 0 16px; }
     .creadores-cta-enlace {
@@ -921,32 +938,17 @@
     <div data-instalar-app hidden></div>
 
     <!-- SECCIÓN: CONSULTAR ESTADO DE ÓRDENES -->
-    <!-- SORTEO DE VIDEOS: ocupa el lugar del buscador en el inicio. La consulta de recargas
-         sigue disponible por enlace directo (?consulta=ID) para el flujo de "ver estado de mi pedido". -->
-    <section class="sorteo-section animate-up delay-1" id="sorteo" aria-labelledby="sorteoTitulo">
-      <div class="sorteo-box">
-        <span class="sorteo-etiqueta">🎬 Evento activo</span>
-        <h3 id="sorteoTitulo">Sorteo: <span>2 × 560 diamantes</span></h3>
-        <p class="sorteo-desc">Sube un video a tus redes recomendando <strong>LEVEL UP</strong>: muestra cómo llegar a <strong>levelupstore.online</strong> y cómo es el proceso de recarga (no necesitas recargar), enseña el enlace y etiquétanos. Ganan los <strong>2 videos con mejor rendimiento</strong>. Pega tu link abajo para quedar registrado.</p>
-        <ul class="sorteo-pasos">
-          <li><b>1.</b> Graba el video (TikTok, Reels, Shorts…) mostrando la tienda y el enlace.</li>
-          <li><b>2.</b> Etiquétanos y publícalo en público.</li>
-          <li><b>3.</b> Pega el enlace aquí. ¡Listo, ya participas!</li>
-        </ul>
-        <form id="sorteoForm" novalidate>
-          <div class="sorteo-campo">
-            <label for="sorteoEnlace">Enlace de tu video *</label>
-            <input type="url" id="sorteoEnlace" inputmode="url" autocomplete="off" placeholder="https://www.tiktok.com/@tuusuario/video/…" required>
-          </div>
-          <span class="sorteo-red" id="sorteoRed" hidden></span>
-          <div class="sorteo-campo">
-            <label for="sorteoContacto">ID de Free Fire o @usuario (para contactarte si ganas)</label>
-            <input type="text" id="sorteoContacto" maxlength="60" autocomplete="off" placeholder="Ej. 8081285854 o @tuusuario">
-          </div>
-          <button type="submit" class="sorteo-enviar" id="sorteoEnviar">🍀 Participar en el sorteo</button>
-          <p class="sorteo-msg" id="sorteoMsg" role="status"></p>
-        </form>
-      </div>
+    <!-- ANUNCIO DE EVENTO: solo el banner; al tocarlo lleva a /eventos.html (detalle + formulario). -->
+    <section class="sorteo-section animate-up delay-1" id="sorteo" aria-label="Evento activo">
+      <a class="evento-banner" id="eventoBanner" href="/eventos.html" hidden>
+        <img class="evento-banner-img" id="eventoBannerImg" alt="" hidden>
+        <span class="evento-banner-cuerpo">
+          <span class="sorteo-etiqueta">🎬 Evento activo</span>
+          <strong class="evento-banner-titulo" id="eventoBannerTitulo"></strong>
+          <span class="evento-banner-premio" id="eventoBannerPremio"></span>
+          <span class="evento-banner-cta">Ver cómo participar →</span>
+        </span>
+      </a>
     </section>
 
     <section class="consulta-section animate-up delay-1" id="consulta" hidden>
@@ -1416,51 +1418,19 @@
   </script>
 
   <script>
-    // Sorteo de videos: valida el enlace, detecta la red y registra (sin duplicados).
+    // Banner de evento en el inicio: lee el evento activo y lo muestra; el formulario vive en /eventos.html.
     (function () {
-      var form = document.getElementById('sorteoForm');
-      if (!form) return;
-      var enlace = document.getElementById('sorteoEnlace');
-      var contacto = document.getElementById('sorteoContacto');
-      var red = document.getElementById('sorteoRed');
-      var msg = document.getElementById('sorteoMsg');
-      var btn = document.getElementById('sorteoEnviar');
-      var NOMBRES = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X / Twitter', otro: 'Otra red' };
-      function detectar(u) {
-        if (/tiktok\.com/i.test(u)) return 'tiktok';
-        if (/instagram\.com/i.test(u)) return 'instagram';
-        if (/(youtube\.com|youtu\.be)/i.test(u)) return 'youtube';
-        if (/(facebook\.com|fb\.watch)/i.test(u)) return 'facebook';
-        if (/(twitter\.com|x\.com)/i.test(u)) return 'x';
-        return 'otro';
-      }
-      enlace.addEventListener('input', function () {
-        var u = enlace.value.trim();
-        if (/^https?:\/\/.+\..+/.test(u)) { red.hidden = false; red.textContent = '✓ ' + NOMBRES[detectar(u)]; }
-        else red.hidden = true;
-      });
-      form.addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        var u = enlace.value.trim();
-        msg.className = 'sorteo-msg';
-        if (!/^https?:\/\/.+\..+/.test(u)) { msg.textContent = 'Pega un enlace válido que empiece por http:// o https://'; msg.classList.add('err'); return; }
-        btn.disabled = true; msg.textContent = 'Registrando tu video…';
-        fetch('/api/juego?accion=sorteo_participar', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enlace: u, contacto: contacto.value.trim() }),
-        }).then(function (r) { return r.json(); }).then(function (d) {
-          if (d.status === 'success') {
-            msg.textContent = d.message || '¡Listo! Tu video ya está participando.';
-            msg.classList.add('ok');
-            form.reset(); red.hidden = true;
-          } else {
-            msg.textContent = d.message || 'No se pudo registrar. Intenta de nuevo.';
-            msg.classList.add('err');
-          }
-        }).catch(function () {
-          msg.textContent = 'Sin conexión. Intenta de nuevo.'; msg.classList.add('err');
-        }).finally(function () { btn.disabled = false; });
-      });
+      var banner = document.getElementById('eventoBanner');
+      if (!banner) return;
+      fetch('/api/juego?accion=eventos_activos').then(function (r) { return r.json(); }).then(function (d) {
+        var ev = (d.eventos || [])[0];
+        if (!ev) return;
+        document.getElementById('eventoBannerTitulo').textContent = ev.titulo || 'Evento';
+        document.getElementById('eventoBannerPremio').textContent = ev.premio || '';
+        var img = document.getElementById('eventoBannerImg');
+        if (ev.imagen) { img.src = ev.imagen; img.hidden = false; }
+        banner.hidden = false;
+      }).catch(function () {});
     })();
   </script>
 </body>
