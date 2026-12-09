@@ -232,9 +232,10 @@
       try {
         var r = await fetch('/api/juego?juego=' + juego + '&accion=verificar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, zona: zona }) });
         var d = await r.json();
-        if (d.verificado && d.valid) { $('pasoId').hidden = true; $('pasoPaq').hidden = false; msg('✓ ID confirmado' + (d.player_name ? ': ' + d.player_name : ''), 'ok'); }
-        else if (d.verificado && !d.valid) msg(d.message || 'Ese ID no existe. Revísalo.', 'err');
-        else msg('No se pudo verificar ahora. Intenta de nuevo.', 'err');
+        // El validador responde { valid, player_name } (sin campo "verificado").
+        if (d.valid === true) { $('pasoId').hidden = true; $('pasoPaq').hidden = false; msg('✓ ID confirmado' + (d.player_name ? ': ' + d.player_name : ''), 'ok'); }
+        else if (d.valid === false) msg(d.message || 'Ese ID no existe. Revísalo.', 'err');
+        else msg(d.message || 'No se pudo verificar ahora. Intenta de nuevo.', 'err');
       } catch (e) { msg('Sin conexión.', 'err'); }
       finally { $('tVerificar').disabled = false; }
     });
