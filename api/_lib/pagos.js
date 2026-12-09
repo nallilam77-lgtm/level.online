@@ -102,7 +102,7 @@ export async function pagoRecibido(req, res) {
   // Binance: la macro manda el monto con la moneda ("1.05 USDT") o el texto completo de la notificación
   // en "texto". Si las variables de MacroDroid no se sustituyeron (quedan "[v=…]"), se rescata el monto
   // y la fecha del texto; sin fecha se usa la hora UTC de llegada como referencia (el match es por monto).
-  const textoNot = String(b.texto ?? '');
+  const textoNot = String(b.texto ?? b.text ?? b.not_text ?? b.notification ?? b.mensaje ?? '');
   let montoCrudo = String(b.monto ?? '');
   if (/\[v=/.test(montoCrudo) && textoNot) {
     const mm = textoNot.match(/([0-9][0-9.,]*)\s*USDT/i);
@@ -139,7 +139,7 @@ export async function pagoRecibido(req, res) {
       codigoHttp: 400,
       mensaje: `MacroDroid envió un monto cero o no interpretable; texto original: ${montoTexto || 'vacío'}. El pago no se guardó.`,
     });
-    return responder(400, { status: 'error', message: esBinance ? 'La macro no envió un monto USDT interpretable: define la variable monto o manda el texto de la notificación en "texto".' : 'Monto inválido o cero' });
+    return responder(400, { status: 'error', message: esBinance ? (/(\{not_text\}|\[v=|\{\{)/.test(textoNot + montoCrudo) ? 'La macro se ejecutó sin notificación real o el magic text no se sustituyó: prueba con una notificación real de Binance (no con "ejecutar ahora") e inserta el texto de la notificación con la varita de magic text en el campo "texto".' : 'La macro no envió un monto USDT interpretable: define la variable monto o manda el texto de la notificación en "texto".') : 'Monto inválido o cero' });
   }
   if (!/^\d{4,30}$/.test(referencia)) {
     console.error(`⚠️ pago_recibido: referencia inválida ("${recibido.referencia.slice(0, 40)}")`);
