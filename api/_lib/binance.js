@@ -54,6 +54,13 @@ export async function configBinance() {
   return { payId, tasa: Number.isFinite(tasa) && tasa > 0 ? tasa : null };
 }
 
+// Interruptor público: con usdt_activo=false los clientes no ven ni pueden usar USDT (aunque haya
+// Pay ID y tasa). Sirve para pausar el método sin perder la configuración.
+async function usdtHabilitado() {
+  const [f] = (await leer('configuracion', { clave: 'usdt_activo' }, 'valor').catch(() => [])) || [];
+  return f?.valor !== false;
+}
+
 // Catálogo del juego con precio Bs y costo USD (para la ganancia USDT). precios_de cubre las tiendas
 // Central One; Roblox/Gift Cards y el resto salen de su propio módulo de precios (con stock).
 async function catalogoDe(juego) {
@@ -115,6 +122,7 @@ export async function crearIntento(req, res) {
   if (cfgJ.zona && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Falta la Zona ID.' });
   const { payId, tasa } = await configBinance();
   if (!payId || !tasa) return res.status(503).json({ status: 'error', message: 'Binance no está configurado todavía (falta Pay ID o tasa en Ajustes).' });
+  if (!(await usdtHabilitado())) return res.status(503).json({ status: 'error', message: 'El pago con USDT está temporalmente desactivado. Vuelve pronto.' });
   const precio = await precioBs(juego, paquete);
   if (!(precio > 0)) return res.status(400).json({ status: 'error', message: 'Ese paquete no está disponible.' });
   // Código de descuento opcional: el servidor recalcula el precio (el navegador nunca lo decide).
@@ -268,7 +276,8 @@ export async function configPublica(req, res) {
   if (!supabaseActivo()) return res.status(200).json({ status: 'success', activo: false });
   const { payId, tasa } = await configBinance();
   const { gananciaUsdt, factor } = await factorUsdt();
-  return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa, gananciaUsdt, factor });
+  const habilitado = await usdtHabilitado();
+  return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa) && habilitado, payId, tasa, gananciaUsdt, factor });
 }
 
 /** Precio de venta en USDT de un paquete = costo_usd × (1 + ganancia_usdt%). Sin costo → 0 (se deriva del Bs). */

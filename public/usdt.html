@@ -162,7 +162,7 @@
   </main>
 
   <script>
-  (function () {
+  function iniciarUSDT() {
     var $ = function (id) { return document.getElementById(id); };
     // Tema + reglas de ID de cada juego (mismos acentos que el catálogo del inicio).
     var J = {
@@ -355,7 +355,17 @@
         .finally(function () { $('tYa').disabled = false; });
     });
     $('tOtro').addEventListener('click', function () { clearInterval(reloj); clearInterval(sondeo); intento = null; sel = null; $('pasoPago').hidden = true; $('pasoPaq').hidden = false; $('tGenerar').disabled = true; msg(''); });
-  })();
+  }
+  // Interruptor: si USDT está pausado (usdt_activo=false o sin configurar), el cliente no ve catálogo
+  // ni precios ni puede pagar: solo un aviso de "temporalmente desactivado".
+  function avisoApagado() {
+    document.querySelector('.shell').innerHTML = '<a class="back" href="/index.html">← Volver al inicio</a>'
+      + '<header><h1>USDT <span>pausado</span></h1><span class="tag">🟡 BINANCE PAY</span></header>'
+      + '<p class="intro">El pago con USDT está temporalmente desactivado. Vuelve pronto; mientras tanto puedes recargar en Bs desde el inicio.</p>';
+  }
+  fetch('/api/juego?accion=binance_config').then(function (r) { return r.json(); }).then(function (c) {
+    if (c && c.activo) iniciarUSDT(); else avisoApagado();
+  }).catch(avisoApagado);
   </script>
 </body>
 </html>

@@ -586,6 +586,7 @@
       box-shadow: 0 6px 18px -6px rgba(240, 185, 11, 0.5); transition: transform 0.2s ease;
     }
     .catalogo-usdt:hover { transform: translateY(-2px); }
+    .catalogo-usdt[hidden] { display: none; }
     @media (max-width: 480px) { .catalogo-header { flex-wrap: wrap; } .catalogo-usdt { order: 3; width: 100%; justify-content: center; } }
     .grid-container {
       display: grid;
@@ -1439,6 +1440,15 @@
         var img = document.getElementById('eventoBannerImg');
         if (ev.imagen) { img.src = ev.imagen; img.hidden = false; }
         banner.hidden = false;
+      }).catch(function () {});
+    })();
+    // Interruptor USDT: si está pausado o sin configurar, el botón del inicio no se muestra.
+    (function () {
+      var btn = document.querySelector('.catalogo-usdt');
+      if (!btn) return;
+      btn.hidden = true;
+      fetch('/api/juego?accion=binance_config').then(function (r) { return r.json(); }).then(function (c) {
+        if (c && c.activo) btn.hidden = false;
       }).catch(function () {});
     })();
   </script>
