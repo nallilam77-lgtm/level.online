@@ -1227,20 +1227,8 @@
     }
 
     // --- INTERCEPTAR CLICS EN JUEGOS PARA MOSTRAR TÉRMINOS ---
-    // Modo USDT (?usdt=1): el catálogo es el mismo del inicio; al elegir un juego con entrega
-    // automática se abre SU tienda en modo USDT (precios en USDT + monto único). El resto va en Bs.
-    const MODO_USDT = new URLSearchParams(location.search).has('usdt');
-    const JUEGOS_USDT = ['freefire.html', 'bloodstrike.html', 'mobilelegends.html'];
-    if (MODO_USDT) {
-      const eyebrow = document.querySelector('.catalogo-eyebrow');
-      if (eyebrow) eyebrow.textContent = 'MODO USDT · PRECIOS EN USDT (BINANCE)';
-      const btn = document.querySelector('.catalogo-usdt');
-      if (btn) { btn.href = '/'; btn.textContent = '↩ Volver a precios en Bs'; }
-    }
-
     function interceptarJuego(event, urlDestino) {
       event.preventDefault();
-      if (MODO_USDT && JUEGOS_USDT.includes(urlDestino)) urlDestino += '?usdt=1';
       urlDestinoPendiente = urlDestino;
       const modal = document.getElementById('termsModal');
       modal.style.display = 'flex';

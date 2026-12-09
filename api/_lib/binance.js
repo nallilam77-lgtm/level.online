@@ -10,12 +10,28 @@ import { cambiarPago } from './motor-pagos.js';
 import { rehacerNucleo } from './revision.js';
 import { obtenerIp, permitirUso } from './limitador.js';
 import { formatearVES, limpiarMontoVES } from './recarga-comun.js';
+import { cargarJuego } from './juegos/index.js';
 
-// Juegos que se entregan por el camino de Revisión (Central One con Idempotency-Key).
+// Juegos que aceptan USDT. `auto:true` = se entrega solo por el camino de Revisión (Central One con
+// Idempotency-Key). El resto asegura el pago (usado) y deja la recarga en revisión para completarla
+// a mano: nunca se auto-entrega un juego que no tiene camino anti-doble-entrega probado.
 const JUEGOS = {
-  freefire: { nombre: 'Free Fire', llave: () => process.env.freefire_nuevo },
-  bloodstrike: { nombre: 'Blood Strike', llave: () => process.env.blood_nuevo },
-  mobilelegends: { nombre: 'Mobile Legends', llave: () => process.env.mlbb_nuevo || process.env.blood_nuevo, zona: true },
+  freefire: { nombre: 'Free Fire', auto: true, llave: () => process.env.freefire_nuevo, idRegex: /^\d{5,15}$/ },
+  bloodstrike: { nombre: 'Blood Strike', auto: true, llave: () => process.env.blood_nuevo, idRegex: /^\d{5,15}$/ },
+  mobilelegends: { nombre: 'Mobile Legends', auto: true, llave: () => process.env.mlbb_nuevo || process.env.blood_nuevo, zona: true, idRegex: /^\d{3,15}$/ },
+  roblox: { nombre: 'Roblox', idRegex: /^[A-Za-z0-9_]{2,30}$/ },
+  giftcards: { nombre: 'Gift Cards', sinId: true },
+  fcmobile: { nombre: 'FC Mobile', idRegex: /^\d{3,15}$/ },
+  codmobile: { nombre: 'COD Mobile', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  clashroyale: { nombre: 'Clash Royale', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  arenabreakout: { nombre: 'Arena Breakout', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  arenabreakoutinfinite: { nombre: 'Arena Breakout Infinite', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  pubgmobile: { nombre: 'PUBG Mobile', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  honorofkings: { nombre: 'Honor of Kings', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  monsterhunteroutlanders: { nombre: 'Monster Hunter Outlanders', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  farlight: { nombre: 'Farlight 84', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  marvelrivals: { nombre: 'Marvel Rivals', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
+  lordsmobile: { nombre: 'Lords Mobile', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
 };
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -37,12 +53,33 @@ export async function configBinance() {
   return { payId, tasa: Number.isFinite(tasa) && tasa > 0 ? tasa : null };
 }
 
+// Catálogo del juego con precio Bs y costo USD (para la ganancia USDT). precios_de cubre las tiendas
+// Central One; Roblox/Gift Cards y el resto salen de su propio módulo de precios (con stock).
+async function catalogoDe(juego) {
+  const filas = await rpc('precios_de', { p_juego: juego }).catch(() => []);
+  let lista = (Array.isArray(filas) ? filas : []).map((f) => ({
+    nombre: String(f.paquete).trim(), precio: Number(f.precio) || limpiarMontoVES(f.precio),
+    costo: Number(f.costo_usd) || 0, stock: f.en_stock !== false && f.stock !== 'agotado' && !f.agotado,
+  }));
+  if (!lista.length) {
+    const mod = await cargarJuego(juego);
+    if (!mod) return [];
+    const r = respuestaFalsa();
+    await mod.acciones.precios({ method: 'GET', query: { juego }, headers: {}, body: {}, socket: {} }, r).catch(() => {});
+    const c = r.cuerpo || {};
+    if (juego === 'roblox' || juego === 'giftcards') {
+      const pr = c.precios || {}; const st = c.stock || {};
+      lista = Object.keys(pr).filter((n) => st[n] !== 'agotado').map((n) => ({ nombre: n, precio: limpiarMontoVES(pr[n]), costo: 0, stock: true }));
+    } else {
+      lista = (c.catalogo || []).map((p) => ({ nombre: String(p.diamantes || p.paquete || p.producto || '').trim(), precio: limpiarMontoVES(p.precio), costo: Number(p.costo_usd) || 0, stock: !p.agotado && p.en_stock !== false }));
+    }
+  }
+  return lista.filter((p) => p.nombre && p.precio > 0);
+}
+
 async function precioBs(juego, paquete) {
-  const filas = await rpc('precios_de', { p_juego: juego });
-  const f = (Array.isArray(filas) ? filas : []).find((x) => String(x.paquete).trim() === String(paquete).trim());
-  if (!f) return 0;
-  const n = Number(f.precio);
-  return Number.isFinite(n) && n > 0 ? n : limpiarMontoVES(f.precio);
+  const f = (await catalogoDe(juego)).find((x) => x.nombre === String(paquete).trim());
+  return f ? f.precio : 0;
 }
 
 async function intentoDe(usuario, idPedido) {
@@ -67,12 +104,14 @@ export async function crearIntento(req, res) {
   if (espera > 0) return res.status(429).json({ status: 'error', message: `Espera ${espera} minutos.` });
   const b = req.body || {};
   const juego = String(b.juego || '');
-  if (!JUEGOS[juego]) return res.status(400).json({ status: 'error', message: 'Binance está disponible solo en Free Fire, Blood Strike y Mobile Legends por ahora.' });
+  const cfgJ = JUEGOS[juego];
+  if (!cfgJ) return res.status(400).json({ status: 'error', message: 'Ese juego no acepta USDT.' });
   const paquete = String(b.paquete || '').trim();
   const id = String(b.id || '').trim();
   const zona = String(b.zona || '').trim();
-  if (!paquete || !/^\d{3,15}$/.test(id)) return res.status(400).json({ status: 'error', message: 'Falta el paquete o el ID.' });
-  if (JUEGOS[juego].zona && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Falta la Zona ID.' });
+  if (!paquete) return res.status(400).json({ status: 'error', message: 'Falta el paquete.' });
+  if (!cfgJ.sinId && !(cfgJ.idRegex || /^\d{3,15}$/).test(id)) return res.status(400).json({ status: 'error', message: 'Revisa el ID del jugador.' });
+  if (cfgJ.zona && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Falta la Zona ID.' });
   const { payId, tasa } = await configBinance();
   if (!payId || !tasa) return res.status(503).json({ status: 'error', message: 'Binance no está configurado todavía (falta Pay ID o tasa en Ajustes).' });
   const precio = await precioBs(juego, paquete);
@@ -113,6 +152,19 @@ async function entregar(intento, pago) {
     creado: new Date().toISOString(), actualizado: new Date().toISOString(),
   };
   await guardar('recargas', row, 'id_pedido').catch((e) => console.error('⚠️ binance: no se pudo crear el pedido:', e.message));
+  // Juegos sin camino de entrega automática probado: el pago queda asegurado (usado) y la recarga
+  // en revisión para que el administrador la complete a mano. Nunca se auto-entrega a ciegas.
+  if (!JUEGOS[juego].auto) {
+    const manual = {
+      status: 'success', estado: 'revision',
+      message: '✅ Pago recibido. Tu recarga quedó registrada y la completamos manualmente en breve; revisa su estado aquí.',
+      idPedido: id,
+    };
+    await actualizar('binance_intentos', `id_pedido=eq.${encodeURIComponent(id)}`, {
+      estado: 'revision', pago_referencia: pago.referencia, resultado: manual, actualizado: new Date().toISOString(),
+    }).catch(() => {});
+    return manual;
+  }
   const reqF = { method: 'POST', query: { juego }, headers: {}, body: {}, socket: {}, idPedidoForzado: id, usuarioForzado: intento.usuario, ipForzada: 'binance' };
   const resF = respuestaFalsa();
   let cuerpo = {};
@@ -195,12 +247,11 @@ export async function configPublica(req, res) {
   return res.status(200).json({ status: 'success', activo: Boolean(payId && tasa), payId, tasa, gananciaUsdt, factor });
 }
 
-/** Precio de venta en USDT de un paquete = costo_usd × cantidad × (1 + ganancia_usdt%). */
+/** Precio de venta en USDT de un paquete = costo_usd × (1 + ganancia_usdt%). Sin costo → 0 (se deriva del Bs). */
 export async function precioUsdt(juego, paquete) {
-  const filas = await rpc('precios_de', { p_juego: juego });
-  const f = (Array.isArray(filas) ? filas : []).find((x) => String(x.paquete).trim() === String(paquete).trim());
-  if (!f || !(Number(f.costo_usd) > 0)) return 0;
+  const f = (await catalogoDe(juego)).find((x) => x.nombre === String(paquete).trim());
+  if (!f || !(f.costo > 0)) return 0;
   const g = await leer('configuracion', { clave: 'ganancia_usdt' }, 'valor').catch(() => []);
   const gan = Number(g?.[0]?.valor ?? 4);
-  return Math.round(Number(f.costo_usd) * (Number(f.cantidad) || 1) * (1 + gan / 100) * 100) / 100;
+  return Math.round(f.costo * (1 + gan / 100) * 100) / 100;
 }

@@ -8,8 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="/js/sesion.js?v=6" defer></script>
   <style>
-    :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;--glass-blur:12px;}
+    :root{--bg:#0b1120;--surface:rgba(15,23,42,.72);--border:rgba(148,163,184,.18);--cyan:#22d3ee;--neon:#39ff14;--text:#f1f5f9;--muted:#94a3b8;--glass-blur:12px;--acc:#f0b90b;--acc2:#f8d12f;--acc-rgb:240,185,11;}
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Poppins',sans-serif;background:radial-gradient(circle at top,#083344,#0b1120 60%);color:var(--text);min-height:100vh;padding:20px 16px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;}
     .shell{width:min(100%,980px);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px 18px;backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));box-shadow:0 10px 30px -10px rgba(0,0,0,.6);}
@@ -20,6 +21,7 @@
     .tag{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(240,185,11,.12);border:1px solid rgba(240,185,11,.4);color:#f0b90b;font:800 10px 'Montserrat',sans-serif;letter-spacing:1px;}
     .intro{color:var(--muted);font-size:12.5px;margin:6px 0 18px;}
     .intro b{color:var(--cyan);}
+    /* Catálogo (igual estilo al inicio) */
     .grid-container{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;}
     .card{--card-accent:var(--cyan);--card-accent-rgb:34,211,238;min-width:0;min-height:126px;display:flex;flex-direction:column;align-items:center;gap:9px;border:1px solid transparent;border-radius:16px;background:transparent;color:var(--text);text-align:center;text-decoration:none;cursor:pointer;position:relative;transition:transform .22s ease,border-color .22s ease,background .22s ease;}
     .card:hover,.card:focus-visible{transform:translateY(-2px);border-color:rgba(var(--card-accent-rgb),.18);background:rgba(var(--card-accent-rgb),.045);}
@@ -42,39 +44,245 @@
     .card img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .25s ease;}
     .card:hover .img-container img{transform:scale(1.045);}
     .card h3{width:100%;min-height:2.4em;padding:0 3px;display:flex;align-items:center;justify-content:center;color:var(--text);font:700 11px/1.2 'Montserrat',sans-serif;text-align:center;}
-    .badge{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;font:800 9px 'Montserrat',sans-serif;letter-spacing:.5px;}
-    .badge--usdt{background:linear-gradient(135deg,#f0b90b,#f8d12f);color:#0b1120;}
-    .badge--bs{background:rgba(148,163,184,.15);color:var(--muted);}
+    .badge{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#f0b90b,#f8d12f);color:#0b1120;font:800 9px 'Montserrat',sans-serif;letter-spacing:.5px;}
     @media (min-width:650px){.grid-container{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;}}
     @media (min-width:900px){.grid-container{grid-template-columns:repeat(5,minmax(0,1fr));}}
     @media (max-width:480px){.grid-container{gap:16px;}.card{min-height:110px;}}
+    /* Tienda USDT del juego elegido */
+    .tienda{width:min(100%,520px);margin:0 auto;}
+    .hero{text-align:center;margin-bottom:14px;}
+    .hero img{height:64px;max-width:70%;object-fit:contain;margin:0 auto 8px;display:block;border-radius:14px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5));}
+    .hero h2{font-family:'Montserrat',sans-serif;font-size:22px;font-weight:900;text-transform:uppercase;color:var(--acc);letter-spacing:.5px;}
+    .hero p{color:var(--muted);font-size:12px;margin-top:4px;}
+    label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:12px 0 6px;}
+    select,input[type=text],input[type=url]{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(11,17,32,.9);color:var(--text);font:600 14px 'Poppins',sans-serif;}
+    input:focus{outline:2px solid var(--acc);border-color:transparent;}
+    .btn{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:14px;font:900 13px 'Montserrat',sans-serif;cursor:pointer;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1120;text-transform:uppercase;}
+    .btn:disabled{opacity:.55;cursor:wait;}
+    .btn--ghost{background:rgba(148,163,184,.15);color:var(--text);}
+    .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
+    .paq{padding:12px 8px;border:1px solid var(--border);border-radius:14px;background:rgba(15,23,42,.6);text-align:center;cursor:pointer;transition:border-color .2s,box-shadow .2s;}
+    .paq strong{display:block;font:800 12px 'Montserrat',sans-serif;color:var(--text);overflow-wrap:anywhere;}
+    .paq .u{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(var(--acc-rgb),.1);border:1px solid rgba(var(--acc-rgb),.35);color:var(--acc);font:900 12px 'Montserrat',sans-serif;}
+    .paq.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 6px 18px -6px rgba(var(--acc-rgb),.5);}
+    .monto{margin:14px 0;padding:16px;border:1px solid var(--acc);border-radius:16px;background:rgba(var(--acc-rgb),.08);text-align:center;}
+    .monto .cifra{font:900 28px 'Montserrat',sans-serif;color:var(--acc);}
+    .monto .pay{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-all;}
+    .reloj{text-align:center;color:var(--neon);font:700 14px 'Montserrat',sans-serif;margin:8px 0;}
+    .msg{margin-top:12px;font-size:12.5px;line-height:1.5;text-align:center;color:var(--muted);white-space:pre-line;}
+    .msg.ok{color:var(--neon);font-weight:700;} .msg.err{color:#f87171;}
+    .step{font:800 11px 'Montserrat',sans-serif;color:var(--acc);text-transform:uppercase;letter-spacing:1px;margin:16px 0 6px;}
+    .confirm{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:var(--muted);}
+    .confirm input{width:auto;min-height:auto;}
+    [hidden]{display:none !important;}
+    .login{text-align:center;padding:20px 0;}
+    .login a{display:inline-block;margin-top:10px;padding:12px 20px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--neon));color:#0b1120;font:900 13px 'Montserrat',sans-serif;text-decoration:none;}
   </style>
 </head>
 <body>
   <main class="shell">
     <a class="back" href="/index.html">← Volver al inicio</a>
-    <header>
-      <h1>Catálogo <span>USDT</span></h1>
-      <span class="tag">🟡 BINANCE PAY</span>
-    </header>
-    <p class="intro">Elige tu juego. Los marcados con <b>🟡 USDT</b> se pagan en USDT (precios en USDT, monto único y confirmación automática). El resto se paga en Bs como siempre.</p>
-    <div class="grid-container">
-      <a href="freefire.html?usdt=1" class="card card--freefire"><span class="badge badge--usdt">USDT</span><div class="img-container"><img src="free fire.jpg" alt="Free Fire" loading="lazy"></div><h3>Free Fire</h3></a>
-      <a href="bloodstrike.html?usdt=1" class="card card--bloodstrike"><span class="badge badge--usdt">USDT</span><div class="img-container"><img src="bloodstrike.jpg" alt="Blood Strike" loading="lazy"></div><h3>Blood Strike</h3></a>
-      <a href="mobilelegends.html?usdt=1" class="card card--mobilelegends"><span class="badge badge--usdt">USDT</span><div class="img-container"><img src="mobilelegends.jpg" alt="Mobile Legends" loading="lazy" onerror="this.remove()"></div><h3>Mobile Legends</h3></a>
-      <a href="roblox.html" class="card card--roblox"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="roblox.jpg" alt="Roblox" loading="lazy"></div><h3>Roblox</h3></a>
-      <a href="fcmobile.html" class="card card--fcmobile"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="fcmobile.jpg?v=1" alt="FC Mobile" loading="lazy" onerror="this.remove()"></div><h3>FC Mobile</h3></a>
-      <a href="codmobile.html" class="card card--codmobile"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="codmobile.jpg?v=1" alt="COD Mobile" loading="lazy" onerror="this.remove()"></div><h3>COD Mobile</h3></a>
-      <a href="clashroyale.html" class="card card--clashroyale"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="clashroyale.jpg?v=1" alt="Clash Royale" loading="lazy" onerror="this.remove()"></div><h3>Clash Royale</h3></a>
-      <a href="arena-breakout.html" class="card card--arenabreakout"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="arena%20breakout.jpg" alt="Arena Breakout" loading="lazy" onerror="this.remove()"></div><h3>Arena Breakout</h3></a>
-      <a href="arena-breakout-infinite.html" class="card card--arenabreakoutinfinite"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Arena%20Breakout%20Infinite.jpg" alt="Arena Breakout Infinite" loading="lazy" onerror="this.remove()"></div><h3>Arena Breakout Infinite</h3></a>
-      <a href="pubgmobile.html" class="card card--pubgmobile"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="pubg.jpg" alt="PUBG Mobile" loading="lazy" onerror="this.remove()"></div><h3>PUBG Mobile</h3></a>
-      <a href="honorofkings.html" class="card card--honorofkings"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Honor%20of%20Kings.jpg" alt="Honor of Kings" loading="lazy" onerror="this.remove()"></div><h3>Honor of Kings</h3></a>
-      <a href="monsterhunteroutlanders.html" class="card card--monsterhunteroutlanders"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Monster%20Hunter%20Outlanders.jpg" alt="Monster Hunter Outlanders" loading="lazy" onerror="this.remove()"></div><h3>Monster Hunter Outlanders</h3></a>
-      <a href="farlight.html" class="card card--farlight"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Farlight%20.jpg" alt="Farlight 84" loading="lazy" onerror="this.remove()"></div><h3>Farlight 84</h3></a>
-      <a href="marvelrivals.html" class="card card--marvelrivals"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Marvel%20Rivals.jpg" alt="Marvel Rivals" loading="lazy" onerror="this.remove()"></div><h3>Marvel Rivals</h3></a>
-      <a href="lordsmobile.html" class="card card--lordsmobile"><span class="badge badge--bs">Bs</span><div class="img-container"><img src="Lords%20Mobile.jpg" alt="Lords Mobile" loading="lazy" onerror="this.remove()"></div><h3>Lords Mobile</h3></a>
+
+    <!-- CATÁLOGO: todos los juegos en USDT -->
+    <div id="catalogo">
+      <header>
+        <h1>Catálogo <span>USDT</span></h1>
+        <span class="tag">🟡 BINANCE PAY</span>
+      </header>
+      <p class="intro">Elige tu juego y paga en <b>USDT</b>: precios en USDT, monto único y confirmación automática. Entra con tu cuenta para pagar.</p>
+      <div class="grid-container" id="gridCatalogo"></div>
+    </div>
+
+    <!-- TIENDA USDT del juego elegido (página nueva, no la tienda en Bs) -->
+    <div id="tienda" class="tienda" hidden>
+      <div class="hero">
+        <span class="tag">🟡 PAGO EN USDT · BINANCE</span>
+        <img id="tLogo" alt="">
+        <h2 id="tTitulo">Level Up</h2>
+        <p id="tSub">Precios en USDT · solo paquetes disponibles y con stock</p>
+      </div>
+      <div class="login" id="login" hidden>
+        <p class="msg">Entra con tu cuenta para pagar con USDT y ver el estado de tu recarga.</p>
+        <a id="entrar" href="/perfil.html">Entrar con Google</a>
+      </div>
+      <div id="flujo" hidden>
+        <div id="pasoId">
+          <div class="step">1 · Verifica tu ID</div>
+          <input type="text" id="tId" inputmode="numeric" autocomplete="off" placeholder="ID de jugador">
+          <div id="tZonaWrap" hidden><label for="tZona">Zona ID</label><input type="text" id="tZona" inputmode="numeric" placeholder="Ej. 1234"></div>
+          <label class="confirm" id="tConfirmWrap" hidden><input type="checkbox" id="tConfirm"> Confirmo que el ID está bien escrito</label>
+          <button class="btn" id="tVerificar">Verificar ID</button>
+        </div>
+        <div id="pasoPaq" hidden>
+          <div class="step">2 · Elige tu paquete</div>
+          <div class="pgrid" id="tGrid"></div>
+          <button class="btn" id="tGenerar" disabled>Generar monto a pagar</button>
+        </div>
+        <div id="pasoPago" hidden>
+          <div class="step">3 · Paga y confirma</div>
+          <div class="monto">
+            <div class="cifra" id="tCifra">—</div>
+            <div class="pay">Pay ID / correo: <strong id="tPay">—</strong></div>
+            <button class="btn btn--ghost" id="tCopiar" style="margin-top:10px;">Copiar monto</button>
+          </div>
+          <div class="reloj" id="tReloj"></div>
+          <button class="btn" id="tYa">Ya pagué</button>
+          <button class="btn btn--ghost" id="tOtro">Elegir otro paquete</button>
+        </div>
+        <p class="msg" id="tMsg" role="status"></p>
+      </div>
     </div>
   </main>
+
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    // Tema + reglas de ID de cada juego (mismos acentos que el catálogo del inicio).
+    var J = {
+      freefire: { n: 'Free Fire', acc: '#ff9900', rgb: '255,153,0', img: 'free fire.jpg', id: 'ID de jugador', rx: /^\d{5,15}$/, valida: true },
+      bloodstrike: { n: 'Blood Strike', acc: '#ff0000', rgb: '255,0,0', img: 'bloodstrike.jpg', id: 'ID de jugador', rx: /^\d{5,15}$/, valida: true },
+      mobilelegends: { n: 'Mobile Legends', acc: '#f5b800', rgb: '245,184,0', img: 'mobilelegends.jpg', id: 'ID de jugador', rx: /^\d{3,15}$/, zona: true, valida: true },
+      roblox: { n: 'Roblox', acc: '#0066ff', rgb: '0,102,255', img: 'roblox.jpg', id: 'Usuario de Roblox', rx: /^[A-Za-z0-9_]{2,30}$/ },
+      giftcards: { n: 'Gift Cards', acc: '#22d3ee', rgb: '34,211,238', img: 'roblox.jpg', sinId: true },
+      fcmobile: { n: 'FC Mobile', acc: '#00e676', rgb: '0,230,118', img: 'fcmobile.jpg?v=1', id: 'ID de jugador', rx: /^\d{3,15}$/ },
+      codmobile: { n: 'COD Mobile', acc: '#d4b46a', rgb: '212,180,106', img: 'codmobile.jpg?v=1', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      clashroyale: { n: 'Clash Royale', acc: '#e040fb', rgb: '224,64,251', img: 'clashroyale.jpg?v=1', id: 'Tag de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      arenabreakout: { n: 'Arena Breakout', acc: '#c7a86c', rgb: '199,168,108', img: 'arena%20breakout.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      arenabreakoutinfinite: { n: 'Arena Breakout Infinite', acc: '#29c8c0', rgb: '41,200,192', img: 'Arena%20Breakout%20Infinite.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      pubgmobile: { n: 'PUBG Mobile', acc: '#f5a623', rgb: '245,166,35', img: 'pubg.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/, valida: true },
+      honorofkings: { n: 'Honor of Kings', acc: '#d9a441', rgb: '217,164,65', img: 'Honor%20of%20Kings.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      monsterhunteroutlanders: { n: 'Monster Hunter Outlanders', acc: '#83c9a8', rgb: '131,201,168', img: 'Monster%20Hunter%20Outlanders.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      farlight: { n: 'Farlight 84', acc: '#f07857', rgb: '240,120,87', img: 'Farlight%20.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      marvelrivals: { n: 'Marvel Rivals', acc: '#ef4455', rgb: '239,68,85', img: 'Marvel%20Rivals.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ },
+      lordsmobile: { n: 'Lords Mobile', acc: '#bd9c58', rgb: '189,156,88', img: 'Lords%20Mobile.jpg', id: 'ID de jugador', rx: /^[A-Za-z0-9._-]{3,40}$/ }
+    };
+    var juego = new URLSearchParams(location.search).get('juego');
+    var cfg = null, paquetes = [], sel = null, intento = null, reloj = null, sondeo = null;
+
+    function bs(t) { var s = String(t).replace(/[^\d.,-]/g, ''); if (!s) return 0; var c = s.lastIndexOf(','), p = s.lastIndexOf('.'); if (c > p) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0; return parseFloat(s.replace(/,/g, '')) || 0; }
+    function fmtU(m) { var s = Number(m).toFixed(6).replace(/0+$/, ''); if (s.endsWith('.')) s += '00'; if ((s.split('.')[1] || '').length < 2) s = Number(m).toFixed(2); return s; }
+    function msg(t, c) { var m = $('tMsg'); m.textContent = t; m.className = 'msg' + (c ? ' ' + c : ''); }
+
+    // Catálogo: todos los juegos, todos en USDT.
+    $('gridCatalogo').innerHTML = Object.keys(J).map(function (k) {
+      return '<a href="?juego=' + k + '" class="card card--' + k + '"><span class="badge">USDT</span><div class="img-container"><img src="' + J[k].img + '" alt="' + J[k].n + '" loading="lazy" onerror="this.remove()"></div><h3>' + J[k].n + '</h3></a>';
+    }).join('');
+
+    if (!juego || !J[juego]) { $('catalogo').hidden = false; $('tienda').hidden = true; return; }
+    $('catalogo').hidden = true; $('tienda').hidden = false;
+    var t = J[juego];
+    document.documentElement.style.setProperty('--acc', t.acc);
+    document.documentElement.style.setProperty('--acc2', t.acc);
+    document.documentElement.style.setProperty('--acc-rgb', t.rgb);
+    $('tLogo').src = t.img; $('tTitulo').textContent = t.n;
+    $('tZonaWrap').hidden = !t.zona;
+    $('tId').placeholder = t.id || 'ID';
+    $('entrar').href = '/perfil.html?volver=' + encodeURIComponent('/usdt.html?juego=' + juego) + '&entrar=1';
+    if (t.sinId) { $('pasoId').hidden = true; }
+    else if (!t.valida) { $('tConfirmWrap').hidden = false; $('tVerificar').textContent = 'Confirmar ID'; }
+
+    function sesion() { return window.Sesion && window.Sesion.hay(); }
+    function arranque() {
+      if (!sesion()) { $('login').hidden = false; $('flujo').hidden = true; return; }
+      $('login').hidden = true; $('flujo').hidden = false;
+      if (t.sinId) $('pasoPaq').hidden = false;
+      cargar();
+    }
+    if (window.Sesion) arranque(); else window.addEventListener('load', arranque);
+
+    async function cargar() {
+      msg('Cargando paquetes…');
+      try {
+        var r = await fetch('/api/juego?juego=' + juego + '&accion=precios'); var d = await r.json();
+        var c = await fetch('/api/juego?accion=binance_config'); cfg = await c.json();
+        if (!cfg.activo || !cfg.factor) { msg('Binance no está configurado todavía. Vuelve pronto.', 'err'); return; }
+        var lista = [];
+        if (juego === 'roblox' || juego === 'giftcards') {
+          var pr = d.precios || {}, st = d.stock || {};
+          lista = Object.keys(pr).filter(function (n) { return st[n] !== 'agotado'; }).map(function (n) { return { n: n, bs: bs(pr[n]) }; });
+        } else {
+          lista = (d.catalogo || []).filter(function (p) { return !p.agotado && p.en_stock !== false && p.stock !== 'agotado'; })
+            .map(function (p) { return { n: String(p.diamantes || p.paquete || p.producto || ''), bs: bs(p.precio) }; });
+        }
+        paquetes = lista.filter(function (p) { return p.n && p.bs > 0; }).map(function (p) { return { n: p.n, usdt: p.bs * cfg.factor }; });
+        pintar(); msg('');
+      } catch (e) { msg('No se pudieron cargar los paquetes.', 'err'); }
+    }
+    function pintar() {
+      var g = $('tGrid'); g.innerHTML = '';
+      paquetes.forEach(function (p) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'paq';
+        b.innerHTML = '<strong>' + p.n + '</strong><span class="u">' + p.usdt.toFixed(2) + ' USDT</span>';
+        b.addEventListener('click', function () { sel = p; [].forEach.call(g.children, function (x) { x.classList.remove('sel'); }); b.classList.add('sel'); $('tGenerar').disabled = false; });
+        g.append(b);
+      });
+      if (!paquetes.length) g.innerHTML = '<p class="msg">No hay paquetes con stock ahora.</p>';
+    }
+
+    $('tVerificar').addEventListener('click', async function () {
+      var id = $('tId').value.trim(), zona = $('tZona').value.trim();
+      if (!t.rx.test(id)) { msg('Escribe un ' + (t.id || 'ID') + ' válido.', 'err'); return; }
+      if (t.zona && !/^\d{1,6}$/.test(zona)) { msg('Escribe la Zona ID.', 'err'); return; }
+      if (!t.valida) {
+        if (!$('tConfirm').checked) { msg('Marca la casilla confirmando que el ID está bien escrito.', 'err'); return; }
+        $('pasoId').hidden = true; $('pasoPaq').hidden = false; msg('ID confirmado. Elige tu paquete.', 'ok'); return;
+      }
+      $('tVerificar').disabled = true; msg('Verificando…');
+      try {
+        var r = await fetch('/api/juego?juego=' + juego + '&accion=verificar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, zona: zona }) });
+        var d = await r.json();
+        if (d.verificado && d.valid) { $('pasoId').hidden = true; $('pasoPaq').hidden = false; msg('✓ ID confirmado' + (d.player_name ? ': ' + d.player_name : ''), 'ok'); }
+        else if (d.verificado && !d.valid) msg(d.message || 'Ese ID no existe. Revísalo.', 'err');
+        else msg('No se pudo verificar ahora. Intenta de nuevo.', 'err');
+      } catch (e) { msg('Sin conexión.', 'err'); }
+      finally { $('tVerificar').disabled = false; }
+    });
+
+    $('tGenerar').addEventListener('click', async function () {
+      if (!sel) return;
+      var id = $('tId').value.trim(), zona = $('tZona').value.trim();
+      if (!t.sinId && !t.rx.test(id)) { msg('Verifica tu ID primero (paso 1).', 'err'); return; }
+      $('tGenerar').disabled = true; msg('Reservando tu monto único…');
+      try {
+        var tok = await window.Sesion.token();
+        var r = await fetch('/api/recargar?accion=binance_crear', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ juego: juego, paquete: sel.n, id: id, zona: zona }) });
+        var d = await r.json();
+        if (d.status !== 'success') { msg(d.message || 'No se pudo generar.', 'err'); $('tGenerar').disabled = false; return; }
+        intento = d;
+        $('tCifra').textContent = fmtU(d.monto) + ' USDT';
+        $('tPay').textContent = d.payId;
+        $('pasoPaq').hidden = true; $('pasoPago').hidden = false;
+        msg('Envía EXACTAMENTE ese monto a ese Pay ID. Se confirma solo al llegar.');
+        clearInterval(reloj);
+        reloj = setInterval(function () {
+          var ms = Date.parse(d.vence) - Date.now();
+          if (ms <= 0) { $('tReloj').textContent = 'Vencido'; clearInterval(reloj); return; }
+          var s = Math.floor(ms / 1000);
+          $('tReloj').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        }, 1000);
+      } catch (e) { msg('Sin conexión.', 'err'); $('tGenerar').disabled = false; }
+    });
+    $('tCopiar').addEventListener('click', function () { if (intento) navigator.clipboard.writeText(fmtU(intento.monto)).catch(function () {}); });
+    function revisar() {
+      if (!intento) return;
+      fetch('/api/recargar?accion=binance_estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idPedido: intento.idPedido }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.estado && d.estado !== 'pendiente') { clearInterval(reloj); clearInterval(sondeo); msg((d.resultado && d.resultado.message) || ('Estado: ' + d.estado), d.estado === 'en_proceso' || d.estado === 'completada' ? 'ok' : 'err'); $('tYa').disabled = true; }
+        }).catch(function () {});
+    }
+    $('tYa').addEventListener('click', function () {
+      if (!intento) return;
+      $('tYa').disabled = true; msg('Buscando tu pago…');
+      fetch('/api/recargar?accion=binance_ya_pague', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idPedido: intento.idPedido }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.estado && d.estado !== 'pendiente') { clearInterval(reloj); msg(d.message || d.estado, 'ok'); return; }
+          msg('Aún no llega. Revisamos cada 20 s durante 10 minutos.');
+          clearInterval(sondeo); var v = 0; sondeo = setInterval(function () { v++; revisar(); if (v >= 30) clearInterval(sondeo); }, 20000);
+        }).catch(function () { msg('Sin conexión.', 'err'); })
+        .finally(function () { $('tYa').disabled = false; });
+    });
+    $('tOtro').addEventListener('click', function () { clearInterval(reloj); clearInterval(sondeo); intento = null; sel = null; $('pasoPago').hidden = true; $('pasoPaq').hidden = false; $('tGenerar').disabled = true; msg(''); });
+  })();
+  </script>
 </body>
 </html>
