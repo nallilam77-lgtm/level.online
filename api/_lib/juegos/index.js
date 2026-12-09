@@ -20,6 +20,7 @@ const JUEGOS = {
   marvelrivals: () => import('./centralone-nuevos.js'),
   lordsmobile: () => import('./centralone-nuevos.js'),
   robloxid: () => import('./centralone-nuevos.js'),
+  tiktok: () => import('./centralone-nuevos.js'),
   // Recargas manuales: los tres comparten módulo y hoja (apps-script/manuales.gs)
   fcmobile: () => import('./manuales.js'),
   codmobile: () => import('./manuales.js'),

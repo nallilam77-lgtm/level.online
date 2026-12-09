@@ -9,7 +9,7 @@ import { validarJugador } from '../validador.js';
 import { crearAccionDescuento, aplicarDescuentoARecarga, registrarUsoDescuento } from '../descuentos.js';
 import { premioParaRecarga, anotarRecarga, crearAccionFidelidad, conDestacados } from '../fidelidad.js';
 import { catalogo, datosParaPedido, crearPedidoCentralOne, esperarCodigo, llaveJuegosNuevos } from '../centralone.js';
-import { supabaseActivo, leerDonde } from '../supabase.js';
+import { supabaseActivo, leerDonde, actualizar } from '../supabase.js';
 import { motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 import { formatearVES, limpiarMontoVES } from '../recarga-comun.js';
 import { pedidoDeEntrega, notaParaHistorial } from '../historial.js';
@@ -64,6 +64,12 @@ const CONFIG = {
   // Roblox por ID: Robux directos al usuario (requires_target). Sin filtro de imagen: se publican
   // todos los productos directos de la familia Roblox. El usuario no se puede validar: se confirma.
   robloxid: { nombre: 'Roblox por ID', codigo: 'rbxid', familia: /roblox/i },
+  // TikTok: solo códigos de región Indonesia (ID). El cliente debe aceptar la advertencia de VPN
+  // (modal obligatorio en la página); el servidor exige termsAccepted y lo guarda en la orden.
+  tiktok: {
+    nombre: 'TikTok', codigo: 'tt', familia: /tiktok/i, region: /^(ID|indonesia)$/i,
+    carpeta: 'tik tok', imagen: () => 'tarjeta.png',
+  },
 };
 
 const TIEMPO_PEDIDO_MS = 30_000;
@@ -260,12 +266,18 @@ function idempotencia(juego, idPedido, codigoDigital) {
 async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto, datos, referencias, precio,
   desc, telefono, inicio, idCuenta, liberar, registrarPedido }) {
   const apiKey = llave();
+  // Respaldo anti-reclamos: la aceptación de la advertencia queda como booleano en la orden.
+  const marcarTerms = async () => {
+    if (req.body?.termsAccepted !== true) return;
+    await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idPedido)}`, { terms_accepted: true }).catch((e) =>
+      console.error(`⚠️ ${configDe(juego).nombre}: no se pudo guardar terms_accepted del pedido ${idPedido}: ${e.message}`));
+  };
   const codigoDigital = producto.requires_target !== true;
   const pedidoIdempotente = idempotencia(juego, idPedido, codigoDigital);
   const pendiente = async (mensaje) => {
     await marcarPagosUsados();
     notaParaHistorial(`${mensaje}${telefono ? ` · WhatsApp ${telefono}` : ''}`);
-    registrarPedido?.();
+    registrarPedido?.(); await marcarTerms();
     return res.status(202).json({
       status: 'success', entrega: 'en_camino', pendiente: true,
       message: codigoDigital
@@ -335,12 +347,12 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
     }
     if (!resultado.codigo) return pendiente(`Código pendiente; buscar el pedido ${orden.orden.referencia} y enviarlo por el historial si no llega`);
     await cerrarPagoExitoso();
-    registrarPedido?.();
+    registrarPedido?.(); await marcarTerms();
     await anotarDescuento();
     return res.status(200).json({ status: 'success', code: resultado.codigo, message: '¡Tu código de canje está listo!' });
   }
   await cerrarPagoExitoso();
-  registrarPedido?.();
+  registrarPedido?.(); await marcarTerms();
   await anotarDescuento();
   const enCamino = !/^(completed|delivered)$/i.test(String(orden.orden.status || ''));
   return res.status(200).json({
@@ -354,6 +366,10 @@ async function recargar(req, res) {
   const c = configDe(juego);
   if (!c) return res.status(400).json({ status: 'error', message: 'Juego no válido.' });
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido.' });
+  // TikTok Indonesia: sin la aceptación explícita de la advertencia (VPN + no reembolsos) no se compra.
+  if (juego === 'tiktok' && req.body?.termsAccepted !== true) {
+    return res.status(400).json({ status: 'error', message: 'Debes aceptar la advertencia de región Indonesia (VPN) y de no reembolsos antes de comprar.' });
+  }
   const inicio = Date.now();
   if (req.body?.tokenComplemento !== undefined) return completar(req, res, juego, inicio);
   if (!supabaseActivo() || !llave()) return res.status(503).json({ status: 'error', message: 'Las recargas no están disponibles en este momento.' });

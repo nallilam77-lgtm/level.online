@@ -11,6 +11,7 @@
     marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', logo: '/img/juegos/marvelrivals.png', validaId: false },
     lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', logo: '/img/juegos/lordsmobile.png', validaId: false },
     robloxid: { nombre: 'Roblox por ID', zona: 'ROBLOX POR ID', logo: '/img/juegos/emblema-roblox.webp?v=1', validaId: false, usaUsuario: true },
+    tiktok: { nombre: 'TikTok', zona: 'TIKTOK MONEDAS', logo: '/tik_tok.png', validaId: false, advertencia: true },
   };
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];
@@ -43,6 +44,7 @@
   let complementoPendiente = '';
   let validacion = null;
   let idConfirmado = false;
+  let termsAceptado = false;
 
   const nombre = $('nombreJuego');
   const titulo = $('tituloJuego');
@@ -242,7 +244,37 @@
     elegido(item);
   }
 
+  // Modal obligatorio "Antes de continuar" (TikTok Indonesia): sin aceptar no se muestran los datos
+  // de pago ni se crea la orden. El flag termsAccepted viaja al servidor y queda en la orden.
+  function abrirAdvertencia() {
+    const modal = $('advModal');
+    if (!modal) { termsAceptado = true; aplicarElegido(seleccionado); return; }
+    $('advPaquete').textContent = nombreVisible(seleccionado?.producto || '');
+    $('advCheck').checked = false;
+    $('advContinuar').disabled = true;
+    modal.hidden = false;
+    document.body.classList.add('modal-abierto');
+    $('advCheck').focus({ preventScroll: true });
+  }
+  function cerrarAdvertencia() {
+    const modal = $('advModal');
+    if (modal) modal.hidden = true;
+    document.body.classList.remove('modal-abierto');
+  }
   function elegido(item) {
+    seleccionado = item;
+    $('resumenPaquete').textContent = nombreVisible(item.producto);
+    $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
+    $('montoPagar').textContent = moneda(parsearPrecio(item.precio));
+    if (config.advertencia && !termsAceptado) {
+      $('seccionPago').hidden = true;
+      abrirAdvertencia();
+      return;
+    }
+    aplicarElegido(item);
+  }
+
+  function aplicarElegido(item) {
     seleccionado = item;
     $('resumenPaquete').textContent = nombreVisible(item.producto);
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
@@ -392,6 +424,7 @@
 
   async function comprar(extra = {}) {
     if (cargando || compraTerminada || !seleccionado) return;
+    if (config.advertencia && !termsAceptado) { abrirAdvertencia(); return; }
     if (!seleccionado.requiereId || !config.validaId) {
       if (!await comprobarId()) return;
     } else if (!validacion?.verificado || !validacion.valid) {
@@ -417,6 +450,7 @@
         referencia,
         telefono: $('telefono').value.trim(),
         ...(!config.validaId && seleccionado.requiereId && { confirmoIdNoVerificado: aceptoId.checked }),
+        ...(config.advertencia && { termsAccepted: termsAceptado }),
         ...(urlImagen && { urlImagen }),
         ...(descuento?.codigo() && { codigoDescuento: descuento.codigo() }),
         ...(window.Fidelidad?.firma() && { premioFidelidad: window.Fidelidad.firma() }),
@@ -522,6 +556,23 @@
     $('seccionPago').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'start' });
     $('referencia').focus({ preventScroll: true });
   });
+  if (config.advertencia) {
+    $('advCheck')?.addEventListener('change', () => { $('advContinuar').disabled = !$('advCheck').checked; });
+    $('advCancelar')?.addEventListener('click', () => {
+      cerrarAdvertencia();
+      $('seccionPago').hidden = true;
+      mostrar('Compra cancelada. Acepta la advertencia para continuar.', 'warning');
+    });
+    $('advContinuar')?.addEventListener('click', () => {
+      if (!$('advCheck').checked) return;
+      termsAceptado = true;
+      cerrarAdvertencia();
+      aplicarElegido(seleccionado);
+    });
+    $('advModal')?.addEventListener('click', (e) => {
+      if (e.target === $('advModal')) { cerrarAdvertencia(); $('seccionPago').hidden = true; }
+    });
+  }
   file.addEventListener('change', () => {
     const archivo = file.files?.[0];
     if (!archivo) {

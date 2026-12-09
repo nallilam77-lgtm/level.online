@@ -29,6 +29,7 @@ const LLAVES = {
   mobilelegends: () => process.env.mlbb_nuevo || process.env.blood_nuevo,
   roblox: () => process.env.roblox_nuevo,
   robloxid: () => process.env.roblox_nuevo,
+  tiktok: llaveJuegosNuevos,
   giftcards: () => process.env.roblox_nuevo,
   arenabreakout: llaveJuegosNuevos,
   arenabreakoutinfinite: llaveJuegosNuevos,
@@ -52,6 +53,9 @@ const DEL_JUEGO = {
   // Roblox por ID: solo los productos directos al usuario (requires_target). Los códigos gift card
   // siguen en la tienda roblox de siempre.
   robloxid: (p) => sinAcentos(p.product_family_name).includes('roblox') && p.requires_target === true,
+  // TikTok: solo códigos de región Indonesia (ID); el resto de regiones no se vende.
+  tiktok: (p) => sinAcentos(p.product_family_name).includes('tiktok')
+    && /^(ID|indonesia)$/i.test(String(p.region || p.market || '').trim()),
   // Gift Cards: todas las tarjetas de regalo de EE. UU. y GLOBAL (sin destino: requires_target false).
   // Las de juegos (Roblox, Free Fire...) se excluyen: se venden en su propia tienda. El administrador elige cuáles vender.
   giftcards: (p) => !p.requires_target
@@ -97,6 +101,10 @@ export async function actualizarCatalogo(juego) {
   // Roblox por ID: los paquetes se crean solos desde el catálogo (precio = costo × (1 + 5%)).
   if (juego === 'robloxid') {
     await rpc('robloxid_autopaquetes', {}).catch((e) => console.error('⚠️ robloxid: no se pudieron autocrear paquetes:', e.message));
+  }
+  // TikTok Indonesia: igual, paquetes automáticos desde el catálogo (solo región ID).
+  if (juego === 'tiktok') {
+    await rpc('tiktok_autopaquetes', {}).catch((e) => console.error('⚠️ tiktok: no se pudieron autocrear paquetes:', e.message));
   }
   // Lo que antes era de este juego y ya no entra (no está en Central One o es de otra región): sin stock y
   // sin juego, así sale de la lista "sin vender" del panel. No se borra: un paquete puede seguir unido a él.

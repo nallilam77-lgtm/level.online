@@ -41,6 +41,7 @@
 .card--bloodstrike { --card-accent: #ff0000; --card-accent-rgb: 255, 0, 0; }
 .card--roblox { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
 .card--robloxid { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
+.card--tiktok { --card-accent: #fe2c55; --card-accent-rgb: 254, 44, 85; }
 .card--mobilelegends { --card-accent: #f5b800; --card-accent-rgb: 245, 184, 0; }
 .card--fcmobile { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
 .card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
