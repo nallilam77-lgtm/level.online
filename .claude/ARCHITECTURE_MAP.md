@@ -200,3 +200,12 @@ Detalle de cada variable: `.env.example`.
   - mobilelegends.gs: finalizados G (hoja de Free Fire) · errores J · por_completar Q · pedidos O.
   - roblox.gs: Exitosas K · por_completar P · pedidos_api O (los datos internos siguen en N: `COLUMNA_DATOS_INTERNOS_API`).
 - Los avisos posteriores de Central One (fallo tras aceptar el pedido) copian el WhatsApp de "fazer_card"/"pedidos" a "errores".
+
+
+## Binance USDT y eventos (desde 2026-12-09)
+
+- **Checkout USDT por juego**: `public/usdt.html?juego=<clave>` (tema/color/logo de cada juego: freefire, bloodstrike, mobilelegends). Flujo: sesi?n ? verificar ID ? elegir paquete (solo disponibles/con stock) ? generar monto ?nico ? pagar ? "Ya pagu?". El bot?n de las tiendas (`pago-manual.js`) y el del inicio (`.catalogo-usdt`) llevan ah?. `public/binance.html` queda como checkout gen?rico equivalente.
+- **Monto ?nico con micro-c?ntimos**: Binance Pay muestra hasta 6 decimales. `binance_reservar` toma base=round(precio,2) y prueba base+k/1e6 (k=1..9999) hasta un monto libre entre pendientes ? dos ?rdenes del mismo precio nunca comparten monto (1.54 ? 1.540001, 1.540002?). `pagos.monto` y `binance_intentos.monto_usdt` son numeric(14,6). `pagos.js` parsea USDT con 6 decimales (`montoUSDT`), VES con 2. El match es exacto (sin margen); la referencia sale de `fecha` (d?gitos UTC) y la moneda se detecta por el "USDT" del monto.
+- **Ganancia USDT**: `configuracion.ganancia_usdt` (por defecto 4). Precio USDT = costo_usd ? cantidad ? (1+ganancia/100); el factor Bs?USDT que ve la tienda = (1+ganUsdt)/(tasaUsd?(1+ganBs)). Se edita en Panel ? Ajustes ? Binance (Pay ID + tasa + ganancia). Sin Pay ID/tasa el m?todo queda oculto (`binance_config.activo=false`).
+- **Eventos**: `public/eventos.html` (detalle + formulario) y banner en el inicio (`#eventoBanner`) que lleva ah?. CRUD en Panel ? Eventos (`eventos_admin_guardar`, imagen al bucket p?blico "eventos"). **Participar requiere cuenta**: `sorteo_participar(p_enlace,p_contacto,p_usuario)` rechaza sin sesi?n (401 + `login:true`); `sorteo_videos.usuario` liga la participaci?n a la cuenta. Panel ? Sorteo lista y marca ganadores.
+- SQL: `supabase/binance_usdt.sql`, `supabase/binance_ganancia.sql`, `supabase/usdt_micro_sorteo.sql`, `supabase/eventos.sql`, `supabase/sorteo_videos.sql`.
