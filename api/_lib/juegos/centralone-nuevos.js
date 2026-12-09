@@ -12,7 +12,7 @@ import { catalogo, datosParaPedido, crearPedidoCentralOne, esperarCodigo, llaveJ
 import { supabaseActivo, leerDonde, actualizar } from '../supabase.js';
 import { motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 import { formatearVES, limpiarMontoVES } from '../recarga-comun.js';
-import { pedidoDeEntrega, notaParaHistorial } from '../historial.js';
+import { pedidoDeEntrega, notaParaHistorial, usuarioDelPedido } from '../historial.js';
 
 const CONFIG = {
   arenabreakout: {
@@ -391,6 +391,10 @@ async function recargar(req, res) {
     await motorPagos();
     const pre = await prepararProducto(juego, paquete, id);
     if (pre.error) return res.status(400).json({ status: 'error', message: pre.error });
+    // Los códigos digitales exigen sesión: quedan guardados en el perfil del cliente por si los pierde.
+    if (pre.producto.requires_target !== true && !(await usuarioDelPedido(req))) {
+      return res.status(401).json({ status: 'error', login: true, message: 'Entra con tu cuenta para comprar códigos: se guardan en tu perfil por si los pierdes.' });
+    }
     if (pre.producto.requires_target === true && !c.validaId && req.body?.confirmoIdNoVerificado !== true) {
       return res.status(400).json({ status: 'error', message: 'Confirma que revisaste el ID: no podemos comprobarlo para este juego.' });
     }

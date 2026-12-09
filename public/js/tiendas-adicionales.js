@@ -276,6 +276,8 @@
 
   function aplicarElegido(item) {
     seleccionado = item;
+    const av = $('avisoSesionCodigo');
+    if (av) av.hidden = true;
     $('resumenPaquete').textContent = nombreVisible(item.producto);
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
     $('montoPagar').textContent = moneda(parsearPrecio(item.precio));
@@ -422,9 +424,27 @@
     }
   }
 
+  // Los códigos digitales se guardan en el perfil: sin sesión no se puede comprar el paquete.
+  function mostrarLoginCodigo() {
+    $('seccionPago').hidden = true;
+    let caja = $('avisoSesionCodigo');
+    if (!caja) {
+      caja = document.createElement('section');
+      caja.id = 'avisoSesionCodigo';
+      caja.className = 'checkout';
+      caja.innerHTML = '<div class="checkout-card"><p class="warn">Este paquete se entrega como <strong>código digital</strong> y se guarda en tu perfil por si lo pierdes. Entra con tu cuenta para comprarlo.</p><a class="btn-primary" style="display:block;text-align:center;text-decoration:none" href="/perfil.html?volver=' + encodeURIComponent(location.pathname + location.search) + '&entrar=1">ENTRAR CON MI CUENTA</a></div>';
+      const pago = $('seccionPago');
+      pago.parentNode.insertBefore(caja, pago);
+    }
+    caja.hidden = false;
+    mostrar('Entra con tu cuenta para comprar códigos: se guardan en tu perfil.', 'warning');
+    caja.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+  }
+
   async function comprar(extra = {}) {
     if (cargando || compraTerminada || !seleccionado) return;
     if (config.advertencia && !termsAceptado) { abrirAdvertencia(); return; }
+    if (seleccionado.entregaCodigo && !(window.Sesion && window.Sesion.hay())) { mostrarLoginCodigo(); return; }
     if (!seleccionado.requiereId || !config.validaId) {
       if (!await comprobarId()) return;
     } else if (!validacion?.verificado || !validacion.valid) {

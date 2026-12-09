@@ -1529,6 +1529,12 @@
       const datosComplemento = complemento && complemento.token ? complemento : null;
       const btnConfirmar = document.getElementById('btnConfirmar');
       if (isProcessing) return; 
+      // Los códigos se guardan en el perfil: sin sesión no se compra (el servidor también lo exige).
+      if (!datosComplemento && !(window.Sesion && window.Sesion.hay())) {
+        mostrarBurbuja('Este paquete se entrega como código y se guarda en tu perfil. Entra con tu cuenta para comprarlo.', 'var(--danger)');
+        setTimeout(() => { location.href = '/perfil.html?volver=' + encodeURIComponent(location.pathname) + '&entrar=1'; }, 1800);
+        return;
+      }
 
       let tiempoBloqueo = parseInt(localStorage.getItem('tiempo_bloqueo_roblox') || '0');
       if (Date.now() < tiempoBloqueo) {
@@ -1585,6 +1591,13 @@
           
           let resultado = await respuestaServidor.json();
           
+          if (resultado.login) {
+            document.getElementById('pantallaProcesando').style.display = 'none';
+            mostrarBurbuja(resultado.message || 'Entra con tu cuenta para comprar códigos: se guardan en tu perfil.', 'var(--danger)');
+            isProcessing = false; btnConfirmar.disabled = false; btnConfirmar.textContent = '¡SÍ, ENVIAR!';
+            setTimeout(() => { location.href = '/perfil.html?volver=' + encodeURIComponent(location.pathname) + '&entrar=1'; }, 1800);
+            return;
+          }
           if (resultado.status !== "success") {
              if(resultado.message && resultado.message.toLowerCase().includes("fallo técnico")) {
                 document.getElementById('pantallaProcesando').style.display = 'none';

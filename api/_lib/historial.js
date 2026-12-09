@@ -36,6 +36,13 @@ export function tokenDe(req) {
   return m ? m[1] : '';
 }
 
+// UUID de la cuenta con sesión (o el forzado por el panel/admin). null sin sesión.
+// Los productos que se entregan como CÓDIGO exigen sesión: el código queda guardado en el perfil.
+export async function usuarioDelPedido(req) {
+  if (req.usuarioForzado !== undefined) return req.usuarioForzado;
+  return usuarioDelToken(tokenDe(req));
+}
+
 /**
  * Promesa con el UUID del cliente con sesión de ESTA recarga (o null sin sesión). La usa el premio de
  * cliente fiel (_lib/fidelidad.js), que se cuenta por cuenta de Level Up, no por ID del juego.

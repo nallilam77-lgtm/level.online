@@ -34,6 +34,10 @@ $$;
 revoke execute on function public.tiktok_autopaquetes() from public, anon, authenticated;
 grant execute on function public.tiktok_autopaquetes() to service_role;
 
+-- Nombres visibles por equivalencia en monedas (el producto de Central One sigue siendo el IDR).
+update public.precios set paquete = '80 Monedas de TikTok', actualizado = now() where juego = 'tiktok' and paquete = '20000 IDR';
+update public.precios set paquete = '210 Monedas de TikTok', actualizado = now() where juego = 'tiktok' and paquete = '50000 IDR';
+
 -- El panel puede editar paquetes de tiktok (cantidad 1, como los demás de Central One).
 create or replace function public.admin_precio_guardar(p_id bigint, p_juego text, p_paquete text, p_producto text,
   p_cantidad integer default 1, p_precio_manual numeric default null, p_activo boolean default true, p_orden integer default null)
