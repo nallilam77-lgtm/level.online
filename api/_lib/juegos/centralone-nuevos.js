@@ -61,6 +61,9 @@ const CONFIG = {
       : /pase semanal/i.test(n) ? 'pasesemanal.png'
         : /pase mensual/i.test(n) ? 'pasemensual.png' : '',
   },
+  // Roblox por ID: Robux directos al usuario (requires_target). Sin filtro de imagen: se publican
+  // todos los productos directos de la familia Roblox. El usuario no se puede validar: se confirma.
+  robloxid: { nombre: 'Roblox por ID', codigo: 'rbxid', familia: /roblox/i },
 };
 
 const TIEMPO_PEDIDO_MS = 30_000;

@@ -10,6 +10,7 @@
     farlight: { nombre: 'Farlight 84', zona: 'FARLIGHT 84', logo: '/img/juegos/farlight.png', validaId: false },
     marvelrivals: { nombre: 'Marvel Rivals', zona: 'MARVEL RIVALS', logo: '/img/juegos/marvelrivals.png', validaId: false },
     lordsmobile: { nombre: 'Lords Mobile', zona: 'LORDS MOBILE', logo: '/img/juegos/lordsmobile.png', validaId: false },
+    robloxid: { nombre: 'Roblox por ID', zona: 'ROBLOX POR ID', logo: '/img/juegos/emblema-roblox.webp?v=1', validaId: false },
   };
   const juego = document.body.dataset.juego;
   const config = CONFIG[juego];
@@ -55,7 +56,9 @@
     ? 'Recargas directas a tu cuenta y códigos de canje disponibles.'
     : juego === 'pubgmobile'
       ? 'UC, WOW Coins y pases para tu cuenta.'
-      : 'Elige tu paquete y recibe la recarga en tu cuenta.';
+      : juego === 'robloxid'
+        ? 'Robux directos a tu cuenta por usuario: no es un código de canje.'
+        : 'Elige tu paquete y recibe la recarga en tu cuenta.';
   arte.style.backgroundImage = 'radial-gradient(ellipse at center, rgba(var(--game-rgb), 0.1), transparent 75%)';
   logo.src = config.logo;
   logo.alt = `${config.nombre} — Level Up`;

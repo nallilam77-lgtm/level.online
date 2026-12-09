@@ -28,6 +28,7 @@ const LLAVES = {
   bloodstrike: () => process.env.blood_nuevo,
   mobilelegends: () => process.env.mlbb_nuevo || process.env.blood_nuevo,
   roblox: () => process.env.roblox_nuevo,
+  robloxid: () => process.env.roblox_nuevo,
   giftcards: () => process.env.roblox_nuevo,
   arenabreakout: llaveJuegosNuevos,
   arenabreakoutinfinite: llaveJuegosNuevos,
@@ -48,6 +49,9 @@ const DEL_JUEGO = {
   // Solo la familia normal (igual que esFamiliaNormalML de apps-script/mobilelegends.gs)
   mobilelegends: (p) => sinAcentos(p.product_family_name).replace(/bangbang$/, '') === 'mobilelegends',
   roblox: (p) => sinAcentos(p.product_family_name).includes('roblox'),
+  // Roblox por ID: solo los productos directos al usuario (requires_target). Los códigos gift card
+  // siguen en la tienda roblox de siempre.
+  robloxid: (p) => sinAcentos(p.product_family_name).includes('roblox') && p.requires_target === true,
   // Gift Cards: todas las tarjetas de regalo de EE. UU. y GLOBAL (sin destino: requires_target false).
   // Las de juegos (Roblox, Free Fire...) se excluyen: se venden en su propia tienda. El administrador elige cuáles vender.
   giftcards: (p) => !p.requires_target
@@ -90,6 +94,10 @@ export async function actualizarCatalogo(juego) {
     };
   });
   if (filas.length) await guardar('centralone_catalogo', filas, 'producto');
+  // Roblox por ID: los paquetes se crean solos desde el catálogo (precio = costo × (1 + 5%)).
+  if (juego === 'robloxid') {
+    await rpc('robloxid_autopaquetes', {}).catch((e) => console.error('⚠️ robloxid: no se pudieron autocrear paquetes:', e.message));
+  }
   // Lo que antes era de este juego y ya no entra (no está en Central One o es de otra región): sin stock y
   // sin juego, así sale de la lista "sin vender" del panel. No se borra: un paquete puede seguir unido a él.
   const ids = filas.map((f) => f.producto);
