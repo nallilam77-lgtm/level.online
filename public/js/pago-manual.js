@@ -77,6 +77,8 @@
   function insertarAtajos() {
     const hero = document.querySelector('.juego-hero, .ml-hero');
     if (!hero || document.querySelector('.tienda-ayuda-atajos')) return;
+    // TikTok: en vez de los atajos de pedido/soporte, la página muestra cómo canjear el código.
+    if (RUTA === 'tiktok.html') return;
 
     const nav = crear('nav', 'tienda-ayuda-atajos');
     nav.setAttribute('aria-label', 'Seguimiento y soporte');
