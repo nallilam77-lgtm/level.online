@@ -31,7 +31,7 @@ export default async function handler(req, res) {
     if (rf && rf.ok) {
       const df = await rf.json().catch(() => null);
       const it = Array.isArray(df?.orders) ? df.orders : [];
-      orden = it.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
+      orden = it.find((o) => String(o?.idempotency_key || '').includes(idPedido) || String(o?.reseller_note || '').includes(idPedido)) || null;
       if (orden) break;
     }
   }
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
     const items = Array.isArray(d?.orders) ? d.orders : [];
     vistos += items.length;
     if (pagina === 0) claves = { raiz: Object.keys(d || {}), orden: Object.keys(items[0] || {}), muestras: items.slice(0, 3).map((o) => String(o?.idempotency_key || '')) };
-    orden = items.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
+    orden = items.find((o) => String(o?.idempotency_key || '').includes(idPedido) || String(o?.reseller_note || '').includes(idPedido)) || null;
     cursor = String(d?.next_cursor || d?.cursor || d?.meta?.next_cursor || d?.pagination?.next_cursor || '');
     if (!cursor || !items.length) break;
   }
