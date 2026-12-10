@@ -311,3 +311,7 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 - Cloudflare puede servir HTML viejo de public/usdt.html tras un despliegue; para probar en vivo anadir un query unico (&cb=timestamp) o recargar sin cache. Los JS ya usan ?v=N.
 
 - Cloudflare guarda el 404 de imagenes que se pidieron ANTES de existir/commitearse (paso con tik_tok.png y img/productos/tik tok/tarjeta.png). Al agregar assets nuevos, usar ?v=1 en el src (logo CONFIG y imagen de catalogoPublico) para romper el 404 cacheado; si no, naturalWidth=0 aunque el archivo ya exista.
+
+- ReferenceError 'pedidoId is not defined' en centralone-nuevos (nota de Central One) rompia TODAS las tiendas de ese modulo tras tomar el pago: el catch mostraba "pago protegido" y dejaba el pago en_proceso. Usar idPedido. Ademas el catch protegia con la referencia de 5 digitos (no coincide con pagos.referencia): usar pago.referencia completa (pedidoIncierto.referenciaCompleta).
+- recargas tiene check recargas_juego_check: al agregar juegos (robloxid, tiktok) hay que ampliarlo o el insert del historial falla 23514 y la recarga cae al catch. Igual que precios_juego_check.
+- Para probar flujos de compra sin gastar dinero real: insertar pagos sinteticos (referencia 999000%, monto 1) y probar el camino de pago insuficiente; limpiar pagos/pagos_por_completar(referencias)/recargas despues. NUNCA probar productos de CODIGO con monto suficiente: compraria de verdad en Central One.

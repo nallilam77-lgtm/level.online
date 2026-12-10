@@ -433,6 +433,7 @@ async function recargar(req, res) {
         ...(pago.motivo === 'por_aprobar' && { solicitudPago: pago.solicitudPago }),
       });
     }
+    pedidoIncierto.referenciaCompleta = pago.referencia;
     if (pago.monto < fiel.precio - margenActual()) {
       anotarRecarga({ juego, cuenta, paquete, idPedido, premio: fiel.porcentaje, precioLista, precio: fiel.precio });
       const guardado = await guardarPorCompletar({
@@ -467,8 +468,24 @@ async function recargar(req, res) {
   } catch (error) {
     console.error(`Error al recargar ${c.nombre}: ${error.message}`);
     if (pedidoIncierto) {
-      await cambiarPago(referencia, 'usado', { idPedido: pedidoIncierto.idPedido }).catch((e) =>
+      // Proteger con la referencia COMPLETA (la de 5 dígitos no coincide con pagos.referencia).
+      const refCompleta = pedidoIncierto.referenciaCompleta || referencia;
+      await cambiarPago(refCompleta, 'usado', { idPedido: pedidoIncierto.idPedido }).catch((e) =>
         console.error(`🚨 ${c.nombre}: no se pudo proteger el pago de una operación incierta: ${e.message}`));
+      // Fila visible para el administrador aunque el cliente no tenga sesión.
+      try {
+        const [ya] = (await leer('recargas', { id_pedido: pedidoIncierto.idPedido }, 'id_pedido').catch(() => [])) || [];
+        if (!ya) {
+          await guardar('recargas', {
+            id_pedido: pedidoIncierto.idPedido, juego, cuenta: pedidoIncierto.cuenta, paquete: pedidoIncierto.paquete,
+            precio: Number(pedidoIncierto.precio) || 0, referencia: String(refCompleta).slice(-5),
+            estado: 'en_revision', nota_admin: `Fallo al procesar (${String(error.message).slice(0, 160)}); pago protegido; verificar y entregar`.slice(0, 500),
+            creado: new Date().toISOString(), actualizado: new Date().toISOString(),
+          }, 'id_pedido');
+        }
+      } catch (e) {
+        console.error(`🚨 ${c.nombre}: no se pudo crear la fila de revisión: ${e.message}`);
+      }
       notaParaHistorial('No se pudo confirmar el procesamiento del pago; verificar antes de cualquier reintento');
       anotarRecarga({ juego, ...pedidoIncierto });
       return res.status(202).json({
