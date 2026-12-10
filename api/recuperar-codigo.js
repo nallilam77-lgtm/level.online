@@ -44,6 +44,7 @@ export default async function handler(req, res) {
     if (pagina === 0) claves = Object.keys(d || {});
     const items = Array.isArray(d?.orders) ? d.orders : [];
     vistos += items.length;
+    if (pagina === 0) claves = { raiz: Object.keys(d || {}), orden: Object.keys(items[0] || {}), muestras: items.slice(0, 3).map((o) => String(o?.idempotency_key || '')) };
     orden = items.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
     cursor = String(d?.next_cursor || d?.cursor || d?.meta?.next_cursor || d?.pagination?.next_cursor || '');
     if (!cursor || !items.length) break;
