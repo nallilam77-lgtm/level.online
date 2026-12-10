@@ -514,11 +514,19 @@
         return;
       }
       mostrar(data.message || 'No pudimos procesar el pedido. Si pagaste, contacta soporte antes de intentarlo otra vez.', 'error');
+      $('estado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
     } catch (e) {
       mostrar(e.message || 'No pudimos enviar el pedido. Si pagaste, contacta soporte antes de intentarlo otra vez.', 'error');
+      $('estado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
     } finally {
       cargando = false;
       validarEstado();
+      // Tras una compra terminada el botón queda bloqueado (no se puede reintentar la misma referencia)
+      // y se lleva la vista al resultado para que el cliente vea el código o el estado.
+      if (compraTerminada) {
+        botonComprar.disabled = true;
+        $('resultado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      }
     }
   }
 

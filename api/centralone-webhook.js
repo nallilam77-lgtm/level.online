@@ -161,8 +161,8 @@ const ESTADO_VALIDO = /^[a-z_]{1,30}$/;
 const PEDIDO_ROBLOX = /^rbx-[0-9a-f-]{36}$/;
 const PEDIDO_GIFTCARDS = /^gft-[0-9a-f-]{36}$/;
 const PEDIDO_CODIGO = (id) => PEDIDO_ROBLOX.test(id) || PEDIDO_GIFTCARDS.test(id);
-const PEDIDO_NUEVO = /^ng-(?:ab|abi|pubg|hok|mho|far|mr|lords)-([0-9a-f-]{36})$/i;
-const PEDIDO_NUEVO_CODIGO = /^ngc-(?:pubg|hok)-([0-9a-f-]{36})$/i;
+const PEDIDO_NUEVO = /^ng-(?:ab|abi|pubg|hok|mho|far|mr|lords|rbxid|tt)-([0-9a-f-]{36})$/i;
+const PEDIDO_NUEVO_CODIGO = /^ngc-(?:pubg|hok|tt)-([0-9a-f-]{36})$/i;
 // Idempotency-Key de una recarga de Free Fire (api/_lib/juegos/freefire.js): "ff-<idPedido>" o, si el
 // paquete son varios pedidos (220 = dos de 110), "ff-<idPedido>-1", "-2"…
 // Un reintento desde el panel (api/_lib/revision.js) agrega "-r<N>" antes de la parte: "ff-<id>-r1-2".

@@ -366,6 +366,9 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
     await cerrarPagoExitoso();
     registrarPedido?.(); await marcarTerms();
     await anotarDescuento();
+    // El código queda en el pedido (perfil/historial) por si el cliente lo pierde o no lo vio en pantalla.
+    await actualizar('recargas', `id_pedido=eq.${encodeURIComponent(idPedido)}`, { codigo: resultado.codigo.slice(0, 80) }).catch((e) =>
+      console.error(`🚨 ${configDe(juego).nombre}: no se pudo guardar el código del pedido ${idPedido}: ${e.message}`));
     return res.status(200).json({ status: 'success', code: resultado.codigo, message: '¡Tu código de canje está listo!' });
   }
   await cerrarPagoExitoso();
