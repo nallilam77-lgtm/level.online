@@ -12,7 +12,7 @@ import { porcentajePremio, anotarRecarga, crearAccionFidelidad, conDestacados } 
 import { formatearVES } from '../recarga-comun.js';
 import { datosParaPedido, crearPedidoCentralOne, esperarCodigo } from '../centralone.js';
 import { supabaseActivo, rpc, leer } from '../supabase.js';
-import { notaParaHistorial, pedidoDeEntrega, usuarioDelPedido } from '../historial.js';
+import { notaParaHistorial, pedidoDeEntrega } from '../historial.js';
 import { MARGEN_BS, motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 
 const MENSAJE_SIN_CONFIGURAR = 'La tienda de Gift Cards no está disponible en este momento. Intenta más tarde.';
@@ -144,10 +144,6 @@ export async function recargar(req, res) {
     // Una gift card no va a ninguna cuenta: solo la referencia (5 dígitos) y el paquete
     if (!/^\d{5}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(producto || ''))) {
       return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa los 5 dígitos de tu referencia y el paquete.' });
-    }
-    // Gift cards se entregan como código: exige sesión para guardarlo en el perfil del cliente.
-    if (!(await usuarioDelPedido(req))) {
-      return res.status(401).json({ status: 'error', login: true, message: 'Entra con tu cuenta para comprar códigos: se guardan en tu perfil por si los pierdes.' });
     }
 
     // ¿Esta IP acumula demasiados fallos? (sin ID de jugador: solo la IP, con su margen por el CGNAT)

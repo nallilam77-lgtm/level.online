@@ -277,7 +277,8 @@
   function aplicarElegido(item) {
     seleccionado = item;
     const av = $('avisoSesionCodigo');
-    if (av) av.hidden = true;
+    if (item.entregaCodigo && !(window.Sesion && window.Sesion.hay())) mostrarRecomendacionCodigo();
+    else if (av) av.hidden = true;
     $('resumenPaquete').textContent = nombreVisible(item.producto);
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
     $('montoPagar').textContent = moneda(parsearPrecio(item.precio));
@@ -424,27 +425,23 @@
     }
   }
 
-  // Los códigos digitales se guardan en el perfil: sin sesión no se puede comprar el paquete.
-  function mostrarLoginCodigo() {
-    $('seccionPago').hidden = true;
+  // Los códigos se guardan en el perfil: sin sesión se RECOMIENDA mucho entrar, pero no bloquea la compra.
+  function mostrarRecomendacionCodigo() {
     let caja = $('avisoSesionCodigo');
     if (!caja) {
       caja = document.createElement('section');
       caja.id = 'avisoSesionCodigo';
       caja.className = 'checkout';
-      caja.innerHTML = '<div class="checkout-card"><p class="warn">Este paquete se entrega como <strong>código digital</strong> y se guarda en tu perfil por si lo pierdes. Entra con tu cuenta para comprarlo.</p><a class="btn-primary" style="display:block;text-align:center;text-decoration:none" href="/perfil.html?volver=' + encodeURIComponent(location.pathname + location.search) + '&entrar=1">ENTRAR CON MI CUENTA</a></div>';
+      caja.innerHTML = '<div class="checkout-card"><p class="warn"><strong>Muy recomendado:</strong> entra con tu cuenta antes de comprar. Este paquete se entrega como <strong>código digital</strong> y con sesión queda guardado en tu perfil por si lo pierdes. Sin cuenta, guarda el código tú mismo en cuanto lo recibas.</p><a class="btn-secondary" style="display:block;text-align:center;text-decoration:none" href="/perfil.html?volver=' + encodeURIComponent(location.pathname + location.search) + '&entrar=1">ENTRAR CON MI CUENTA (RECOMENDADO)</a></div>';
       const pago = $('seccionPago');
       pago.parentNode.insertBefore(caja, pago);
     }
     caja.hidden = false;
-    mostrar('Entra con tu cuenta para comprar códigos: se guardan en tu perfil.', 'warning');
-    caja.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
   }
 
   async function comprar(extra = {}) {
     if (cargando || compraTerminada || !seleccionado) return;
     if (config.advertencia && !termsAceptado) { abrirAdvertencia(); return; }
-    if (seleccionado.entregaCodigo && !(window.Sesion && window.Sesion.hay())) { mostrarLoginCodigo(); return; }
     if (!seleccionado.requiereId || !config.validaId) {
       if (!await comprobarId()) return;
     } else if (!validacion?.verificado || !validacion.valid) {
