@@ -348,8 +348,9 @@ async function llamarGemini(promptSistema, contenidos, herramientas = null) {
     }
 
     let startIndex = Math.floor(Math.random() * apisKeys.length);
-    // gemini-1.5-* fue retirado por Google (responde 404); se puede cambiar sin tocar código con GEMINI_MODEL
-    const modeloAsignado = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    // gemini-1.5-* y gemini-2.5-flash fueron retirados para cuentas nuevas (404); se puede cambiar sin
+    // tocar código con GEMINI_MODEL. Por defecto el lite vigente (rápido y sin "pensar" de más).
+    const modeloAsignado = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     // gemini-2.5-flash "piensa" antes de responder: para un chat de 1-3 líneas no hace falta y tarda más
     const configuracion = /2\.5-flash/.test(modeloAsignado)
         ? { temperature: 0.4, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } }
