@@ -24,20 +24,31 @@ export default async function handler(req, res) {
   if (row.codigo) return res.status(200).json({ status: 'success', codigo: row.codigo, yaEstaba: true });
   const apiKey = String(llaveJuegosNuevos() || '').trim();
   if (!apiKey) return res.status(503).json({ status: 'error', message: 'Falta llave de Central One.' });
-  let orden = null; let cursor = ''; let vistos = 0; let paginas = 0;
+  let orden = null; let cursor = ''; let vistos = 0; let paginas = 0; let claves = [];
+  // Filtro directo por Idempotency-Key si la API lo soporta (TikTok usa ngc-tt-<id>).
+  for (const pref of ['ngc-tt-', 'ng-tt-', 'ngc-rbxid-', 'ng-rbxid-']) {
+    const rf = await fetch(`${URL_ORDENES}?limit=10&idempotency_key=${encodeURIComponent(pref + idPedido)}`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+    if (rf && rf.ok) {
+      const df = await rf.json().catch(() => null);
+      const it = Array.isArray(df?.orders) ? df.orders : [];
+      orden = it.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
+      if (orden) break;
+    }
+  }
   for (let pagina = 0; pagina < 20 && !orden; pagina++) {
     paginas = pagina + 1;
     const url = `${URL_ORDENES}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
     const r = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(9000) }).catch(() => null);
     if (!r || !r.ok) break;
     const d = await r.json().catch(() => null);
+    if (pagina === 0) claves = Object.keys(d || {});
     const items = Array.isArray(d?.orders) ? d.orders : [];
     vistos += items.length;
     orden = items.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
-    cursor = String(d?.next_cursor || d?.cursor || d?.meta?.next_cursor || '');
+    cursor = String(d?.next_cursor || d?.cursor || d?.meta?.next_cursor || d?.pagination?.next_cursor || '');
     if (!cursor || !items.length) break;
   }
-  if (!orden) return res.status(404).json({ status: 'error', message: 'No se encontró el pedido en Central One.', paginas, vistos });
+  if (!orden) return res.status(404).json({ status: 'error', message: 'No se encontró el pedido en Central One.', paginas, vistos, claves });
   const { codigo, sinPermiso } = await leerCodigos(apiKey, orden.id).catch(() => ({}));
   if (sinPermiso) return res.status(503).json({ status: 'error', message: 'La llave no tiene codes:read.' });
   if (!codigo) return res.status(200).json({ status: 'error', message: 'Central One aún no reporta código para ese pedido.', orden: orden.reference_code });
