@@ -24,18 +24,20 @@ export default async function handler(req, res) {
   if (row.codigo) return res.status(200).json({ status: 'success', codigo: row.codigo, yaEstaba: true });
   const apiKey = String(llaveJuegosNuevos() || '').trim();
   if (!apiKey) return res.status(503).json({ status: 'error', message: 'Falta llave de Central One.' });
-  let orden = null; let cursor = '';
-  for (let pagina = 0; pagina < 8 && !orden; pagina++) {
+  let orden = null; let cursor = ''; let vistos = 0; let paginas = 0;
+  for (let pagina = 0; pagina < 20 && !orden; pagina++) {
+    paginas = pagina + 1;
     const url = `${URL_ORDENES}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
     const r = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(9000) }).catch(() => null);
     if (!r || !r.ok) break;
     const d = await r.json().catch(() => null);
     const items = Array.isArray(d?.orders) ? d.orders : [];
+    vistos += items.length;
     orden = items.find((o) => String(o?.idempotency_key || '').includes(idPedido)) || null;
-    cursor = String(d?.next_cursor || d?.cursor || '');
+    cursor = String(d?.next_cursor || d?.cursor || d?.meta?.next_cursor || '');
     if (!cursor || !items.length) break;
   }
-  if (!orden) return res.status(404).json({ status: 'error', message: 'No se encontró el pedido en Central One.' });
+  if (!orden) return res.status(404).json({ status: 'error', message: 'No se encontró el pedido en Central One.', paginas, vistos });
   const { codigo, sinPermiso } = await leerCodigos(apiKey, orden.id).catch(() => ({}));
   if (sinPermiso) return res.status(503).json({ status: 'error', message: 'La llave no tiene codes:read.' });
   if (!codigo) return res.status(200).json({ status: 'error', message: 'Central One aún no reporta código para ese pedido.', orden: orden.reference_code });
