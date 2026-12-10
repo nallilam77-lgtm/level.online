@@ -7,6 +7,10 @@ begin;
 -- Respaldo de la aceptación de la advertencia (VPN Indonesia + no reembolsos).
 alter table public.recargas add column if not exists terms_accepted boolean not null default false;
 
+-- recargas también limita juegos: incluir robloxid y tiktok (sin esto el historial falla al guardar).
+alter table public.recargas drop constraint if exists recargas_juego_check;
+alter table public.recargas add constraint recargas_juego_check check (juego = any (array['freefire','bloodstrike','mobilelegends','roblox','robloxid','tiktok','fcmobile','codmobile','clashroyale','giftcards','arenabreakout','arenabreakoutinfinite','pubgmobile','honorofkings','monsterhunteroutlanders','farlight','marvelrivals','lordsmobile']));
+
 -- La tabla precios limita los juegos con un check: incluir tiktok.
 alter table public.precios drop constraint if exists precios_juego_check;
 alter table public.precios add constraint precios_juego_check check (juego = any (array['freefire','bloodstrike','mobilelegends','roblox','robloxid','tiktok','fcmobile','codmobile','clashroyale','giftcards','arenabreakout','arenabreakoutinfinite','pubgmobile','honorofkings','monsterhunteroutlanders','farlight','marvelrivals','lordsmobile']));

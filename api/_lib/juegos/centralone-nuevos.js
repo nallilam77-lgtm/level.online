@@ -9,7 +9,7 @@ import { validarJugador } from '../validador.js';
 import { crearAccionDescuento, aplicarDescuentoARecarga, registrarUsoDescuento } from '../descuentos.js';
 import { premioParaRecarga, anotarRecarga, crearAccionFidelidad, conDestacados } from '../fidelidad.js';
 import { catalogo, datosParaPedido, crearPedidoCentralOne, esperarCodigo, llaveJuegosNuevos } from '../centralone.js';
-import { supabaseActivo, leerDonde, actualizar } from '../supabase.js';
+import { supabaseActivo, leerDonde, actualizar, guardar, leer } from '../supabase.js';
 import { motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
 import { formatearVES, limpiarMontoVES } from '../recarga-comun.js';
 import { pedidoDeEntrega, notaParaHistorial } from '../historial.js';
@@ -274,8 +274,25 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
   };
   const codigoDigital = producto.requires_target !== true;
   const pedidoIdempotente = idempotencia(juego, idPedido, codigoDigital);
+  // Fila de pedido visible para el administrador aunque el cliente no tenga sesión (sin ella el
+  // historial no crea fila). Nunca pisa un pedido ya completado/entregado.
+  const asegurarPedido = async (nota) => {
+    try {
+      const [ya] = (await leer('recargas', { id_pedido: idPedido }, 'id_pedido,estado').catch(() => [])) || [];
+      if (ya) return;
+      await guardar('recargas', {
+        id_pedido: idPedido, juego, cuenta: idCuenta || 'Código digital', id_jugador: id || null,
+        paquete, precio: Number(precio) || 0, referencia: String(referencias[0] || '').slice(-5),
+        estado: 'en_revision', nota_admin: String(nota).slice(0, 500),
+        creado: new Date().toISOString(), actualizado: new Date().toISOString(),
+      }, 'id_pedido');
+    } catch (e) {
+      console.error(`🚨 ${configDe(juego).nombre}: no se pudo crear la fila de revisión del pedido ${idPedido}: ${e.message}`);
+    }
+  };
   const pendiente = async (mensaje) => {
     await marcarPagosUsados();
+    await asegurarPedido(mensaje);
     notaParaHistorial(`${mensaje}${telefono ? ` · WhatsApp ${telefono}` : ''}`);
     registrarPedido?.(); await marcarTerms();
     return res.status(202).json({
@@ -312,7 +329,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
   };
   const orden = await crearPedidoCentralOne({
     apiKey, productId: fila.producto, payload: datos.payload, idempotencia: pedidoIdempotente,
-    nota: `Level Up ${pedidoId}`, tiempoMs: TIEMPO_PEDIDO_MS,
+    nota: `Level Up ${idPedido}`, tiempoMs: TIEMPO_PEDIDO_MS,
   });
   if (orden.tipo === 'rechazo') {
     console.error(`❌ ${configDe(juego).nombre}, pedido ${idPedido}: ${orden.motivo}`);
@@ -329,7 +346,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
   }
   if (orden.tipo === 'incierto') {
     console.error(`⚠️ ${configDe(juego).nombre}, pedido ${idPedido}: ${orden.motivo}`);
-    return pendiente(`No se confirmó el resultado de la recarga; revisar el pedido con referencia Level Up ${pedidoId}`);
+    return pendiente(`No se confirmó el resultado de la recarga; revisar el pedido con referencia Level Up ${idPedido}`);
   }
   if (codigoDigital) {
     const resultado = await esperarCodigo({

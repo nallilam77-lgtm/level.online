@@ -5,6 +5,10 @@
 
 begin;
 
+-- recargas también limita juegos: incluir robloxid y tiktok (sin esto el historial falla al guardar).
+alter table public.recargas drop constraint if exists recargas_juego_check;
+alter table public.recargas add constraint recargas_juego_check check (juego = any (array['freefire','bloodstrike','mobilelegends','roblox','robloxid','tiktok','fcmobile','codmobile','clashroyale','giftcards','arenabreakout','arenabreakoutinfinite','pubgmobile','honorofkings','monsterhunteroutlanders','farlight','marvelrivals','lordsmobile']));
+
 -- La tabla precios limita los juegos con un check: incluir robloxid.
 alter table public.precios drop constraint if exists precios_juego_check;
 alter table public.precios add constraint precios_juego_check check (juego = any (array['freefire','bloodstrike','mobilelegends','roblox','robloxid','fcmobile','codmobile','clashroyale','giftcards','arenabreakout','arenabreakoutinfinite','pubgmobile','honorofkings','monsterhunteroutlanders','farlight','marvelrivals','lordsmobile']));

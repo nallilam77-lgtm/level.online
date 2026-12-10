@@ -495,6 +495,7 @@
         compraTerminada = true;
         complementoPendiente = '';
         $('codigoDigital').textContent = data.code;
+        $('copiarCodigo').hidden = false;
         $('resultadoTitulo').textContent = 'Código digital listo';
         $('resultado').hidden = false;
         mostrar(data.message || 'Compra completada.', 'ok');
@@ -507,6 +508,7 @@
         complementoPendiente = '';
         $('resultadoTitulo').textContent = data.solicitudPago ? 'Pedido recibido' : 'Pedido en proceso';
         $('codigoDigital').textContent = data.message || 'No pagues de nuevo. Consulta el estado desde el inicio o tu perfil.';
+        $('copiarCodigo').hidden = !data.code;
         $('resultado').hidden = false;
         mostrar('Tu solicitud quedó registrada. No vuelvas a pagar la misma referencia.', 'ok');
         return;
