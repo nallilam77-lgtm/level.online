@@ -3,7 +3,7 @@ import { llamarScript, leerCuerpoCrudo } from './_lib/externo.js';
 import { firmaCentralOneValida, primerCodigo, leerCodigos, llaveJuegosNuevos } from './_lib/centralone.js';
 import { actualizarEstado } from './_lib/historial.js';
 import { anotarEnHojas } from './_lib/libro.js';
-import { supabaseActivo, guardar, leerDonde, actualizar, rpc } from './_lib/supabase.js';
+import { supabaseActivo, guardar, leer, leerDonde, actualizar, rpc } from './_lib/supabase.js';
 import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 
 // ---------------------------------------------------------------------------------------------------

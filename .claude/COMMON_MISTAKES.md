@@ -323,3 +323,9 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 
 - gemini-2.5-flash retirado para cuentas nuevas (404 "no longer available to new users"): el chat de soporte caia a respuestas de respaldo. Default ahora gemini-3.5-flash-lite (override GEMINI_MODEL). Revisar logs de ia-soporte si el chat vuelve a sonar "generico".
 - Auditoria final 2026-12-10: pagos en_proceso 0; verificados viejos 0; en_revision solo historicos (>24h); completado-sin-codigo solo 1 pedido roblox del 02-dic (anterior a los arreglos, codigo se entrego en pantalla entonces); binance_intentos pendientes vencidos marcados vencida. Filas sinteticas de prueba (999000%) eliminadas de pagos/solicitudes/por_completar/recargas.
+
+## 26. `leer` no importada en centralone-webhook.js y esperas.js (corregido 2026-12-11)
+
+**Síntoma**: cuando Central One notificaba un pedido fallido, `anotarMotivo` lanzaba `ReferenceError: leer is not defined`; el `.catch()` del `waitUntil` lo silenciaba y `motivo_fallo` nunca llegaba al historial del cliente. En esperas.js, al verificar una orden incierta de stock limitado la misma excepción salía del `catch` exterior y abortaba toda la ronda de revisión de esperas.
+**Causa**: `leer` (consulta con filtro de objeto) no estaba en el `import` de `supabase.js` en esos dos archivos; solo estaba `leerDonde` (filtro PostgREST en texto).
+**Regla**: al copiar un bloque de historial.js o de otro módulo que llame a `leer(tabla, {campo:valor}, columnas)`, verificar que `leer` esté en los imports del destino. `node --check` no detecta imports faltantes (solo sintaxis): usar el script de cruce de imports del QUICK_START antes de desplegar.

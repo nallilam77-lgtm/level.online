@@ -13,7 +13,7 @@
 // El catálogo de los productos limitados se relee cada minuto mientras haya alguno a la venta o algo esperando.
 // =========================================================================
 import { createHash } from 'node:crypto';
-import { supabaseActivo, rpc, guardar, leerDonde, actualizar, esAdminToken } from './supabase.js';
+import { supabaseActivo, rpc, guardar, leer, leerDonde, actualizar, esAdminToken } from './supabase.js';
 import { obtenerIp, permitirUso } from './limitador.js';
 import { entregarPaquete } from './entrega.js';
 import { actualizarCatalogo } from './precios.js';
