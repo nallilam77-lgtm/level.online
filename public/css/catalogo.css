@@ -1,124 +1,267 @@
 /* LEVEL UP · Cuadrícula del catálogo de juegos (compartida por index.html y usdt.html).
-   Acentos por juego, tarjeta con imagen y nombre, y responsive 3/4/5 columnas. */
+   Rediseño 2026-12: tarjetas con overlay, hover con glow intenso, nombre más visible,
+   entrada escalonada ligera (respetada por css/ligero.css). */
+
+/* ─── Tokens de movimiento Emil Kowalski ─────────────────────────── */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-hover: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-hover: 220ms;
+  --dur-img: 280ms;
+}
+
+/* ─── Grid ────────────────────────────────────────────────────────── */
 .grid-container {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: 16px;
   max-width: none;
   margin: 0;
   padding: 0;
 }
+
+/* ─── Tarjeta base ───────────────────────────────────────────────── */
 .card {
-  --card-accent: var(--accent-cyan, #22d3ee); --card-accent-rgb: 34, 211, 238;
+  --card-accent: var(--accent-cyan, #22d3ee);
+  --card-accent-rgb: 34, 211, 238;
   min-width: 0;
-  min-height: 126px;
-  height: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 9px;
+  gap: 0;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: transparent;
+  border: 1px solid rgba(var(--card-accent-rgb), 0.14);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.55);
   color: var(--text-main, #f1f5f9);
   text-align: center;
   text-decoration: none;
   cursor: pointer;
   position: relative;
-  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+  overflow: hidden;
+  /* Transición compuesta: solo transform + border-color (compositor; no layout) */
+  transition:
+    transform var(--dur-hover) var(--ease-out-strong),
+    border-color var(--dur-hover) var(--ease-hover),
+    box-shadow var(--dur-hover) var(--ease-hover);
+  /* Sin box-shadow en reposo: evita repintar sombra en cada frame de hover */
+  box-shadow: none;
+  /* Entrada escalonada: cada tarjeta aparece con un pequeño offset vertical */
+  opacity: 0;
+  animation: cardEnter 0.42s var(--ease-out-strong) forwards;
 }
-.card:hover, .card:focus-visible {
-  transform: translateY(-2px);
-  border-color: rgba(var(--card-accent-rgb), 0.18);
-  background: rgba(var(--card-accent-rgb), 0.045);
-}
-.card:focus-visible { outline: 2px solid var(--accent-cyan, #22d3ee); outline-offset: 3px; }
+/* Escalonado por posición en el grid (nth-child hasta 17) */
+.card:nth-child(1)  { animation-delay: 0.04s; }
+.card:nth-child(2)  { animation-delay: 0.08s; }
+.card:nth-child(3)  { animation-delay: 0.12s; }
+.card:nth-child(4)  { animation-delay: 0.16s; }
+.card:nth-child(5)  { animation-delay: 0.20s; }
+.card:nth-child(6)  { animation-delay: 0.24s; }
+.card:nth-child(7)  { animation-delay: 0.28s; }
+.card:nth-child(8)  { animation-delay: 0.32s; }
+.card:nth-child(9)  { animation-delay: 0.36s; }
+.card:nth-child(10) { animation-delay: 0.40s; }
+.card:nth-child(11) { animation-delay: 0.44s; }
+.card:nth-child(12) { animation-delay: 0.48s; }
+.card:nth-child(13) { animation-delay: 0.52s; }
+.card:nth-child(14) { animation-delay: 0.56s; }
+.card:nth-child(15) { animation-delay: 0.60s; }
+.card:nth-child(16) { animation-delay: 0.64s; }
+.card:nth-child(17) { animation-delay: 0.68s; }
 
-/* Acento de cada juego (el mismo que usa su página) */
-.card--freefire { --card-accent: #ff9900; --card-accent-rgb: 255, 153, 0; }
-.card--bloodstrike { --card-accent: #ff0000; --card-accent-rgb: 255, 0, 0; }
-.card--roblox { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
-.card--robloxid { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
-.card--tiktok { --card-accent: #fe2c55; --card-accent-rgb: 254, 44, 85; }
-.card--mobilelegends { --card-accent: #f5b800; --card-accent-rgb: 245, 184, 0; }
-.card--fcmobile { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
-.card--codmobile { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
-.card--clashroyale { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
-.card--arenabreakout { --card-accent: #c7a86c; --card-accent-rgb: 199, 168, 108; }
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Hover: sólo en dispositivos con puntero fino para no disparar false hover táctil */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(var(--card-accent-rgb), 0.55);
+    box-shadow:
+      0 0 0 1px rgba(var(--card-accent-rgb), 0.18),
+      0 8px 24px -6px rgba(var(--card-accent-rgb), 0.42),
+      0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  }
+  .card:hover .img-container img {
+    transform: scale(1.06);
+  }
+  /* Overlay de acento al hover */
+  .card:hover .img-container::before {
+    opacity: 1;
+  }
+}
+
+.card:focus-visible {
+  outline: 2px solid rgba(var(--card-accent-rgb), 0.9);
+  outline-offset: 3px;
+  border-color: rgba(var(--card-accent-rgb), 0.55);
+}
+
+/* Click: feedback táctil rápido (100ms) */
+.card:active {
+  transform: scale(0.97);
+  transition-duration: 100ms;
+}
+
+/* ─── Acentos por juego ───────────────────────────────────────────── */
+.card--freefire              { --card-accent: #ff9900; --card-accent-rgb: 255, 153, 0; }
+.card--bloodstrike           { --card-accent: #ff2424; --card-accent-rgb: 255, 36, 36; }
+.card--roblox                { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
+.card--robloxid              { --card-accent: #0066ff; --card-accent-rgb: 0, 102, 255; }
+.card--tiktok                { --card-accent: #fe2c55; --card-accent-rgb: 254, 44, 85; }
+.card--mobilelegends         { --card-accent: #f5b800; --card-accent-rgb: 245, 184, 0; }
+.card--fcmobile              { --card-accent: #00e676; --card-accent-rgb: 0, 230, 118; }
+.card--codmobile             { --card-accent: #d4b46a; --card-accent-rgb: 212, 180, 106; }
+.card--clashroyale           { --card-accent: #e040fb; --card-accent-rgb: 224, 64, 251; }
+.card--arenabreakout         { --card-accent: #c7a86c; --card-accent-rgb: 199, 168, 108; }
 .card--arenabreakoutinfinite { --card-accent: #29c8c0; --card-accent-rgb: 41, 200, 192; }
-.card--pubgmobile { --card-accent: #f5a623; --card-accent-rgb: 245, 166, 35; }
-.card--honorofkings { --card-accent: #d9a441; --card-accent-rgb: 217, 164, 65; }
+.card--pubgmobile            { --card-accent: #f5a623; --card-accent-rgb: 245, 166, 35; }
+.card--honorofkings          { --card-accent: #d9a441; --card-accent-rgb: 217, 164, 65; }
 .card--monsterhunteroutlanders { --card-accent: #83c9a8; --card-accent-rgb: 131, 201, 168; }
-.card--farlight { --card-accent: #f07857; --card-accent-rgb: 240, 120, 87; }
-.card--marvelrivals { --card-accent: #ef4455; --card-accent-rgb: 239, 68, 85; }
-.card--lordsmobile { --card-accent: #bd9c58; --card-accent-rgb: 189, 156, 88; }
+.card--farlight              { --card-accent: #f07857; --card-accent-rgb: 240, 120, 87; }
+.card--marvelrivals          { --card-accent: #ef4455; --card-accent-rgb: 239, 68, 85; }
+.card--lordsmobile           { --card-accent: #bd9c58; --card-accent-rgb: 189, 156, 88; }
 
+/* ─── Contenedor de imagen ───────────────────────────────────────── */
 .img-container {
   position: relative;
-  inset: auto;
-  width: min(100%, 74px);
-  height: 74px;
+  width: 100%;
+  /* Imagen cuadrada que llena toda la parte superior de la tarjeta */
   aspect-ratio: 1 / 1;
   flex: 0 0 auto;
-  margin: 0 auto;
-  border: 1px solid rgba(var(--card-accent-rgb), 0.32);
-  border-radius: 16px;
   overflow: hidden;
-  background: rgba(var(--card-accent-rgb), 0.1);
-  box-shadow: 0 6px 16px -10px rgba(var(--card-accent-rgb), 0.5);
-  backdrop-filter: blur(var(--glass-blur, 12px));
-  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
+  background: rgba(var(--card-accent-rgb), 0.08);
+  border-radius: 17px 17px 0 0; /* hereda radio de la tarjeta */
+  /* Fondo de degradado del acento detrás de la imagen */
+  background-image: radial-gradient(
+    circle at 60% 30%,
+    rgba(var(--card-accent-rgb), 0.18) 0%,
+    transparent 70%
+  );
 }
-.img-container::after { content: none; }
+
+/* Overlay que se activa en hover para dar sensación de "encendido" */
+.img-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    160deg,
+    rgba(var(--card-accent-rgb), 0.22) 0%,
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-hover);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Degradado inferior: hace que el nombre no flote sobre un fondo plano */
+.img-container::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 50%;
+  background: linear-gradient(
+    to top,
+    rgba(11, 17, 32, 0.72) 0%,
+    transparent 100%
+  );
+  z-index: 2;
+  pointer-events: none;
+}
+
 .card img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-img) var(--ease-out-strong);
+  position: relative;
+  z-index: 0;
 }
-.card:hover .img-container img { transform: scale(1.045); }
+
+/* ─── Nombre del juego ────────────────────────────────────────────── */
 .card h3 {
-  position: static;
+  position: relative;
   width: 100%;
-  min-height: 2.4em;
-  height: auto;
-  padding: 0 3px;
+  padding: 10px 8px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-main, #f1f5f9);
-  font: 700 11px/1.2 'Montserrat', sans-serif;
-  text-transform: none;
-  text-align: center;
-  letter-spacing: 0;
+  font: 800 11.5px/1.25 'Montserrat', sans-serif;
+  letter-spacing: 0.2px;
   overflow-wrap: anywhere;
+  flex: 1;
+  /* Separador sutil del acento entre imagen y nombre */
+  border-top: 1px solid rgba(var(--card-accent-rgb), 0.18);
 }
+
+/* Badge USDT y otros */
 .badge {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 2px 8px;
+  top: 7px;
+  right: 7px;
+  z-index: 10;
+  padding: 3px 8px;
   border-radius: 999px;
   background: linear-gradient(135deg, #f0b90b, #f8d12f);
   color: #0b1120;
   font: 800 9px 'Montserrat', sans-serif;
   letter-spacing: 0.5px;
+  box-shadow: 0 2px 8px rgba(240, 185, 11, 0.5);
+}
+
+/* ─── Responsive ─────────────────────────────────────────────────── */
+@media (min-width: 480px) {
+  .grid-container { gap: 18px; }
+  .card h3 { font-size: 12px; }
 }
 
 @media (min-width: 650px) {
-  .grid-container { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; gap: 32px; }
-  .card { min-height: 148px; height: auto; }
+  .grid-container {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
 }
+
 @media (min-width: 1200px) {
-  .grid-container { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .grid-container {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 24px;
+  }
 }
-@media (max-width: 430px) {
-  .grid-container { gap: 24px; }
-  .card { min-height: 120px; gap: 8px; }
-  .img-container { width: min(100%, 64px); height: 64px; border-radius: 15px; }
-  .card h3 { font-size: 10px; line-height: 1.18; }
+
+/* ─── Modo ligero: sin hover transform ni animación de entrada ───── */
+.ligero .card {
+  opacity: 1 !important;
+  animation: none !important;
+  transform: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+}
+.ligero .card:hover,
+.ligero .card:active {
+  transform: none !important;
+  box-shadow: none !important;
+  border-color: rgba(var(--card-accent-rgb), 0.3) !important;
+}
+.ligero .img-container::before { display: none; }
+.ligero .card img { transition: none !important; transform: none !important; }
+
+/* ─── Accesibilidad: movimiento reducido ─────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none !important;
+    opacity: 1 !important;
+    transition:
+      border-color var(--dur-hover) var(--ease-hover),
+      box-shadow var(--dur-hover) var(--ease-hover) !important;
+  }
+  .card img { transition: none !important; }
+  .img-container::before { transition: none !important; }
 }
