@@ -15,7 +15,7 @@
     fcmobile: 'FC Mobile', codmobile: 'COD Mobile', clashroyale: 'Clash Royale', giftcards: 'Gift Cards',
     arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite', pubgmobile: 'PUBG Mobile',
     honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders', farlight: 'Farlight 84',
-    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
+    marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile', robloxid: 'Roblox por ID', tiktok: 'TikTok',
   };
   const ESTADOS = {
     completado: 'Entregada', en_proceso: 'En proceso', pendiente: 'Recibido', incompleto: 'Pago incompleto',
@@ -135,6 +135,8 @@
     if (b.dataset.seccion === 'manuales') cargarManuales();
     if (b.dataset.seccion === 'revision') { cargarRevision(); cargarRuleta().catch(() => {}); }
     if (b.dataset.seccion === 'pagos') cargarPagos();
+    // Códigos: qué código se entregó (o falta) en cada pedido de tiendas con código
+    if (b.dataset.seccion === 'codigos') cargarCodigosEntregados().catch(() => {});
     if (b.dataset.seccion === 'revisarpagos') cargarPorAprobar().catch(() => {});
     // Recarga rápida: se limpia al abrirla (cada venta empieza de cero)
     if (b.dataset.seccion === 'rapida') reiniciarRapida();
@@ -2265,6 +2267,95 @@
     clearTimeout(buscarRobloxTimer);
     buscarRobloxTimer = setTimeout(() => cargarRobloxEntregados([]), 300);
   });
+
+  // ------------------------------------------------------------------ pestaña Códigos
+  // TODOS los pedidos que entregan código (admin_codigos_entregados de supabase/codigos-entregados.sql):
+  // código completo, la referencia del pago que se usó y el cliente, para saber cuál darle a cada reclamo.
+  // Los que quedaron sin código se recuperan de Central One con accion=codigo_buscar (api/_lib/codigo-buscar.js)
+  // y se guardan en el pedido: el cliente lo vuelve a ver en su perfil.
+  const ETIQUETA_CODIGO = {
+    completado: 'completado', en_proceso: 'pendiente', pendiente: 'pendiente', incompleto: 'pendiente',
+    en_revision: 'problema', problema: 'problema', reembolsado: 'reembolsado',
+  };
+  let buscarCodigosTimer = null;
+  async function cargarCodigosEntregados() {
+    const lista = $('listaCodigosEntregados');
+    const texto = $('buscarCodigos').value.trim();
+    const juego = $('filtroJuegoCodigos').value;
+    lista.replaceChildren(el('li', 'vacio', 'Cargando…'));
+    const { data, error } = await cliente.rpc('admin_codigos_entregados', { p_buscar: texto || null, p_juego: juego || null });
+    // Llegó tarde: ya buscan otra cosa
+    if (texto !== $('buscarCodigos').value.trim() || juego !== $('filtroJuegoCodigos').value) return;
+    lista.replaceChildren();
+    if (error) {
+      console.error(error);
+      lista.append(el('li', 'vacio', 'No se pudieron cargar. ¿Ya corriste supabase/codigos-entregados.sql en Supabase?'));
+      return;
+    }
+    const filas = data || [];
+    if (!filas.length) {
+      lista.append(el('li', 'vacio', texto || juego ? 'Nada coincide con esa búsqueda.' : 'Todavía no hay pedidos con código.'));
+      return;
+    }
+    const faltan = filas.filter((c) => !c.codigo).length;
+    if (faltan) lista.append(el('li', 'vacio', `⚠️ ${faltan} pedido(s) sin código guardado: usa "🔎 Buscar código" para recuperarlo y enviárselo al cliente.`));
+    filas.forEach((c) => lista.append(tarjetaCodigoEntregado(c)));
+  }
+
+  function tarjetaCodigoEntregado(c) {
+    const li = el('li', 'pedido');
+    const cabeza = el('div', 'pedido-cabeza');
+    cabeza.append(el('strong', '', `${JUEGOS[c.juego] || c.juego} · ${c.paquete}`),
+      el('span', 'etiqueta etiqueta--' + (ETIQUETA_CODIGO[c.estado] || 'pendiente'), ESTADOS[c.estado] || c.estado));
+    li.append(cabeza);
+    if (c.codigo) {
+      const fila = el('div', 'borrar-fila');
+      fila.append(el('strong', 'codigo-nombre', c.codigo));
+      fila.append(boton('Copiar', 'btn-ver', async (b) => {
+        try { await navigator.clipboard.writeText(c.codigo); b.textContent = '¡Copiado!'; } catch (e) { b.textContent = c.codigo; }
+      }));
+      li.append(fila);
+    } else {
+      const fila = el('div', 'borrar-fila');
+      fila.append(el('span', 'precio-detalle', 'Sin código guardado.'));
+      fila.append(boton('🔎 Buscar código', 'btn-ver', async (b) => {
+        b.disabled = true;
+        b.textContent = 'Buscando…';
+        try {
+          const r = await llamarAdmin('codigo_buscar', { idPedido: c.id_pedido });
+          if (r.status === 'success' && r.codigo) {
+            await navigator.clipboard.writeText(r.codigo).catch(() => {});
+            alert(`✅ Código encontrado (copiado al portapapeles y guardado en el pedido):\n\n${r.codigo}`);
+            await cargarCodigosEntregados().catch(() => {});
+            return;
+          }
+          alert(r.message || 'No se encontró el código en Central One.');
+        } catch (e) {
+          alert('No se pudo consultar Central One. Intenta de nuevo.');
+        }
+        b.disabled = false;
+        b.textContent = '🔎 Buscar código';
+      }));
+      li.append(fila);
+      if (c.nota_admin) li.append(el('span', 'precio-detalle', String(c.nota_admin).slice(0, 200)));
+    }
+    // Referencias: la COMPLETA del pago que se usó (tabla pagos) y los últimos 5 que escribió el cliente
+    const refs = [c.referencias_pago ? `pago ${c.referencias_pago}` : '', c.referencia ? `cliente …${c.referencia}` : ''].filter(Boolean).join(' · ');
+    const quien = [c.correo || '', c.whatsapp || '', c.cuenta || ''].filter(Boolean).join(' · ');
+    li.append(el('span', '', [fecha(c.creado), refs, c.precio ? `${bs(c.precio)} Bs` : '', quien].filter(Boolean).join(' · ')));
+    // Enviar el código por WhatsApp a la cuenta (si dejó su número) con el mensaje listo
+    if (c.codigo && c.whatsapp) {
+      const acciones = el('div', 'acciones-cuenta');
+      acciones.append(enlaceWhatsapp(c.whatsapp, `Hola, soy Level Up 🎮. Aquí tienes tu código de ${c.paquete}: ${c.codigo}`));
+      li.append(acciones);
+    }
+    return li;
+  }
+  $('buscarCodigos').addEventListener('input', () => {
+    clearTimeout(buscarCodigosTimer);
+    buscarCodigosTimer = setTimeout(() => cargarCodigosEntregados().catch(() => {}), 300);
+  });
+  $('filtroJuegoCodigos').addEventListener('change', () => { cargarCodigosEntregados().catch(() => {}); });
 
   // Paquetes: precio, unión con Central One y crear nuevos (admin_precio_guardar de supabase/precios.sql)
   function opcionesCentralOne(select, sinUsar, actual) {

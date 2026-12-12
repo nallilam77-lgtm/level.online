@@ -60,7 +60,8 @@ async function comun(req, res) {
 // más recientes de la cuenta (la lista viene de la más nueva a la más vieja). Para de buscar al llegar a
 // pedidos de antes de la recarga (`desde`) o al pasar `hasta` (marca de tiempo: la función tiene 30 s).
 // Lanza si Central One no responde a la primera página (entonces no se rehace nada).
-async function pedidosDe(apiKey, idPedido, opciones) {
+// Exportada: también la usa _lib/codigo-buscar.js (panel → Códigos → "Buscar código").
+export async function pedidosDe(apiKey, idPedido, opciones) {
   return (await pedidosDeVarios(apiKey, [idPedido], opciones)).get(idPedido) || [];
 }
 // Lo mismo para varias recargas con UNA sola lista de Central One (Map idPedido → pedidos)

@@ -25,3 +25,6 @@ recursos-juego/
 clave.txt
 *.exe
 .claude/sessions/
+
+# Secretos locales (NUNCA subir)
+api central.txt

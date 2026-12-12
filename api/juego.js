@@ -31,6 +31,8 @@ export default async function handler(req, res) {
     // Panel admin → Revisión: verificar en Central One y rehacer una recarga (solo administrador; _lib/revision.js)
     if (req.query.accion === 'revision_verificar') return (await import('./_lib/revision.js')).verificarRevision(req, res);
     if (req.query.accion === 'revision_rehacer') return (await import('./_lib/revision.js')).rehacerRevision(req, res);
+    // Panel admin → Códigos: recuperar el código de un pedido que quedó sin él (solo administrador; _lib/codigo-buscar.js)
+    if (req.query.accion === 'codigo_buscar') return (await import('./_lib/codigo-buscar.js')).buscarCodigo(req, res);
     // Arena de Duelo de Acero (_lib/arena.js; aquí y no en un archivo propio: el plan de Vercel admite 12 funciones)
     if (Object.hasOwn(ACCIONES_ARENA, req.query.accion)) return (await import('./_lib/arena.js'))[ACCIONES_ARENA[req.query.accion]](req, res);
     // Panel → Precios: un pedido que espera stock se cambia por otro paquete (solo administrador; _lib/esperas.js)

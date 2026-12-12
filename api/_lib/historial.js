@@ -24,6 +24,7 @@ const MANUALES = new Set(['fcmobile', 'codmobile', 'clashroyale']);
 const JUEGOS_CENTRALONE_NUEVOS = new Set([
   'arenabreakout', 'arenabreakoutinfinite', 'pubgmobile', 'honorofkings',
   'monsterhunteroutlanders', 'farlight', 'marvelrivals', 'lordsmobile',
+  'robloxid', 'tiktok',
 ]);
 export const ESTADOS = ['pendiente', 'en_proceso', 'completado', 'incompleto', 'en_revision', 'problema', 'reembolsado'];
 
@@ -146,6 +147,12 @@ async function guardarFila({ usuario: promesaUsuario, juego, body, pedido, respu
   // Código de descuento usado (la recarga ya lo validó antes de tocar el pago). Al quedar el pedido
   // entregado, Supabase suma la venta y la comisión al código (disparador codigos_contar_venta).
   const codigoDescuento = normalizarCodigoDescuento(body?.codigoDescuento);
+  // Código entregado en pantalla (tiendas de código: Roblox, Gift Cards y las de centralone-nuevos,
+  // TikTok incluido). La columna SOLO se incluye cuando hay código: si se escribiera null, el upsert
+  // borraría un código que el webhook de Central One guardó primero (el aviso puede llegar antes que
+  // esta fila, que se escribe después de responder).
+  const codigo = (juego === 'roblox' || juego === 'giftcards' || JUEGOS_CENTRALONE_NUEVOS.has(juego)) && cuerpo.code
+    ? corto(cuerpo.code, 80) : '';
   await guardar('recargas', {
     id_pedido: corto(pedido.idPedido, 80), usuario, juego,
     ...cuentaVisible(juego, pedido.cuenta, body),
@@ -153,8 +160,7 @@ async function guardarFila({ usuario: promesaUsuario, juego, body, pedido, respu
     precio: Number.isFinite(precio) && precio > 0 ? Math.round(precio * 100) / 100 : null,
     referencia: referencia ? referencia.slice(-6) : null,
     estado: estadoDeRespuesta(juego, cuerpo),
-    codigo: (juego === 'roblox' || juego === 'giftcards' || JUEGOS_CENTRALONE_NUEVOS.has(juego)) && cuerpo.code
-      ? corto(cuerpo.code, 80) : null,
+    ...(codigo && { codigo }),
     clave_hash: cuerpo.tokenComplemento ? huella(cuerpo.tokenComplemento) : null,
     codigo_descuento: CODIGO_DESCUENTO_VALIDO.test(codigoDescuento) ? codigoDescuento : null,
     ...(nota && { nota_admin: nota }),

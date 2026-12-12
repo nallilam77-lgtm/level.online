@@ -13,6 +13,7 @@
     giftcards: 'Gift Cards', arenabreakout: 'Arena Breakout', arenabreakoutinfinite: 'Arena Breakout Infinite',
     pubgmobile: 'PUBG Mobile', honorofkings: 'Honor of Kings', monsterhunteroutlanders: 'Monster Hunter Outlanders',
     farlight: 'Farlight 84', marvelrivals: 'Marvel Rivals', lordsmobile: 'Lords Mobile',
+    robloxid: 'Roblox por ID', tiktok: 'TikTok',
   };
   const MANUALES = ['fcmobile', 'codmobile', 'clashroyale'];
   const ESTADOS = {

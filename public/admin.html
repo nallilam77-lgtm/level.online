@@ -22,7 +22,7 @@
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=94" defer></script>
+  <script src="/js/admin.js?v=95" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -53,6 +53,7 @@
             <button type="button" role="tab" data-seccion="manuales" aria-selected="false">Manuales <span class="contador-pestana" id="contadorManuales" hidden></span></button>
             <button type="button" role="tab" data-seccion="revisarpagos" aria-selected="false">Revisar pagos <span class="contador-pestana" id="contadorPagos" hidden></span></button>
             <button type="button" role="tab" data-seccion="pagos" aria-selected="false">Pagos recibidos</button>
+            <button type="button" role="tab" data-seccion="codigos" aria-selected="false">Códigos</button>
             <button type="button" role="tab" data-seccion="rapida" aria-selected="false">⚡ Recarga rápida</button>
           </div>
         </div>
@@ -307,6 +308,28 @@
             <button type="submit" class="btn btn--chico" id="btnPagoManual">Agregar pago</button>
             <p class="mensaje-form" id="mensajePagoManual" role="status"></p>
           </form>
+        </div>
+      </section>
+
+      <!-- CÓDIGOS (supabase/codigos-entregados.sql): todos los pedidos de tiendas que entregan código
+           (Roblox, Gift Cards, TikTok, PUBG Mobile y Honor of Kings) con el código y la referencia del pago
+           que se usó. Los que quedaron sin código se recuperan con "Buscar código" (api/_lib/codigo-buscar.js). -->
+      <section class="seccion" id="seccion-codigos" hidden>
+        <div class="tarjeta">
+          <div class="fila-titulo">
+            <h2>Códigos entregados</h2>
+            <select id="filtroJuegoCodigos" aria-label="Filtrar por juego">
+              <option value="">Todos los juegos</option>
+              <option value="tiktok">TikTok</option>
+              <option value="roblox">Roblox</option>
+              <option value="giftcards">Gift Cards</option>
+              <option value="pubgmobile">PUBG Mobile</option>
+              <option value="honorofkings">Honor of Kings</option>
+            </select>
+          </div>
+          <p class="nota">Todo lo que se entrega como <strong>código</strong>: qué código, en qué pedido y con qué referencia se pagó. Si un pedido no tiene código guardado, <strong>🔎 Buscar código</strong> lo pide a Central One y lo guarda (el cliente lo ve en su perfil). Corre <code>supabase/codigos-entregados.sql</code> si la lista no carga.</p>
+          <input type="search" id="buscarCodigos" class="buscar" placeholder="Buscar por referencia, código, paquete, correo o pedido…" aria-label="Buscar códigos entregados" autocomplete="off">
+          <ul class="pedidos" id="listaCodigosEntregados"></ul>
         </div>
       </section>
 
