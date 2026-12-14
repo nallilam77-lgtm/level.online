@@ -271,7 +271,7 @@
     $('campoClave').style.display = m.clave ? '' : 'none';
     $('labelClave').textContent = `Contraseña de ${nombre}`;
     // Supercell ID entra con un código que llega al correo: se pide por WhatsApp en el momento
-    $('avisoSupercell').style.display = m.clave ? 'none' : 'block';
+    $('avisoSupercell').style.display = m.id === 'supercell' ? 'block' : 'none';
     $('avisoClave').style.display = m.clave ? 'block' : 'none';
   }
 
@@ -290,6 +290,8 @@
     $('filaResumenCodigo').hidden = !codigo;
     $('resumenCodigo').textContent = codigo || '';
     $('btnEnviarPedido').disabled = false;
+    $('btnEnviarPedido').textContent = 'Enviar pedido';
+    $('btnVolverCuenta').disabled = false;
     $('modalCuenta').style.display = 'flex';
     setTimeout(() => $('inputUsuario').focus({ preventScroll: true }), 50);
   }
@@ -314,10 +316,27 @@
     return true;
   }
 
+  function actualizarProceso(texto, progreso) {
+    $('textoContadorAnimado').textContent = texto;
+    $('barraProgresoFill').style.width = `${progreso}%`;
+    document.querySelector('#pantallaProcesando .progress-bar-container').setAttribute('aria-valuenow', String(progreso));
+  }
+
+  function ocultarProceso() {
+    $('pantallaProcesando').style.display = 'none';
+    $('checkoutSection').removeAttribute('aria-busy');
+  }
+
+  const pausaVisual = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   async function enviarPedido() {
     if (enviando || !datosValidos()) return;
     enviando = true;
+    let registrado = false;
     $('btnEnviarPedido').disabled = true;
+    $('btnEnviarPedido').textContent = 'PROCESANDO…';
+    $('btnVolverCuenta').disabled = true;
+    $('btnComprar').disabled = true;
     const m = metodoElegido();
     const telefono = celular($('inputWhatsapp').value);
     guardarWhatsapp(telefono);
@@ -332,28 +351,44 @@
       ...(descuento?.codigo() && { codigoDescuento: descuento.codigo() }),
     };
     $('modalCuenta').style.display = 'none';
+    $('checkoutSection').setAttribute('aria-busy', 'true');
+    actualizarProceso('📄 Adjuntando comprobante en servidor...', 20);
     $('pantallaProcesando').style.display = 'flex';
-    $('textoProcesando').textContent = 'Subiendo tu comprobante...';
 
     try {
       cuerpo.url_capture = await subirComprobante($('inputComprobante').files[0]);
-      $('textoProcesando').textContent = 'Verificando tu pago...';
+      actualizarProceso('🔍 Verificando tu pago y registrando tu pedido...', 45);
       const res = await fetch(API_PEDIDO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
       let data = {};
       try { data = await res.json(); } catch (e) { /* respuesta vacía */ }
-      $('pantallaProcesando').style.display = 'none';
       if (data.status === 'success') {
+        registrado = true;
         // La contraseña ya está en camino: se borra de la página
         $('inputClave').value = '';
+        actualizarProceso('✅ Pago verificado. Registrando tu pedido...', 75);
+        await pausaVisual(250);
+        actualizarProceso('🚀 ¡Pedido recibido!', 100);
+        await pausaVisual(350);
+        ocultarProceso();
         mostrarExito(data, telefono);
       } else {
+        ocultarProceso();
         mostrarError(data.message || 'No pudimos registrar tu pedido. Intenta de nuevo en un momento.');
       }
     } catch (e) {
-      $('pantallaProcesando').style.display = 'none';
+      ocultarProceso();
       mostrarError('Fallo de conexión. Revisa tu internet: si el pago ya se descontó, escríbenos por WhatsApp con tu referencia antes de volver a intentar.');
     } finally {
+      ocultarProceso();
       enviando = false;
+      if (!registrado) {
+        $('btnEnviarPedido').disabled = false;
+        $('btnEnviarPedido').textContent = 'Enviar pedido';
+        $('btnVolverCuenta').disabled = false;
+        $('btnComprar').disabled = false;
+      } else {
+        $('btnEnviarPedido').textContent = 'Pedido recibido';
+      }
     }
   }
 

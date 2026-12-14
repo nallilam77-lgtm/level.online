@@ -27,6 +27,7 @@
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
   --shadow-glow: 0 10px 25px -5px rgba(var(--game-rgb), 0.2);
   --shadow-glow-hover: 0 12px 30px -5px rgba(var(--game-rgb), 0.35);
+  --overlay-pantalla: rgba(0, 0, 0, 0.94);
 }
 
 * { box-sizing: border-box; }
@@ -979,4 +980,70 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .grupo-flecha { transition: none; }
+}
+
+/* Confirmación y procesamiento: mismo ciclo visual de Blood Strike y Roblox.
+   Los colores siguen saliendo de las variables --game-* de cada tienda. */
+body.modal-abierto { overflow: hidden; }
+body.modal-abierto .sticky-cta { visibility: hidden; }
+.overlay-pantalla {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 15px calc(15px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--overlay-pantalla);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.overlay-pantalla[hidden] { display: none !important; }
+.overlay-pantalla .modal-content,
+.modal-anime-card {
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 24px 18px;
+  border: 2px solid var(--game-text);
+  border-radius: 20px;
+  background: var(--surface-deeper);
+  box-shadow: var(--shadow-lg), 0 0 40px rgba(var(--game-rgb), 0.3);
+  text-align: center;
+  animation: procesoEntrada 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.overlay-pantalla .modal-content { max-width: 420px; }
+.modal-titulo {
+  margin: 0 0 8px;
+  color: var(--game-text);
+  font: 900 19px/1.25 'Montserrat', sans-serif;
+  text-transform: uppercase;
+}
+.modal-texto { margin: 0 0 16px; color: var(--text-muted); font-size: 12px; line-height: 1.55; }
+.confirmacion-resumen { display: grid; gap: 0; margin: 0 0 14px; padding: 4px 14px; border: 1px solid var(--border-glass); border-radius: 12px; background: var(--bg-deep); text-align: left; }
+.confirmacion-resumen > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border-glass); }
+.confirmacion-resumen > div:last-child { border-bottom: 0; }
+.confirmacion-resumen dt { color: var(--text-muted); font-size: 11px; }
+.confirmacion-resumen dd { margin: 0; color: var(--game-text); font-size: 12px; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.confirmacion-aviso { margin: 0 0 16px; padding: 11px; border: 1px solid rgba(var(--game-rgb), 0.38); border-radius: 10px; background: rgba(var(--game-rgb), 0.09); color: var(--text-main); font-size: 11px; line-height: 1.5; text-align: left; }
+.modal-botones { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.modal-botones .btn-primary,
+.modal-botones .btn-secondary { width: 100%; min-height: 48px; margin: 0; }
+.anime-avatar-box { width: 120px; height: 120px; margin: 0 auto 15px; overflow: hidden; border: 2px solid var(--game-text); border-radius: 20px; box-shadow: 0 0 20px rgba(var(--game-rgb), 0.4); }
+.anime-avatar-box img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.anime-status-text { min-height: 44px; margin: 0 0 16px; color: var(--game-text); font: 800 14px/1.5 'Montserrat', sans-serif; }
+.progress-bar-container { width: 100%; height: 8px; overflow: hidden; border: 1px solid var(--border-glass); border-radius: 8px; background: var(--bg-deep); }
+.progress-bar-fill { width: 5%; height: 100%; background: var(--game-gradient); box-shadow: 0 0 10px var(--game-accent); transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.procesando-nota { margin: 14px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+@keyframes procesoEntrada { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 380px) {
+  .overlay-pantalla .modal-content,
+  .modal-anime-card { padding: 20px 14px; }
+  .modal-botones { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay-pantalla .modal-content,
+  .modal-anime-card { animation: none; }
 }

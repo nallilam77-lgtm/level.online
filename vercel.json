@@ -15,6 +15,11 @@
   "crons": [
     { "path": "/api/ia-soporte?accion=limpiar", "schedule": "5 4 * * *" }
   ],
+  "redirects": [
+    { "source": "/fcmobile.html", "destination": "/", "permanent": false },
+    { "source": "/codmobile.html", "destination": "/", "permanent": false },
+    { "source": "/clashroyale.html", "destination": "/", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/precios", "destination": "/api/juego?juego=freefire&accion=precios" },
     { "source": "/api/precios-bloodstrike", "destination": "/api/juego?juego=bloodstrike&accion=precios" },

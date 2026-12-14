@@ -46,7 +46,7 @@
   <script src="/js/visor-imagen.js?v=2" defer></script>
   <script src="/js/soporte-chat.js?v=14" defer></script>
   <script src="/js/mis-recargas.js?v=2" defer></script>
-  <script src="/js/tienda-manual.js?v=4" defer></script>
+  <script src="/js/tienda-manual.js?v=5" defer></script>
   <style>
     /* Acento del juego (COD Mobile: dorado militar): bordes, botones, sombras y glows. Ver .claude/UI_RULES.md */
     :root {
@@ -59,7 +59,7 @@
       --emblema-alto: 110px;
     }
   </style>
-  <link rel="stylesheet" href="css/tienda-manual.css?v=4">
+  <link rel="stylesheet" href="css/tienda-manual.css?v=5">
   <link rel="stylesheet" href="css/mis-recargas.css?v=1">
   <link rel="stylesheet" href="css/sesion.css?v=1">
   <link rel="stylesheet" href="css/pie-legal.css">
@@ -125,11 +125,13 @@
     </div>
   </div>
 
-  <!-- PROCESANDO -->
-  <div id="pantallaProcesando" class="overlay-pantalla" role="alertdialog" aria-modal="true" aria-labelledby="textoProcesando">
-    <div class="modal-content">
-      <div class="loader-spinner"></div>
-      <p class="modal-texto" id="textoProcesando">Verificando tu pago...</p>
+  <!-- PROCESANDO: misma tarjeta y etapas visuales de las páginas base -->
+  <div id="pantallaProcesando" class="overlay-pantalla" role="alertdialog" aria-modal="true" aria-labelledby="textoContadorAnimado" aria-busy="true">
+    <div class="modal-anime-card" id="cajaContenedorAnime">
+      <div class="anime-avatar-box"><picture><source srcset="/jugando.webp" type="image/webp"><img src="/jugando.gif" alt="Procesando pedido" width="120" height="120" loading="lazy"></picture></div>
+      <div class="anime-status-text" id="textoContadorAnimado" aria-live="polite">🔍 Iniciando sistema...</div>
+      <div class="progress-bar-container" role="progressbar" aria-label="Progreso del pedido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5"><div class="progress-bar-fill" id="barraProgresoFill" style="width: 5%;"></div></div>
+      <p class="procesando-nota">No cierres esta página ni vuelvas a pagar mientras registramos tu pedido.</p>
     </div>
   </div>
 

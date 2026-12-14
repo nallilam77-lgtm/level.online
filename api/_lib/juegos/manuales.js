@@ -208,6 +208,11 @@ export async function recargar(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido. Usa POST.' });
   const juego = String(req.query.juego);
   const datosJuego = JUEGOS[juego];
+  // Tiendas manuales retiradas para clientes. Los pedidos históricos y su seguimiento se conservan;
+  // solo una repetición interna iniciada por el administrador puede volver a entrar aquí.
+  if (!req.idPedidoForzado) {
+    return res.status(410).json({ status: 'error', message: 'Las recargas de este juego ya no están disponibles.' });
+  }
 
   try {
     if (!supabaseActivo()) return res.status(503).json({ status: 'error', message: MENSAJE_SIN_CONFIGURAR });

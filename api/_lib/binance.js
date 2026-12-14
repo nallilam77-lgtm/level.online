@@ -34,6 +34,9 @@ const JUEGOS = {
   marvelrivals: { nombre: 'Marvel Rivals', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
   lordsmobile: { nombre: 'Lords Mobile', idRegex: /^[A-Za-z0-9._-]{3,40}$/ },
 };
+// Solo se bloquean intentos nuevos de las tiendas manuales retiradas. JUEGOS conserva sus entradas
+// porque los intentos antiguos todavía deben poder consultarse y entregarse.
+const JUEGOS_MANUALES_RETIRADOS = new Set(['fcmobile', 'codmobile', 'clashroyale']);
 const UUID = /^[0-9a-f-]{36}$/i;
 
 function respuestaFalsa() {
@@ -105,6 +108,10 @@ async function intentoDe(usuario, idPedido) {
 export async function crearIntento(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido.' });
+  const juegoRetirado = String(req.body?.juego || '');
+  if (JUEGOS_MANUALES_RETIRADOS.has(juegoRetirado)) {
+    return res.status(410).json({ status: 'error', message: 'Las recargas de este juego ya no están disponibles.' });
+  }
   if (!supabaseActivo()) return res.status(503).json({ status: 'error', message: 'No disponible ahora.' });
   const usuario = await usuarioDelToken(tokenDe(req));
   if (!usuario) return res.status(401).json({ status: 'error', message: 'Entra con tu cuenta para pagar con Binance.' });
