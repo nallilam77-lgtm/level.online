@@ -1047,3 +1047,30 @@ body.modal-abierto .sticky-cta { visibility: hidden; }
   .overlay-pantalla .modal-content,
   .modal-anime-card { animation: none; }
 }
+
+/* Desenlaces del checkout: mismas acciones visibles en todas las tiendas adicionales. */
+.overlay-pantalla .modal-content.error-theme { border-color: var(--danger); }
+.overlay-pantalla .modal-content.warning-theme { border-color: var(--warning); }
+.overlay-pantalla .modal-content.success-theme { border-color: var(--success); }
+.error-theme .modal-titulo { color: var(--danger); }
+.warning-theme .modal-titulo { color: var(--warning); }
+.success-theme .modal-titulo { color: var(--success); }
+.modal-icono { margin-bottom: 8px; font-size: 44px; line-height: 1; }
+.modal-nota { margin: 12px 0; padding: 12px; border: 1px solid var(--border-glass); border-radius: 10px; background: var(--surface-deep); color: var(--text-main); font-size: 11px; line-height: 1.55; text-align: left; white-space: pre-line; }
+.modal-nota[hidden], #completarNota:empty { display: none; }
+.modal-nota.danger { border-color: var(--danger); color: var(--text-error); }
+.modal-nota.warning { border-color: var(--warning); color: var(--text-warning); }
+.btn-whatsapp,
+.btn-cerrar-dark,
+.overlay-pantalla .btn-comprobante { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 12px; padding: 10px 14px; border-radius: 11px; font: 900 12px 'Montserrat', sans-serif; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+.btn-whatsapp { border: 0; background: var(--accent-neon); color: var(--bg-deep); }
+.btn-cerrar-dark,
+.overlay-pantalla .btn-comprobante { border: 1px solid var(--border-glass); background: var(--surface-deep); color: var(--text-main); }
+.tx-caja { margin: 12px 0; padding: 14px; border: 1px solid var(--game-accent); border-radius: 10px; background: var(--bg-deep); color: var(--game-text); font: 900 16px/1.45 'Montserrat', sans-serif; overflow-wrap: anywhere; user-select: all; }
+.tx-caja.success { border-color: var(--success); color: var(--success); }
+.monto-detalle { display: grid; gap: 8px; margin: 12px 0; }
+.monto-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border-glass); border-radius: 10px; background: var(--bg-deep); color: var(--text-muted); font-size: 12px; }
+.monto-item strong { color: var(--game-text); }
+.monto-item.red strong { color: var(--danger); }
+.loader-spinner { display: inline-block; width: 40px; height: 40px; margin-bottom: 12px; border: 4px solid rgba(var(--game-rgb), 0.25); border-top-color: var(--game-text); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

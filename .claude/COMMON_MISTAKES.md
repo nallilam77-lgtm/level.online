@@ -360,3 +360,13 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Binance**: NO quitar las tres entradas de `JUEGOS` en `_lib/binance.js`: `entregar()` las necesita para intentos antiguos. Solo `crearIntento` rechaza juegos de `JUEGOS_MANUALES_RETIRADOS`. Así una compra USDT anterior todavía puede completarse, pero nadie puede crear una nueva.
 
 **Comprobación**: `POST /api/recargar?juego=<manual>` público = 410 antes de validar precio o tocar pago; `binance_crear` manual = 410 antes de reservar. La repetición administrativa con `req.idPedidoForzado` no cambia. No ejecutar compras reales para probarlo.
+
+## 30. Unificar confirmación y loader, pero dejar errores inline y complemento con `prompt` (corregido 2026-12-14)
+
+**Síntoma**: las adicionales ya tenían resumen y animación, pero "pago no encontrado"/"referencia repetida" seguían siendo texto fuera de pantalla; el pago insuficiente usaba un `prompt` nativo y el resultado no tenía la misma ventana de las páginas base.
+
+**Regla**: `tiendas-adicionales.js` debe generar y conectar TODO el ciclo, no solo `#modalConfirmacion` y `#pantallaProcesando`: insuficiente con `#modalInsuficiente` + referencia propia + "COMPLETAR PAGO", error con `#modalPagoNoEncontrado` + Soporte + "ENTENDIDO", pendiente con `#modalEnProceso`, código con `#modalExitosa` + copiar + comprobante. `mostrarErrorServidor` clasifica el mensaje real sin inventar contadores; nunca mostrar HTML del servidor con `innerHTML`. Al abrir error se cierra el loader; al cerrar error se devuelve foco/botón; el sticky reabre el resultado correcto.
+
+**Botones USDT**: el 2026-12-14 el dueño ordenó quitar los accesos visibles de Free Fire, Blood Strike, Mobile Legends e inicio. No confundir con borrar Binance: `_lib/binance.js`, configuración, pedidos e intentos antiguos se conservan. Antes de volver a mostrar un enlace a `/usdt.html`, pedir permiso explícito.
+
+**Prueba mínima**: código + copiar + cerrar/reabrir; directo en proceso; no encontrado/repetida/usado/conexión; insuficiente con referencia mala (no crea otra orden) y buena (mismo token, una subida); diez páginas a 360 px sin IDs duplicados. Nunca usar pagos reales.

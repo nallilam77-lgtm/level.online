@@ -895,7 +895,6 @@
           </div>
         </div>
         <span class="catalogo-count"><strong>15</strong> JUEGOS</span>
-        <a class="catalogo-usdt" href="/usdt.html">🟡 Pagar con USDT</a>
       </header>
       <div class="grid-container">
         <!-- Tarjeta Free Fire -->
@@ -1344,15 +1343,6 @@
         var img = document.getElementById('eventoBannerImg');
         if (ev.imagen) { img.src = ev.imagen; img.hidden = false; }
         banner.hidden = false;
-      }).catch(function () {});
-    })();
-    // Interruptor USDT: si está pausado o sin configurar, el botón del inicio no se muestra.
-    (function () {
-      var btn = document.querySelector('.catalogo-usdt');
-      if (!btn) return;
-      btn.hidden = true;
-      fetch('/api/juego?accion=binance_config').then(function (r) { return r.json(); }).then(function (c) {
-        if (c && c.activo) btn.hidden = false;
       }).catch(function () {});
     })();
   </script>

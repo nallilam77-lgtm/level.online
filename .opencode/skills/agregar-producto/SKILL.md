@@ -152,7 +152,7 @@ Copiar `public/tiktok.html` como base y adaptar:
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/tiendas-adicionales.css?v=5">
+  <link rel="stylesheet" href="/css/tiendas-adicionales.css?v=6">
   <link rel="stylesheet" href="/css/mis-recargas.css?v=1">
   <link rel="stylesheet" href="/css/pie-legal.css">
   <link rel="stylesheet" href="/css/descuento.css">
@@ -174,7 +174,7 @@ Copiar `public/tiktok.html` como base y adaptar:
   <script src="/js/canal.js?v=2" defer></script>
   <script src="/js/version-nueva.js?v=2" defer></script>
   <script src="/js/aviso-juego.js?v=2" data-juego="<clave>" defer></script>
-  <script src="/js/tiendas-adicionales.js?v=14" defer></script>
+  <script src="/js/tiendas-adicionales.js?v=15" defer></script>
 
   <style>
     /* Variables de acento del juego */

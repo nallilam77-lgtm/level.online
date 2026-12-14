@@ -68,23 +68,24 @@
   logo.src = config.logo;
   logo.alt = `${config.nombre} — Level Up`;
 
-  // Los dos pasos finales del molde base: revisar el pedido y después procesarlo.
-  // Se crean una sola vez aquí para que las diez tiendas tengan exactamente el mismo DOM.
+  // Todo el ciclo de las páginas base, compartido por las diez tiendas adicionales:
+  // confirmación → procesamiento → insuficiente / error / código / pedido en proceso.
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modalConfirmacion" class="overlay-pantalla" hidden role="dialog" aria-modal="true" aria-labelledby="tituloConfirmacion">
       <div class="modal-content">
-        <h2 class="modal-titulo" id="tituloConfirmacion">Confirma tu pedido</h2>
-        <p class="modal-texto">Revisa los datos antes de enviar. Después de confirmar no podrás cambiarlos durante el proceso.</p>
+        <h2 class="modal-titulo" id="tituloConfirmacion">⚠️ CONFIRMA TU PEDIDO</h2>
         <dl class="confirmacion-resumen">
-          <div><dt>Paquete</dt><dd id="confirmacionPaquete"></dd></div>
-          <div><dt>Entrega</dt><dd id="confirmacionEntrega"></dd></div>
-          <div id="filaConfirmacionCuenta"><dt>Cuenta</dt><dd id="confirmacionCuenta"></dd></div>
-          <div><dt>Referencia</dt><dd id="confirmacionReferencia"></dd></div>
-          <div><dt>Total</dt><dd id="confirmacionMonto"></dd></div>
+          <div id="filaConfirmacionCuenta"><dt id="confirmacionEtiquetaCuenta">ID de Jugador:</dt><dd id="confirmacionCuenta"></dd></div>
+          <div id="filaConfirmacionJugador"><dt>Jugador:</dt><dd id="confirmacionJugador"></dd></div>
+          <div><dt>Recibirás:</dt><dd id="confirmacionPaquete"></dd></div>
+          <div><dt>Entrega:</dt><dd id="confirmacionEntrega"></dd></div>
+          <div><dt>Tu Pago:</dt><dd id="confirmacionMonto"></dd></div>
+          <div><dt>WhatsApp:</dt><dd id="confirmacionWhatsapp"></dd></div>
+          <div><dt>Referencia:</dt><dd id="confirmacionReferencia"></dd></div>
         </dl>
         <p class="confirmacion-aviso" id="confirmacionAviso"></p>
         <div class="modal-botones">
-          <button class="btn-secondary" id="btnCancelarConfirmacion" type="button">VOLVER</button>
+          <button class="btn-secondary" id="btnCancelarConfirmacion" type="button">REVISAR</button>
           <button class="btn-primary" id="btnConfirmarPedido" type="button">¡SÍ, ENVIAR!</button>
         </div>
       </div>
@@ -96,10 +97,62 @@
         <div class="progress-bar-container" role="progressbar" aria-label="Progreso de la compra" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5"><div class="progress-bar-fill" id="barraProgresoFill" style="width: 5%;"></div></div>
         <p class="procesando-nota">No cierres esta página ni vuelvas a pagar mientras verificamos tu pedido.</p>
       </div>
+    </div>
+    <div id="modalInsuficiente" class="overlay-pantalla" hidden role="dialog" aria-modal="true" aria-labelledby="tituloInsuficiente">
+      <div class="modal-content warning-theme">
+        <h2 class="modal-titulo" id="tituloInsuficiente">⚠️ PAGO INSUFICIENTE</h2>
+        <p class="modal-texto">Tu pago quedó guardado. Para completar este mismo pedido, paga la diferencia y escribe los últimos 5 dígitos del nuevo pago.</p>
+        <div class="monto-detalle"><div class="monto-item red"><span>Falta por pagar:</span><strong id="completarFaltante"></strong></div></div>
+        <label class="field" for="inputRefCompletar">Últimos 5 dígitos del nuevo pago
+          <input class="input" id="inputRefCompletar" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="Ej. 12345">
+        </label>
+        <p class="modal-nota" id="completarNota" role="status"></p>
+        <button class="btn-primary" id="btnCompletarPago" type="button">COMPLETAR PAGO</button>
+        <a class="btn-whatsapp" id="insuficienteSoporte" href="#" target="_blank" rel="noopener noreferrer">💬 ESCRIBIR A SOPORTE</a>
+        <button class="btn-cerrar-dark" id="btnCerrarInsuficiente" type="button">ENTENDIDO</button>
+      </div>
+    </div>
+    <div id="modalPagoNoEncontrado" class="overlay-pantalla" hidden role="alertdialog" aria-modal="true" aria-labelledby="tituloErrorGeneral">
+      <div class="modal-content error-theme">
+        <h2 class="modal-titulo" id="tituloErrorGeneral">❌ ATENCIÓN</h2>
+        <p id="textoErrorPago" class="modal-texto">Tuvimos algunos inconvenientes procesando tu solicitud.</p>
+        <div id="notaErrorExtra" class="modal-nota danger"></div>
+        <a id="errorSoporte" class="btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer">💬 ESCRIBIR A SOPORTE</a>
+        <button class="btn-cerrar-dark" id="btnCerrarErrorGeneral" type="button">ENTENDIDO</button>
+      </div>
+    </div>
+    <div id="modalEnProceso" class="overlay-pantalla" hidden role="dialog" aria-modal="true" aria-labelledby="tituloEnProceso">
+      <div class="modal-content warning-theme">
+        <div class="loader-spinner" aria-hidden="true"></div>
+        <h2 class="modal-titulo" id="tituloEnProceso">¡RECARGA EN PROCESO!</h2>
+        <p class="modal-texto" id="textoEnProceso">Tu pago fue verificado. La recarga puede tardar un poco más en reflejarse.</p>
+        <div class="modal-nota warning" id="notaEnProceso">⏳ No vuelvas a pagar la misma referencia. Consulta el estado desde el inicio o tu perfil.</div>
+        <a class="btn-whatsapp" id="procesoSoporte" href="#" target="_blank" rel="noopener noreferrer">💬 ESCRIBIR A SOPORTE</a>
+        <button class="btn-cerrar-dark" id="btnCerrarEnProceso" type="button">ENTENDIDO</button>
+      </div>
+    </div>
+    <div id="modalExitosa" class="overlay-pantalla" hidden role="dialog" aria-modal="true" aria-labelledby="tituloExito">
+      <div class="modal-content success-theme">
+        <div class="modal-icono" aria-hidden="true">✅</div>
+        <h2 class="modal-titulo" id="tituloExito">¡CÓDIGO LISTO!</h2>
+        <p class="modal-texto" id="textoExito">Guarda este código para canjearlo.</p>
+        <div class="tx-caja success" id="codigoExito"></div>
+        <button class="btn-primary" id="btnCopiarCodigoExito" type="button">📋 COPIAR CÓDIGO</button>
+        <button class="btn-comprobante" data-comprobante-ultimo type="button">GUARDAR COMPROBANTE</button>
+        <button class="btn-cerrar-dark" id="btnCerrarExito" type="button">ENTENDIDO</button>
+      </div>
     </div>`);
 
   const modalConfirmacion = $('modalConfirmacion');
   const pantallaProcesando = $('pantallaProcesando');
+  const modalInsuficiente = $('modalInsuficiente');
+  const modalPagoNoEncontrado = $('modalPagoNoEncontrado');
+  const modalEnProceso = $('modalEnProceso');
+  const modalExitosa = $('modalExitosa');
+  let tipoResultado = '';
+  let complementoResolver = null;
+  const enlaceSoporte = `https://wa.me/584228887089?text=${encodeURIComponent(`Hola Level Up, necesito ayuda con mi recarga de ${config.nombre}.`)}`;
+  ['errorSoporte', 'procesoSoporte', 'insuficienteSoporte'].forEach((id) => { $(id).href = enlaceSoporte; });
 
   function sincronizarVentanas() {
     const abierta = [...document.querySelectorAll('.overlay-pantalla, .adv-overlay')].some((ventana) => !ventana.hidden);
@@ -137,6 +190,70 @@
   }
 
   const pausaVisual = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function mostrarErrorGeneral(titulo, mensaje, nota = '') {
+    cerrarProceso();
+    $('tituloErrorGeneral').textContent = titulo;
+    $('textoErrorPago').textContent = mensaje;
+    $('notaErrorExtra').textContent = nota;
+    $('notaErrorExtra').hidden = !nota;
+    abrirVentana(modalPagoNoEncontrado);
+    $('btnCerrarErrorGeneral').focus({ preventScroll: true });
+  }
+
+  function mostrarErrorServidor(data) {
+    const mensaje = String(data?.message || 'No pudimos procesar el pedido. Si pagaste, contacta soporte antes de intentarlo otra vez.');
+    const texto = mensaje.toLowerCase();
+    if (texto.includes('repetid')) {
+      mostrarErrorGeneral('❌ REFERENCIA REPETIDA', mensaje, 'Si ese pedido es tuyo, espera su confirmación y no vuelvas a enviar la misma referencia.');
+    } else if (texto.includes('usado') || texto.includes('usada') || texto.includes('gastado') || texto.includes('procesando esta referencia')) {
+      mostrarErrorGeneral('❌ PAGO YA USADO', 'El sistema detectó que esta referencia ya fue utilizada en otro pedido.', `${mensaje}\n\nSi crees que esto es un error, escribe a soporte con la referencia completa.`);
+    } else if (texto.includes('no encontr') || texto.includes('no existe') || texto.includes('no localiz')) {
+      mostrarErrorGeneral('❌ PAGO NO ENCONTRADO', mensaje, 'Verifica los últimos 5 dígitos, que el monto sea exacto y que hayas pagado al banco correcto. Si acabas de pagar, espera un minuto antes de intentarlo de nuevo.');
+    } else {
+      mostrarErrorGeneral('❌ ERROR', mensaje, 'Si ya pagaste, no vuelvas a pagar la misma referencia. Escribe a soporte para revisar tu caso.');
+    }
+    mostrar(mensaje, 'error');
+  }
+
+  function pedirReferenciaComplemento(data) {
+    return new Promise((resolve) => {
+      complementoResolver = resolve;
+      $('completarFaltante').textContent = moneda(data.faltante);
+      $('inputRefCompletar').value = '';
+      $('completarNota').textContent = '';
+      abrirVentana(modalInsuficiente);
+      $('inputRefCompletar').focus({ preventScroll: true });
+    });
+  }
+
+  function resolverComplemento(referencia) {
+    if (!complementoResolver) return;
+    const resolver = complementoResolver;
+    complementoResolver = null;
+    cerrarVentana(modalInsuficiente);
+    resolver(referencia);
+  }
+
+  function abrirResultado() {
+    if (tipoResultado === 'codigo') {
+      $('codigoExito').textContent = $('codigoDigital').textContent;
+      abrirVentana(modalExitosa);
+      $('btnCerrarExito').focus({ preventScroll: true });
+      return;
+    }
+    if (tipoResultado === 'proceso') {
+      abrirVentana(modalEnProceso);
+      $('btnCerrarEnProceso').focus({ preventScroll: true });
+      return;
+    }
+    $('resultado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+  }
+
+  function cerrarResultado(ventana) {
+    cerrarVentana(ventana);
+    $('resultado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+  }
 
   function mostrar(texto, tipo = '') {
     estado.textContent = texto;
@@ -584,12 +701,16 @@
       // Un token solo sirve para el MISMO paquete y la MISMA cuenta; nunca se arrastra a otro pedido.
       pedido.tokenComplemento = complementosPendientes.get(claveComplemento(pedido)) || '';
       pedidoConfirmado = pedido;
-      $('confirmacionPaquete').textContent = nombreVisible(pedido.paquete);
-      $('confirmacionEntrega').textContent = pedido.entregaCodigo ? 'Código digital' : 'Recarga directa';
+      $('confirmacionEtiquetaCuenta').textContent = config.usaUsuario ? 'Usuario de Roblox:' : 'ID de Jugador:';
       $('filaConfirmacionCuenta').hidden = !pedido.requiereId;
       $('confirmacionCuenta').textContent = pedido.id;
-      $('confirmacionReferencia').textContent = pedido.referencia;
+      $('filaConfirmacionJugador').hidden = !pedido.requiereId;
+      $('confirmacionJugador').textContent = validacion?.player_name || 'Sin verificar';
+      $('confirmacionPaquete').textContent = nombreVisible(pedido.paquete);
+      $('confirmacionEntrega').textContent = pedido.entregaCodigo ? 'Código digital' : 'Recarga directa';
       $('confirmacionMonto').textContent = moneda(pedido.precio);
+      $('confirmacionWhatsapp').textContent = pedido.telefono || 'No proporcionado';
+      $('confirmacionReferencia').textContent = pedido.referencia;
       const aviso = pedido.entregaCodigo
         ? 'El código se mostrará al confirmar el pago. Guárdalo antes de salir; los códigos digitales no se pueden revertir.'
         : `La recarga se enviará al ${config.usaUsuario ? 'usuario' : 'ID'} indicado. Revísalo con cuidado: una entrega a una cuenta equivocada no se puede revertir.`;
@@ -643,7 +764,7 @@
         if (data.insuficiente && data.tokenComplemento) {
           complementosPendientes.set(claveComplemento(pedido), data.tokenComplemento);
           cerrarProceso();
-          const nuevo = prompt(`Pago incompleto. Faltan ${moneda(data.faltante)}. Escribe los últimos 5 dígitos del pago complementario cuando lo realices:`);
+          const nuevo = await pedirReferenciaComplemento(data);
           if (nuevo && /^\d{5}$/.test(nuevo.replace(/\D/g, ''))) {
             pedido.referencia = nuevo.replace(/\D/g, '');
             pedido.tokenComplemento = data.tokenComplemento;
@@ -658,14 +779,15 @@
         if (data.complementoInvalido) {
           // El complemento venció o ya no existe: la próxima confirmación vuelve al flujo de compra normal.
           complementosPendientes.delete(claveComplemento(pedido));
-          mostrar(data.message || 'Este pago por completar ya no está disponible. Vuelve a confirmar para hacer una compra nueva.', 'error');
-          $('estado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+          mostrarErrorGeneral('❌ COMPLEMENTO NO DISPONIBLE', data.message || 'Este pago por completar ya no está disponible.', 'Vuelve a confirmar para hacer una compra nueva. Si ya pagaste, escribe a soporte antes de repetir cualquier pago.');
           return;
         }
         if (data.status === 'success' && data.code) {
           guardarRecargaLocal(data, pedido.referencia, pedido);
           compraTerminada = true;
+          tipoResultado = 'codigo';
           complementosPendientes.delete(claveComplemento(pedido));
+          $('textoExito').textContent = data.message || 'Guarda este código para canjearlo. No lo compartas con nadie.';
           $('codigoDigital').textContent = data.code;
           $('copiarCodigo').hidden = false;
           $('resultadoTitulo').textContent = 'Código digital listo';
@@ -680,7 +802,10 @@
         if (data.status === 'success' || data.pendiente || data.solicitudPago) {
           guardarRecargaLocal(data, pedido.referencia, pedido);
           compraTerminada = true;
+          tipoResultado = 'proceso';
           complementosPendientes.delete(claveComplemento(pedido));
+          $('tituloEnProceso').textContent = data.solicitudPago ? '¡PEDIDO RECIBIDO!' : '¡RECARGA EN PROCESO!';
+          $('textoEnProceso').textContent = data.message || 'Tu pago fue verificado. La recarga puede tardar un poco más en reflejarse.';
           $('resultadoTitulo').textContent = data.solicitudPago ? 'Pedido recibido' : 'Pedido en proceso';
           $('codigoDigital').textContent = data.message || 'No pagues de nuevo. Consulta el estado desde el inicio o tu perfil.';
           $('copiarCodigo').hidden = !data.code;
@@ -690,13 +815,11 @@
           await pausaVisual(350);
           return;
         }
-        mostrar(data.message || 'No pudimos procesar el pedido. Si pagaste, contacta soporte antes de intentarlo otra vez.', 'error');
-        $('estado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+        mostrarErrorServidor(data);
         return;
       }
     } catch (e) {
-      mostrar(e.message || 'No pudimos enviar el pedido. Si pagaste, contacta soporte antes de intentarlo otra vez.', 'error');
-      $('estado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      mostrarErrorGeneral('⚠️ ERROR DE CONEXIÓN', 'Tuvimos inconvenientes al conectar con el servidor. Intenta nuevamente.', 'Si el pago ya se descontó, escribe a soporte con tu referencia antes de volver a intentarlo.');
     } finally {
       cerrarProceso();
       cargando = false;
@@ -704,7 +827,7 @@
       // Tras una compra terminada el botón principal queda bloqueado y el CTA flotante lleva al resultado.
       if (compraTerminada) {
         botonComprar.disabled = true;
-        $('resultado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+        abrirResultado();
       }
     }
   }
@@ -749,6 +872,39 @@
     botonComprar.focus({ preventScroll: true });
   });
   $('btnConfirmarPedido').addEventListener('click', comprar);
+  $('btnCompletarPago').addEventListener('click', () => {
+    const referencia = $('inputRefCompletar').value.replace(/\D/g, '');
+    if (!/^\d{5}$/.test(referencia)) {
+      $('completarNota').textContent = 'Escribe exactamente los últimos 5 dígitos del nuevo pago.';
+      $('inputRefCompletar').focus();
+      return;
+    }
+    resolverComplemento(referencia);
+  });
+  $('btnCerrarInsuficiente').addEventListener('click', () => resolverComplemento(null));
+  $('inputRefCompletar').addEventListener('input', (evento) => {
+    evento.target.value = evento.target.value.replace(/\D/g, '').slice(0, 5);
+    $('completarNota').textContent = '';
+  });
+  $('inputRefCompletar').addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter') $('btnCompletarPago').click();
+  });
+  $('btnCerrarErrorGeneral').addEventListener('click', () => {
+    cerrarVentana(modalPagoNoEncontrado);
+    botonComprar.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+    botonComprar.focus({ preventScroll: true });
+  });
+  $('btnCerrarEnProceso').addEventListener('click', () => cerrarResultado(modalEnProceso));
+  $('btnCerrarExito').addEventListener('click', () => cerrarResultado(modalExitosa));
+  $('btnCopiarCodigoExito').addEventListener('click', async () => {
+    const boton = $('btnCopiarCodigoExito');
+    try {
+      await navigator.clipboard.writeText($('codigoExito').textContent);
+      boton.textContent = '✓ CÓDIGO COPIADO';
+    } catch {
+      boton.textContent = 'SELECCIONA Y COPIA EL CÓDIGO';
+    }
+  });
   modalConfirmacion.addEventListener('click', (evento) => {
     if (evento.target !== modalConfirmacion || cargando) return;
     pedidoConfirmado = null;
@@ -756,14 +912,19 @@
     botonComprar.focus({ preventScroll: true });
   });
   document.addEventListener('keydown', (evento) => {
-    if (evento.key !== 'Escape' || modalConfirmacion.hidden || cargando) return;
+    if (evento.key !== 'Escape') return;
+    if (!modalInsuficiente.hidden) { resolverComplemento(null); return; }
+    if (!modalPagoNoEncontrado.hidden) { $('btnCerrarErrorGeneral').click(); return; }
+    if (!modalEnProceso.hidden) { cerrarResultado(modalEnProceso); return; }
+    if (!modalExitosa.hidden) { cerrarResultado(modalExitosa); return; }
+    if (modalConfirmacion.hidden || cargando) return;
     pedidoConfirmado = null;
     cerrarVentana(modalConfirmacion);
     botonComprar.focus({ preventScroll: true });
   });
   $('stickyCtaBtn').addEventListener('click', () => {
     if (compraTerminada) {
-      $('resultado').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      abrirResultado();
       return;
     }
     if (cargando || iniciando) return;
