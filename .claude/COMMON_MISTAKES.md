@@ -404,3 +404,15 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Configuración**: ejecutar `supabase/recibos_email.sql` y poner `RESEND_API_KEY` + `RESEND_FROM_EMAIL` en Vercel. El remitente debe ser de dominio verificado. Sin SQL/configuración/correo válido, se omite el envío y la compra sigue igual. Nunca escribir la llave en `public/` ni en el código.
 
 **Validación**: `api/recargar.js` exige correo solo en compra nueva pública. Complementos usan el correo del pedido original. Las 15 tiendas incluyen `#correoCliente`; adicionales v17. La referencia se enmascara y todo dato dinámico se escapa en HTML. El fallo de correo nunca bloquea pedido, historial ni webhook.
+
+## 34. Mismo sufijo usado, pero es un pago nuevo (corregido 2026-12-14)
+
+**Síntoma**: un pago nuevo comparte los últimos 5 con uno usado hace 2+ días y la página/revisión lo rechaza como si fuera repetido.
+
+**Causa**: `crearSolicitud` devolvía `usado` por el sufijo antes de crear la revisión y `solicitudResolver` volvía a bloquear cualquier huella con ese sufijo, aunque el administrador tuviera la referencia completa distinta.
+
+**Regla**: `pagos_tomar` sigue eligiendo primero un pago libre vigente con ese sufijo. Si no existe, `tomarPago` acepta `no_existe` Y `usado` como motivos para revisión manual. `crearSolicitud` permite la colisión, pero `solicitudResolver` solo bloquea por huella si NO hay referencia completa; `otroFormato` sigue rechazando la referencia EXACTA usada y exige confirmar que es distinta. Las huellas y el trigger `pagos_no_repetir_usado` no cambian: una notificación idéntica nunca vuelve a entrar.
+
+**Seguridad**: la colisión nunca se entrega sola por la página: queda pendiente para el administrador. Recarga rápida y los caminos sin revisión conservan el rechazo por sufijo usado. No reabrir tiendas manuales retiradas.
+
+**Prueba**: simular `pagos_tomar` → usado sin fila libre: debe crear solicitud y responder `por_aprobar`, sin llamadas reales. Verificar también la condición `usado && !escrita` en la aprobación.

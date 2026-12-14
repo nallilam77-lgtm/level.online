@@ -70,14 +70,8 @@ export async function pagosManualActivo() {
 export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
   try {
     if (!/^\d{5}$/.test(String(ultimos5)) || !(await pagosManualActivo())) return null;
-    // Un pago usado, aunque ya esté archivado, nunca debe convertirse en una solicitud para soltarlo a mano.
-    const [usado, huella] = await Promise.all([
-      leerDonde('pagos', `referencia=like.*${ultimos5}&estado=eq.usado&order=usado.desc&limit=1`, 'referencia,usado'),
-      leerDonde('pagos_usados', `referencia=like.*${ultimos5}&order=usado.desc&limit=1`, 'referencia,usado'),
-    ]);
-    const pagoUsado = usado?.[0] || huella?.[0];
-    if (pagoUsado) return { usado: true, referencia: pagoUsado.referencia };
-
+    // Una coincidencia de los últimos 5 con un pago usado NO se bloquea aquí: puede ser un pago nuevo.
+    // La aprobación sigue siendo manual y exige referencia completa distinta; la exacta usada se rechaza allí.
     const desde = new Date(Date.now() - DIAS_RECHAZO * 864e5).toISOString();
     const [rechazada] = (await leerDonde('pagos_solicitudes',
       `ultimos5=eq.${ultimos5}&estado=eq.rechazado&resuelto=gt.${desde}&order=resuelto.desc&limit=1`, 'nota')) || [];
@@ -310,7 +304,9 @@ export async function solicitudResolver(req, res) {
       if (llego) return res.status(409).json({ status: 'error', message: `Ya llegó un pago que termina en ${fila.ultimos5} (está "${llego.estado}"). Si es el mismo pago, escribe su referencia completa y se usa ese; si es otro, escribe la referencia completa de este.` });
       // Los pagos usados y sus huellas se conservan; sin la referencia completa no se suelta un sufijo ya gastado.
       const [usado] = (await leerDonde('pagos_usados', `referencia=like.*${fila.ultimos5}&order=usado.desc&limit=1`, 'referencia,usado')) || [];
-      if (usado) return res.status(409).json({ status: 'error', message: `Ya se usó un pago que termina en ${fila.ultimos5} (${usado.referencia}). Revisa sus recargas; si de verdad es otro pago, escribe la referencia completa.` });
+      // Sin referencia completa no se puede distinguir un pago nuevo de una reutilización.
+      // Con ella, otroFormato acepta solo una referencia distinta; la exacta usada sigue rechazada.
+      if (usado && !escrita) return res.status(409).json({ status: 'error', message: `Ya se usó un pago que termina en ${fila.ultimos5} (${usado.referencia}). Revisa sus recargas; si de verdad es otro pago, escribe la referencia completa.` });
       const [hecha] = (await leerDonde('recargas', `referencia=eq.${fila.ultimos5}&estado=in.(completado,en_proceso)&id_pedido=neq.${encodeURIComponent(fila.id_pedido || '-')}&creado=gt.${desde}`, 'cuenta,paquete')) || [];
       if (hecha) return res.status(409).json({ status: 'error', message: `Ya hay una recarga hecha con la referencia …${fila.ultimos5} (${hecha.paquete}, ${hecha.cuenta}) en los últimos 3 días. Si es el mismo pago, ya se entregó: rechaza esta. Si es otro pago, escribe su referencia completa.` });
     } catch (error) {

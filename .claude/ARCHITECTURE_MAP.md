@@ -273,3 +273,8 @@ Detalle de cada variable: `.env.example`.
 - `api/recargar.js` exige `body.email` solo en compra nueva pública (no complementos ni acciones admin). Las 15 tiendas tienen `#correoCliente`; adicionales JS v17. Ningún otro campo del payload cambia.
 - `historial.guardarFila` registra el destino con `recibo_registrar` y envía solo si `estadoDeRespuesta = completado`. `actualizarEstado` envía al pasar a completado (webhook). `completarFila` usa `recibo_renombrar` cuando el ID cambia: el código y el webhook posterior conservan el mismo correo.
 - `supabase/recibos_email.sql`: tabla `recibos_email` con destino, estado y detalle, RLS sin acceso cliente y RPC `recibo_registrar`, `recibo_reservar_envio`, `recibo_marcar`, `recibo_renombrar` (security definer solo service_role). Reserva atómica + idempotencia de Resend = no duplicados. Fallo de correo/tabla/configuración siempre secundario.
+
+## Colisión de referencias por los últimos 5 (2026-12-14)
+
+- `pagos_tomar` prioriza un pago libre vigente con ese sufijo. Si no hay, `motor-pagos.tomarPago` acepta `no_existe` y `usado` como motivos para revisión manual; `crearSolicitud` ya no rechaza por coincidencia de sufijo.
+- `solicitudResolver` bloquea una huella solo si no hay referencia completa; con ella, `otroFormato` exige que sea distinta y la exacta usada sigue rechazada. Las huellas y `pagos_no_repetir_usado` siguen impidiendo una notificación idéntica. Ver COMMON_MISTAKES #34.

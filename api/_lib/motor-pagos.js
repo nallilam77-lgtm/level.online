@@ -82,14 +82,14 @@ export async function tomarPago(ultimos5, idPedido, juego, precio = 0, { sinSoli
   if (sinSolicitud) return { encontrado: false, motivo: r?.motivo, message: MENSAJES_PAGO[r?.motivo] || MENSAJES_PAGO.no_existe };
   // No llegó la notificación: con "Verificar a mano" encendido queda por aprobar en el panel (_lib/pagos-manual.js;
   // import dinámico: pagos-manual usa externo.js, que importa este archivo)
-  if (r?.motivo === 'no_existe') {
+  // "usado" puede ser solo una coincidencia de sufijo con un pago viejo: también se deja revisar a mano.
+  // La referencia completa decide después; reutilizar la misma queda bloqueado en solicitudResolver.
+  if (['no_existe', 'usado'].includes(r?.motivo)) {
     const { crearSolicitud, MENSAJE_SOLICITUD, mensajeRechazada } = await import('./pagos-manual.js');
     const solicitud = await crearSolicitud(String(ultimos5), juego, precio, idPedido);
     if (solicitud?.fueraDePlazo) {
       return { encontrado: false, motivo: 'vencido', message: MENSAJES_PAGO.vencido };
     }
-    // Un pago usado nunca se manda a Revisión, aunque la limpieza lo haya archivado como huella.
-    if (solicitud?.usado) return { encontrado: false, motivo: 'usado', message: MENSAJES_PAGO.usado };
     // Ya se rechazó en "Revisar pagos": no se vuelve a anotar, el cliente ve el motivo
     if (solicitud?.rechazada) return { encontrado: false, motivo: 'rechazado', message: mensajeRechazada(solicitud.motivo) };
     // Ya hay otro pedido esperando con esa referencia: no se anota un segundo
