@@ -16,7 +16,7 @@ import { pedirJSON, conCache } from './externo.js';
 import { supabaseActivo, guardar, actualizar, rpc, leer, esAdminToken } from './supabase.js';
 import { tokenDe } from './historial.js';
 import { formatearVES } from './recarga-comun.js';
-import { llaveJuegosNuevos } from './centralone.js';
+import { llaveJuegosNuevos, tieneStockCentralOne } from './centralone.js';
 
 const URL_CATALOGO = 'https://portal.centraloneglobal.com/api/v1/catalog';
 const UUID = /^[0-9a-f-]{36}$/;
@@ -91,7 +91,7 @@ export async function actualizarCatalogo(juego) {
       nombre: corto(p.name, 120), familia: corto(p.product_family_name, 80), region: corto(p.region || p.market, 20),
       // Central One manda 4 decimales como texto: se guardan tal cual (numeric(12,4))
       costo_usd: Number.isFinite(costo) && costo >= 0 ? String(p.reseller_price) : null,
-      en_stock: p.in_stock === true && p.status !== 'inactive',
+      en_stock: tieneStockCentralOne(p),
       stock: Number.isInteger(p.available_stock) ? p.available_stock : null,
       precio_desde: p.price_updated_at || null,
       visto: ahora,

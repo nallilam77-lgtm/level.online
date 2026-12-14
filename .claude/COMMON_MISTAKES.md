@@ -382,3 +382,15 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Validación**: imagen obligatoria y de tipo `image/*` antes de `#modalConfirmacion` (máx. 4 MB); sin ella = 0 órdenes. Al comprar se conserva el mismo `FileReader` + `/api/subir-imagen` y el payload existente. No bajar la guardia ni cambiar el endpoint.
 
 **Prueba**: motor real `extraerReferencia` devuelve los 5; miniatura con `naturalWidth > 0`; dos capturas seguidas dejan la referencia de la nueva; editarla cambia la referencia enviada; una subida por compra/complemento. No depender de Tesseract ni compras reales para la prueba de integración.
+
+## 32. Gift Cards con stock, pero toda compra dice "agotado" (corregido 2026-12-14)
+
+**Síntoma**: el catálogo público muestra tarjetas y Central One tiene unidades, pero toda compra responde que el paquete está agotado.
+
+**Causas**: `datosParaPedido` solo miraba `in_stock === false` y no el conteo `available_stock`; además Gift Cards convertía CUALQUIER error (ID ausente, catálogo viejo, conexión) en `agotado: true`, ocultando el motivo real.
+
+**Regla**: usar `tieneStockCentralOne` en `centralone.js` y en la sincronización de `precios.js`: si `available_stock` trae número, manda (>0); si no trae conteo, manda `in_stock === true`; `status=inactive` siempre bloquea (sin importar mayúsculas). La comparación de `product_id` es case-insensitive. Antes de rechazar, Gift Cards puede releer el catálogo con `frescoMs: 0` UNA vez: es una lectura idempotente, nunca un reintento de `/orders`.
+
+**Mensajes**: `datosParaPedido` devuelve `tipo: 'no_existe' | 'sin_stock'`. Solo `sin_stock` o el rechazo `insufficient_stock` pueden producir `agotado: true`. Producto no encontrado, problema de datos o conexión = "producto no disponible ahora", nunca "agotado" automático. La liberación/protección de pagos y las Idempotency-Key no cambian.
+
+**Prueba**: casos puros de bandera/conteo/cero/texto/inactivo, sin llamar al proveedor ni comprar. Después de desplegar, comparar `/api/juego?juego=giftcards&accion=precios` (no debe romperse) y probar UNA compra real solo con monto de prueba autorizado por el dueño; no ejecutarla desde el agente.

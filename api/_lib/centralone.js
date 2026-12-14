@@ -12,6 +12,17 @@ const MAX_ANTIGUEDAD_AVISO_S = 300;
 const cabeceras = (apiKey) => ({ Authorization: `Bearer ${apiKey}` });
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Central One puede marcar in_stock=false aunque available_stock diga que quedan unidades.
+// Si hay conteo, el número manda; si no lo hay, se respeta la bandera del proveedor.
+export function tieneStockCentralOne(producto) {
+  const activo = String(producto?.status || '').toLowerCase() !== 'inactive';
+  const valor = producto?.available_stock;
+  if (valor !== null && valor !== undefined && valor !== '' && Number.isFinite(Number(valor))) {
+    return Number(valor) > 0 && activo;
+  }
+  return producto?.in_stock === true && activo;
+}
+
 // Las ocho tiendas nuevas reutilizan las llaves existentes. Preferimos roblox_nuevo porque las
 // opciones de código requieren codes:read; Blood Strike/Free Fire quedan como respaldo para recargas directas.
 export function llaveJuegosNuevos() {
@@ -50,9 +61,9 @@ export async function datosParaPedido({ apiKey, productId, idJugador, zona = '',
     console.error(`⚠️ Central One: no se pudo leer el catálogo (${error.message}). Se envía solo player_id${zona ? ' y zone_id' : ''}.`);
     return { payload: zona ? { player_id: idJugador, zone_id: zona } : { player_id: idJugador } };
   }
-  const producto = items.find((p) => p?.product_id === productId);
-  if (!producto) return { error: `El producto ${productId} no está en el catálogo de Central One (no habilitado, en pausa o inexistente).` };
-  if (producto.in_stock === false) return { error: `Central One no tiene stock de "${producto.name}" (${productId}).` };
+  const producto = items.find((p) => String(p?.product_id || '').toLowerCase() === String(productId || '').toLowerCase());
+  if (!producto) return { error: `El producto ${productId} no está en el catálogo de Central One (no habilitado, en pausa o inexistente).`, tipo: 'no_existe' };
+  if (!tieneStockCentralOne(producto)) return { error: `Central One no tiene stock de "${producto.name}" (${productId}).`, tipo: 'sin_stock' };
   if (!producto.requires_target) return { payload: null };
 
   const campos = Array.isArray(producto.target_schema) && producto.target_schema.length

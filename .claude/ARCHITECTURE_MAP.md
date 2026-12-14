@@ -261,3 +261,8 @@ Detalle de cada variable: `.env.example`.
 - El cuerpo de `/api/recargar` conserva exactamente las claves de cada juego. La instantánea se captura AL ABRIR la confirmación y es la única fuente del payload; el fondo queda `inert`. Los complementos se indexan por paquete+ID, `complementoInvalido` limpia esa clave y no se vuelve a subir la captura ni a llamar recursivamente al handler público. No hay reintentos automáticos.
 - FC Mobile, COD Mobile y Clash Royale conservan `modalCuenta` como confirmación con credenciales, pero usan la misma tarjeta/progreso en `tienda-manual.js` v5 + `tienda-manual.css` v5 y HTML v5. Error = botones recuperados; pedido registrado = compra bloqueada.
 - Auditoría y matriz de pruebas sin backend real en COMMON_MISTAKES #28.
+
+## Stock de Central One y Gift Cards (2026-12-14)
+
+- `centralone.js` exporta `tieneStockCentralOne`: `available_stock > 0` manda cuando existe conteo; sin conteo se usa `in_stock === true`; `status=inactive` bloquea. La misma regla guarda `centralone_catalogo.en_stock` en `_lib/precios.js`.
+- `datosParaPedido` compara `product_id` sin mayúsculas y clasifica `no_existe` frente a `sin_stock`. Gift Cards relee el catálogo una vez antes de rechazar, sin repetir `/orders`; solo la falta real de stock produce `agotado: true`. No cambian pagos, webhooks ni Idempotency-Key. Ver COMMON_MISTAKES #32.

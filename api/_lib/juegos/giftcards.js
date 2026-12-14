@@ -329,16 +329,26 @@ async function usarPagos(referencias, idPedido) {
 }
 
 // No se entregó nada: una compra nueva libera su pago; un pago completado queda guardado (WhatsApp)
-async function noEntregado({ idPedido, motivo, liberar, falloTecnico = false }) {
+async function noEntregado({ idPedido, motivo, liberar, falloTecnico = false, agotado = false }) {
   console.error(`❌ Gift Cards, pedido ${idPedido}: ${motivo}${liberar ? ' → se libera el pago' : ''}.`);
   if (liberar) {
     await cambiarPago(liberar, 'verificado', { soloSi: 'en_proceso' }).catch((e) =>
       console.error(`🚨 Gift Cards: no se pudo liberar el pago …${String(liberar).slice(-5)} del pedido ${idPedido}: ${e.message}`));
     return falloTecnico
       ? { status: 'error', sinCulpa: true, message: 'Fallo técnico momentáneo: tu pago no se usó. Intenta de nuevo en un minuto.' }
-      : { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro o abre el chat de soporte.' };
+      : {
+        status: 'error', ...(agotado && { agotado: true }), sinCulpa: true,
+        message: agotado
+          ? '⚠️ Este paquete se acaba de agotar. Tu pago no se usó: elige otro o abre el chat de soporte.'
+          : 'Este producto no está disponible ahora. Tu pago no se usó: elige otro paquete o abre el chat de soporte.',
+      };
   }
-  return { status: 'error', agotado: true, sinCulpa: true, message: '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: abre el chat de soporte y te lo entregamos.' };
+  return {
+    status: 'error', ...(agotado && { agotado: true }), sinCulpa: true,
+    message: agotado
+      ? '⚠️ Este paquete se agotó justo ahora. Tu pago anterior sigue guardado: abre el chat de soporte y te lo entregamos.'
+      : 'Este producto no está disponible ahora. Tu pago anterior sigue guardado: abre el chat de soporte para revisarlo.',
+  };
 }
 
 /**
@@ -358,15 +368,20 @@ async function comprarEnCentralOne({ apiKey, productId, referencias, liberar, te
   };
 
   // ¿Sigue en el catálogo y con stock? (antes de gastar saldo; una gift card no pide datos de nadie)
-  const datos = await datosParaPedido({ apiKey, productId, idJugador: '' });
-  if (datos.error) return noEntregado({ idPedido, motivo: datos.error, liberar });
+  let datos = await datosParaPedido({ apiKey, productId, idJugador: '' });
+  if (datos.error) {
+    // La copia de 15 min puede quedar vieja: se reintenta SOLO la lectura, nunca la creación del pedido.
+    console.error(`⚠️ Gift Cards: se vuelve a leer el catálogo antes de rechazar ${productId}: ${datos.error}`);
+    datos = await datosParaPedido({ apiKey, productId, idJugador: '', frescoMs: 0 });
+  }
+  if (datos.error) return noEntregado({ idPedido, motivo: datos.error, liberar, agotado: datos.tipo === 'sin_stock' });
 
   const orden = await crearPedidoCentralOne({
     apiKey, productId, payload: datos.payload, idempotencia: idPedido, nota: `Level Up ${idPedido}`, tiempoMs: TIEMPO_PEDIDO_CENTRALONE_MS,
   });
   if (orden.tipo === 'rechazo') {
     if (orden.codigo === 'insufficient_balance') console.error('🚨 Central One: SIN SALDO para comprar gift cards. Recargar saldo en el portal.');
-    return noEntregado({ idPedido, motivo: orden.motivo, liberar });
+    return noEntregado({ idPedido, motivo: orden.motivo, liberar, agotado: orden.codigo === 'insufficient_stock' });
   }
   if (orden.tipo === 'incierto') {
     console.error(`⚠️ Gift Cards (Central One), pedido ${idPedido}: ${orden.motivo}`);
