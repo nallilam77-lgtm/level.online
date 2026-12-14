@@ -1,6 +1,6 @@
 // =========================================================================
 // LECTOR DE REFERENCIAS DE PAGO MÓVIL (Tesseract.js, 100% en el navegador)
-// Compartido por freefire.html, roblox.html y bloodstrike.html.
+// Compartido por las páginas base, Gift Cards y todas las tiendas adicionales.
 // Uso: const ref5 = await LectorReferencia.leer(file, [telefonoTienda, cedulaTienda]);
 // =========================================================================
 (function () {

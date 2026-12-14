@@ -370,3 +370,15 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Botones USDT**: el 2026-12-14 el dueño ordenó quitar los accesos visibles de Free Fire, Blood Strike, Mobile Legends e inicio. No confundir con borrar Binance: `_lib/binance.js`, configuración, pedidos e intentos antiguos se conservan. Antes de volver a mostrar un enlace a `/usdt.html`, pedir permiso explícito.
 
 **Prueba mínima**: código + copiar + cerrar/reabrir; directo en proceso; no encontrado/repetida/usado/conexión; insuficiente con referencia mala (no crea otra orden) y buena (mismo token, una subida); diez páginas a 360 px sin IDs duplicados. Nunca usar pagos reales.
+
+## 31. Tienda con modal de compra, pero sin vista previa ni OCR del comprobante (corregido 2026-12-14)
+
+**Síntoma**: las adicionales mostraban solo el nombre del archivo y "(opcional)"; no aparecía la miniatura ni "Detectamos la referencia" como en Free Fire.
+
+**Causa**: no se enlazaba `js/lector-referencia.js` y el bloque HTML no contenía `uploadPreviewImg`, `cajaIA`, `cargandoIA`, `resultadoIA` ni `refIA`. Unificar modales no unifica el comprobante.
+
+**Regla**: toda tienda de `tiendas-adicionales.js` carga `/js/lector-referencia.js?v=3` ANTES de la tienda y tiene el bloque completo. Al elegir una imagen: crear/revocar el objectURL, mostrar miniatura + "Comprobante cargado", ocultar el drop, marcar el paso con ✓ y llamar `LectorReferencia.leer(file, [pagoBanco.telefono, pagoBanco.cedula])` (mismas exclusiones de las bases). Al detectar: escribir `refIA` + `#referencia`, mostrar `resultadoIA` y dejarla editable; volver a calcular sticky. `lecturaComprobante` evita que una lectura lenta de una foto vieja pise una nueva.
+
+**Validación**: imagen obligatoria y de tipo `image/*` antes de `#modalConfirmacion` (máx. 4 MB); sin ella = 0 órdenes. Al comprar se conserva el mismo `FileReader` + `/api/subir-imagen` y el payload existente. No bajar la guardia ni cambiar el endpoint.
+
+**Prueba**: motor real `extraerReferencia` devuelve los 5; miniatura con `naturalWidth > 0`; dos capturas seguidas dejan la referencia de la nueva; editarla cambia la referencia enviada; una subida por compra/complemento. No depender de Tesseract ni compras reales para la prueba de integración.

@@ -320,10 +320,10 @@
       value.textContent = 'Selecciona tu paquete';
       button.textContent = 'VER PAQUETES';
     } else {
-      const referenciaLista = $('referencia').value.replace(/\D/g, '').length === 5;
-      label.textContent = referenciaLista ? 'Listo para confirmar' : `${textoPaso('pago')} · Tu pedido`;
+      const pagoListo = $('referencia').value.replace(/\D/g, '').length === 5 && Boolean(file.files?.[0]);
+      label.textContent = pagoListo ? 'Listo para confirmar' : `${textoPaso('pago')} · Tu pedido`;
       value.textContent = `${nombreVisible(seleccionado.producto)} · ${moneda(parsearPrecio(seleccionado.precio))}`;
-      button.textContent = referenciaLista ? 'CONFIRMAR' : 'IR A PAGAR';
+      button.textContent = pagoListo ? 'CONFIRMAR' : 'IR A PAGAR';
     }
     button.disabled = false;
   }
@@ -492,6 +492,10 @@
     $('resumenPrecio').textContent = moneda(parsearPrecio(item.precio));
     $('montoPagar').textContent = moneda(parsearPrecio(item.precio));
     $('seccionPago').hidden = false;
+    if (!ocrPrecargado) {
+      ocrPrecargado = true;
+      window.LectorReferencia?.cargarTesseract().catch(() => {});
+    }
     const necesitaId = item.requiereId === true;
     idSection.hidden = !necesitaId;
     idWrap.hidden = !necesitaId;
@@ -638,6 +642,61 @@
     }
   }
 
+  let urlVistaPrevia = null;
+  let lecturaComprobante = 0;
+  let ocrPrecargado = false;
+
+  function marcarPaso(id, completo, numero) {
+    const titulo = $(id);
+    titulo.classList.toggle('done', completo);
+    const circulo = titulo.querySelector('.step-num');
+    if (circulo) circulo.textContent = completo ? '✓' : numero;
+  }
+
+  async function analizarComprobante() {
+    const archivo = file.files?.[0];
+    const lectura = ++lecturaComprobante;
+    if (urlVistaPrevia) { URL.revokeObjectURL(urlVistaPrevia); urlVistaPrevia = null; }
+    if (!archivo || !archivo.type.startsWith('image/')) {
+      $('uploadPreview').hidden = true;
+      $('uploadPreviewImg').removeAttribute('src');
+      $('uploadDrop').hidden = false;
+      $('cajaIA').hidden = true;
+      $('resultadoIA').hidden = true;
+      marcarPaso('stepTitleComprobante', false, '4');
+      if (archivo) mostrar('El comprobante debe ser una imagen válida.', 'error');
+      actualizarSticky();
+      return;
+    }
+
+    $('uploadPreviewName').textContent = archivo.name;
+    urlVistaPrevia = URL.createObjectURL(archivo);
+    $('uploadPreviewImg').src = urlVistaPrevia;
+    $('uploadPreview').hidden = false;
+    $('uploadDrop').hidden = true;
+    $('resultadoIA').hidden = true;
+    $('cargandoIA').hidden = false;
+    $('cajaIA').hidden = false;
+    marcarPaso('stepTitleComprobante', true, '4');
+    actualizarPaso('pago');
+    actualizarSticky();
+
+    try {
+      const referencia = await window.LectorReferencia?.leer(archivo, [pagoBanco?.telefono || '', pagoBanco?.cedula || '']);
+      if (lectura !== lecturaComprobante) return;
+      if (!referencia) { $('cajaIA').hidden = true; return; }
+      $('refIA').textContent = referencia;
+      $('referencia').value = referencia;
+      $('cargandoIA').hidden = true;
+      $('resultadoIA').hidden = false;
+      marcarPaso('stepTitleReferencia', true, '5');
+      actualizarPaso('pago');
+      actualizarSticky();
+    } catch {
+      if (lectura === lecturaComprobante) $('cajaIA').hidden = true;
+    }
+  }
+
   // Los códigos se guardan en el perfil: sin sesión se RECOMIENDA mucho entrar, pero no bloquea la compra.
   function mostrarRecomendacionCodigo() {
     let caja = $('avisoSesionCodigo');
@@ -677,9 +736,16 @@
         return;
       }
       const imagen = file.files[0];
-      if (imagen && imagen.size > 4 * 1024 * 1024) {
+      if (!imagen || !imagen.type.startsWith('image/')) {
+        mostrar('Sube el comprobante (capture) de tu pago en una imagen válida.', 'error');
+        $('uploadDrop').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+        file.focus({ preventScroll: true });
+        return;
+      }
+      if (imagen.size > 4 * 1024 * 1024) {
         mostrar('El comprobante debe pesar menos de 4 MB.', 'error');
         $('uploadDrop').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+        file.focus({ preventScroll: true });
         return;
       }
       // La instantánea nace AL ABRIR el resumen: lo revisado y lo enviado siempre coincide.
@@ -940,8 +1006,13 @@
       tarjeta.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
       return;
     }
-    if ($('referencia').value.replace(/\D/g, '').length === 5) {
+    if ($('referencia').value.replace(/\D/g, '').length === 5 && file.files?.[0]) {
       botonComprar.click();
+      return;
+    }
+    if (!file.files?.[0]) {
+      $('uploadDrop').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
+      file.focus({ preventScroll: true });
       return;
     }
     $('seccionPago').scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'start' });
@@ -964,19 +1035,10 @@
       if (e.target === $('advModal')) { cerrarAdvertencia(); $('seccionPago').hidden = true; }
     });
   }
-  file.addEventListener('change', () => {
-    const archivo = file.files?.[0];
-    if (!archivo) {
-      $('uploadPreview').hidden = true;
-      $('uploadDrop').hidden = false;
-      return;
-    }
-    $('uploadPreviewName').textContent = archivo.name;
-    $('uploadPreview').hidden = false;
-    $('uploadDrop').hidden = true;
-  });
+  file.addEventListener('change', analizarComprobante);
   $('referencia').addEventListener('input', () => {
     $('referencia').value = $('referencia').value.replace(/\D/g, '').slice(0, 5);
+    marcarPaso('stepTitleReferencia', $('referencia').value.length === 5, '5');
     actualizarPaso('pago');
     actualizarSticky();
   });
