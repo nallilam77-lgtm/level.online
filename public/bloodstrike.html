@@ -910,6 +910,8 @@
       </div>
 
       <!-- WhatsApp opcional (js/whatsapp-cliente.js dibuja el campo) -->
+      <label class="step-title" for="correoCliente">CORREO PARA TU RECIBO <span class="obligatorio">*</span></label>
+      <input type="email" id="correoCliente" class="input-field" maxlength="100" autocomplete="email" required placeholder="tucorreo@ejemplo.com">
       <div id="campoWhatsapp"></div>
 
       <button type="button" id="btnProcesarPedido" class="btn-submit-order" onclick="abrirModal()">🪙 COMPRAR ORO</button>
@@ -1446,6 +1448,12 @@
       }
       
       
+      if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(document.getElementById('correoCliente').value.trim())) {
+        mostrarBurbuja('⚠️ Escribe un correo válido para recibir tu recibo de compra.', 'var(--danger)');
+        document.getElementById('correoCliente').focus();
+        return;
+      }
+
       // WhatsApp escrito a medias: se marca el campo (vacío sí se puede)
       if (window.WhatsappCliente && !WhatsappCliente.revisar()) return;
 
@@ -1612,7 +1620,8 @@
                 // Premio de cliente fiel que vio el cliente (firmado por el servidor; manda Firestore)
                 premioFidelidad: Fidelidad.firma(),
                 // WhatsApp opcional ("+58…" o ""): va a la hoja con el pedido
-                telefono: window.WhatsappCliente?.valor() || ''
+                telefono: window.WhatsappCliente?.valor() || '',
+                email: document.getElementById('correoCliente').value.trim()
             })
           });
            

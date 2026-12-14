@@ -175,7 +175,7 @@ Copiar `public/tiktok.html` como base y adaptar:
   <script src="/js/version-nueva.js?v=2" defer></script>
   <script src="/js/aviso-juego.js?v=2" data-juego="<clave>" defer></script>
   <script src="/js/lector-referencia.js?v=3" defer></script>
-  <script src="/js/tiendas-adicionales.js?v=16" defer></script>
+  <script src="/js/tiendas-adicionales.js?v=17" defer></script>
 
   <style>
     /* Variables de acento del juego */
@@ -270,7 +270,8 @@ Copiar `public/tiktok.html` como base y adaptar:
 
     <!-- El resto del flujo (paquetes, pago, confirmación, resultado)
          lo inyecta tiendas-adicionales.js automáticamente al leer
-         data-juego="<clave>" del body -->
+         data-juego="<clave>" del body. Copiar de tiktok.html también el campo
+         correoCliente (correo para el recibo) y el bloque completo de comprobante/OCR. -->
 
   </main></div>
 

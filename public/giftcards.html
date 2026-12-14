@@ -663,6 +663,8 @@
       </div>
 
       <!-- WhatsApp opcional (js/whatsapp-cliente.js dibuja el campo) -->
+      <label class="step-title" for="correoCliente">CORREO PARA TU RECIBO <span class="obligatorio">*</span></label>
+      <input type="email" id="correoCliente" class="input-field" maxlength="100" autocomplete="email" required placeholder="tucorreo@ejemplo.com">
       <div id="campoWhatsapp"></div>
 
       <button type="button" id="btnProcesarPedido" class="btn-submit-order" onclick="abrirModal()">🚀 OBTENER MI CÓDIGO</button>
@@ -1133,6 +1135,11 @@
         mostrarBurbuja('⚠️ Elige una tarjeta, sube el comprobante e ingresa los 5 dígitos de la referencia.', 'var(--danger)');
         return;
       }
+      if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(document.getElementById('correoCliente').value.trim())) {
+        mostrarBurbuja('⚠️ Escribe un correo válido para recibir tu recibo de compra.', 'var(--danger)');
+        document.getElementById('correoCliente').focus();
+        return;
+      }
       if (window.WhatsappCliente && !WhatsappCliente.revisar()) return;
 
       const info = desglosarNombre(paqueteSeleccionado.producto);
@@ -1266,6 +1273,7 @@
             ...(descuento.codigo() && { codigoDescuento: descuento.codigo() }),
             premioFidelidad: Fidelidad.firma(),
             telefono: window.WhatsappCliente?.valor() || '',
+            email: document.getElementById('correoCliente').value.trim(),
           }),
         });
 

@@ -15,10 +15,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
-import { supabaseActivo, guardar, actualizar, leer, usuarioDelToken } from './supabase.js';
+import { supabaseActivo, guardar, actualizar, leer, usuarioDelToken, rpc } from './supabase.js';
 import { limpiarMontoVES } from './recarga-comun.js';
 import { obtenerIp } from './limitador.js';
 import { CODIGO_DESCUENTO_VALIDO, normalizarCodigoDescuento } from './descuentos.js';
+import { registrarDestinoRecibo, enviarRecibo } from './recibos.js';
 
 const MANUALES = new Set(['fcmobile', 'codmobile', 'clashroyale']);
 const JUEGOS_CENTRALONE_NUEVOS = new Set([
@@ -153,19 +154,26 @@ async function guardarFila({ usuario: promesaUsuario, juego, body, pedido, respu
   // esta fila, que se escribe después de responder).
   const codigo = (juego === 'roblox' || juego === 'giftcards' || JUEGOS_CENTRALONE_NUEVOS.has(juego)) && cuerpo.code
     ? corto(cuerpo.code, 80) : '';
-  await guardar('recargas', {
-    id_pedido: corto(pedido.idPedido, 80), usuario, juego,
+  const idPedido = corto(pedido.idPedido, 80);
+  const estado = estadoDeRespuesta(juego, cuerpo);
+  const fila = {
+    id_pedido: idPedido, usuario, juego,
     ...cuentaVisible(juego, pedido.cuenta, body),
     paquete: corto(pedido.paquete, 80),
     precio: Number.isFinite(precio) && precio > 0 ? Math.round(precio * 100) / 100 : null,
     referencia: referencia ? referencia.slice(-6) : null,
-    estado: estadoDeRespuesta(juego, cuerpo),
+    estado,
     ...(codigo && { codigo }),
     clave_hash: cuerpo.tokenComplemento ? huella(cuerpo.tokenComplemento) : null,
     codigo_descuento: CODIGO_DESCUENTO_VALIDO.test(codigoDescuento) ? codigoDescuento : null,
     ...(nota && { nota_admin: nota }),
     actualizado: new Date().toISOString(),
-  }, 'id_pedido');
+  };
+  // El recibo es secundario: si la tabla todavía no existe, el pedido se guarda igual.
+  await registrarDestinoRecibo(idPedido, body?.email)
+    .catch((error) => console.error(`⚠️ recibo: no se pudo registrar el destino del pedido ${idPedido}: ${error.message}`));
+  await guardar('recargas', fila, 'id_pedido');
+  if (estado === 'completado') await enviarRecibo(idPedido, fila);
 }
 
 // Pago completado con la clave del pago insuficiente (o desde el perfil, con su huella): misma fila, estado nuevo
@@ -176,12 +184,20 @@ async function completarFila({ claveHash, respuesta, nota, idEntrega }) {
     // 202 = quedó en revisión; agotado = Roblox sin código para un pago ya completado (se entrega por WhatsApp)
     : respuesta.codigo === 202 || cuerpo.agotado ? 'en_revision' : null;
   if (!estado) return; // clave o referencia rechazada: el pedido sigue "incompleto"
+  const [original] = await leer('recargas', { clave_hash: claveHash }, 'id_pedido');
   await actualizar('recargas', `clave_hash=eq.${claveHash}&estado=eq.incompleto`, {
     estado, actualizado: new Date().toISOString(), ...(cuerpo.code && { codigo: corto(cuerpo.code, 80) }),
     ...(nota && { nota_admin: nota }),
     // El pedido pasa a llamarse como la entrega (pedidoDeEntrega): así lo encuentra el webhook de Central One
     ...(idEntrega && { id_pedido: idEntrega }),
   });
+  if (estado === 'completado' && original?.id_pedido) {
+    if (idEntrega) await rpc('recibo_renombrar', { p_original: original.id_pedido, p_nuevo: idEntrega })
+      .catch((error) => console.error(`⚠️ recibo: no se pudo renombrar el destino ${original.id_pedido}: ${error.message}`));
+    const idRecibo = idEntrega || original.id_pedido;
+    const [actual] = await leer('recargas', { id_pedido: idRecibo }, 'id_pedido,juego,paquete,precio,referencia,codigo,creado');
+    await enviarRecibo(idRecibo, actual);
+  }
 }
 
 /**
@@ -287,7 +303,10 @@ export function actualizarEstado(idPedido, estado, {
       }
       const cambiadas = await actualizar('recargas', `id_pedido=eq.${id}&estado=not.in.(${intactos.join(',')})`,
         { estado, ...extra, actualizado: new Date().toISOString() }, 'id_pedido');
-      if (Array.isArray(cambiadas) && cambiadas.length) return;
+      if (Array.isArray(cambiadas) && cambiadas.length) {
+        if (estado === 'completado') await enviarRecibo(idPedido);
+        return;
+      }
       // No cambió nada: o ya tenía ese estado (listo) o la fila todavía no existe (se espera)
       const existe = await leer('recargas', { id_pedido: idPedido }, 'id_pedido');
       if (Array.isArray(existe) && existe.length) return;

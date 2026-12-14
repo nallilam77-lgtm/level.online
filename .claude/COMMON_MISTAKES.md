@@ -394,3 +394,13 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Mensajes**: `datosParaPedido` devuelve `tipo: 'no_existe' | 'sin_stock'`. Solo `sin_stock` o el rechazo `insufficient_stock` pueden producir `agotado: true`. Producto no encontrado, problema de datos o conexión = "producto no disponible ahora", nunca "agotado" automático. La liberación/protección de pagos y las Idempotency-Key no cambian.
 
 **Prueba**: casos puros de bandera/conteo/cero/texto/inactivo, sin llamar al proveedor ni comprar. Después de desplegar, comparar `/api/juego?juego=giftcards&accion=precios` (no debe romperse) y probar UNA compra real solo con monto de prueba autorizado por el dueño; no ejecutarla desde el agente.
+
+## 33. Recibos duplicados o enviados antes de entregar (Resend, 2026-12-14)
+
+**Regla**: el correo se envía SOLO cuando el pedido está `completado`, nunca al pulsar comprar ni cuando Central One solo acepta (`en_camino`). Códigos inmediatos salen de `guardarFila`; entregas posteriores salen de `actualizarEstado` (webhook); complementos pasan por `completarFila` y, si cambia el ID, primero `recibo_renombrar`.
+
+**No duplicados**: `recibo_reservar_envio` marca `procesando` de forma atómica en `recibos_email` y Resend recibe `Idempotency-Key: recibo-<idPedido>` (24 h). `concurrent_idempotent_requests` se acepta como envío en curso. No reintentar la compra para enviar correo.
+
+**Configuración**: ejecutar `supabase/recibos_email.sql` y poner `RESEND_API_KEY` + `RESEND_FROM_EMAIL` en Vercel. El remitente debe ser de dominio verificado. Sin SQL/configuración/correo válido, se omite el envío y la compra sigue igual. Nunca escribir la llave en `public/` ni en el código.
+
+**Validación**: `api/recargar.js` exige correo solo en compra nueva pública. Complementos usan el correo del pedido original. Las 15 tiendas incluyen `#correoCliente`; adicionales v17. La referencia se enmascara y todo dato dinámico se escapa en HTML. El fallo de correo nunca bloquea pedido, historial ni webhook.

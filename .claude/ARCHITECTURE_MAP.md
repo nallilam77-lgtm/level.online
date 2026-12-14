@@ -266,3 +266,10 @@ Detalle de cada variable: `.env.example`.
 
 - `centralone.js` exporta `tieneStockCentralOne`: `available_stock > 0` manda cuando existe conteo; sin conteo se usa `in_stock === true`; `status=inactive` bloquea. La misma regla guarda `centralone_catalogo.en_stock` en `_lib/precios.js`.
 - `datosParaPedido` compara `product_id` sin mayúsculas y clasifica `no_existe` frente a `sin_stock`. Gift Cards relee el catálogo una vez antes de rechazar, sin repetir `/orders`; solo la falta real de stock produce `agotado: true`. No cambian pagos, webhooks ni Idempotency-Key. Ver COMMON_MISTAKES #32.
+
+## Recibos por correo con Resend (2026-12-14)
+
+- `api/_lib/recibos.js`: valida el correo de la compra nueva, arma texto + HTML (juego, paquete, precio, pedido, referencia enmascarada, código e instrucciones de canje) y envía por `POST https://api.resend.com/emails` con `Idempotency-Key: recibo-<idPedido>` (24 h). Credenciales SOLO `RESEND_API_KEY` y `RESEND_FROM_EMAIL` en Vercel; sin ellas el recibo se omite sin afectar la compra.
+- `api/recargar.js` exige `body.email` solo en compra nueva pública (no complementos ni acciones admin). Las 15 tiendas tienen `#correoCliente`; adicionales JS v17. Ningún otro campo del payload cambia.
+- `historial.guardarFila` registra el destino con `recibo_registrar` y envía solo si `estadoDeRespuesta = completado`. `actualizarEstado` envía al pasar a completado (webhook). `completarFila` usa `recibo_renombrar` cuando el ID cambia: el código y el webhook posterior conservan el mismo correo.
+- `supabase/recibos_email.sql`: tabla `recibos_email` con destino, estado y detalle, RLS sin acceso cliente y RPC `recibo_registrar`, `recibo_reservar_envio`, `recibo_marcar`, `recibo_renombrar` (security definer solo service_role). Reserva atómica + idempotencia de Resend = no duplicados. Fallo de correo/tabla/configuración siempre secundario.

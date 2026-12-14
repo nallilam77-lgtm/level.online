@@ -1,6 +1,7 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 import { conHistorial, prepararCompletarDesdePerfil } from './_lib/historial.js';
 import { registrarErrorRuntime } from './_lib/errores-runtime.js';
+import { correoValido } from './_lib/recibos.js';
 
 // Recargas: POST /api/recargar?juego=<clave de api/_lib/juegos/index.js> (maxDuration 180 en vercel.json).
 // Cada módulo de api/_lib/juegos/ valida sus datos y mantiene sus propios tiempos y reglas de
@@ -33,6 +34,11 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.completarPedido !== undefined) {
       const rechazo = await prepararCompletarDesdePerfil(req, clave);
       if (rechazo) return res.status(rechazo.codigo).json(rechazo.cuerpo);
+    }
+    // Una compra nueva pública necesita un correo para el recibo. Complementos y herramientas
+    // administrativas conservan el correo ya registrado en el pedido original.
+    if (req.method === 'POST' && !req.query.accion && !req.body?.tokenComplemento && req.body?.completarPedido === undefined && !correoValido(req.body?.email)) {
+      return res.status(400).json({ status: 'error', message: 'Escribe un correo válido para recibir tu recibo de compra.' });
     }
     return await conHistorial(req, res, clave, () => juego.recargar(req, res));
   } catch (error) {

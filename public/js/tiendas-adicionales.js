@@ -22,6 +22,7 @@
 
   const $ = (id) => document.getElementById(id);
   const moneda = (n) => `${Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`;
+  const CORREO = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
   const nombreVisible = (valor) => String(valor || '')
     .replace(/^(?:C\?digo|Código)\s+(?:\?|·|[-–])\s*(\d+)\s+TOKENS$/i, 'Código · $1 Tokens');
   const tarjeta = $('productos');
@@ -729,6 +730,12 @@
         $('verificarId').focus();
         return;
       }
+      const correo = $('correoCliente').value.trim();
+      if (!CORREO.test(correo)) {
+        mostrar('Escribe un correo válido para recibir tu recibo de compra.', 'error');
+        $('correoCliente').focus();
+        return;
+      }
       const referencia = $('referencia').value.replace(/\D/g, '');
       if (referencia.length !== 5) {
         mostrar('Escribe los últimos 5 dígitos de tu referencia de Pago Móvil.', 'error');
@@ -757,6 +764,7 @@
         id: seleccionado.requiereId ? idInput.value.trim() : '',
         referencia,
         telefono: $('telefono').value.trim(),
+        email: $('correoCliente').value.trim(),
         confirmoIdNoVerificado: aceptoId.checked,
         termsAccepted: termsAceptado,
         imagen: imagen || null,
@@ -816,6 +824,7 @@
           id: pedido.requiereId ? pedido.id : '',
           referencia: pedido.referencia,
           telefono: pedido.telefono,
+          email: pedido.email,
           ...(!config.validaId && pedido.requiereId && { confirmoIdNoVerificado: pedido.confirmoIdNoVerificado }),
           ...(config.advertencia && { termsAccepted: pedido.termsAccepted }),
           ...(urlImagen && { urlImagen }),
