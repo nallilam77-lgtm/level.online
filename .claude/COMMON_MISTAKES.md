@@ -422,3 +422,17 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Decisión del dueño**: iTunes / App Store & iTunes no se vende más en Gift Cards, ni en el catálogo, API pública ni USDT.
 
 **Regla**: `catalogo-filtros.js` (`paqueteRetirado`) filtra por juego+texto/sección. `giftcards.precios` y `catalogoGiftcards` lo excluyen también del listado de secciones; `recargar` nuevo responde 410; `binance_crear` lo bloquea antes de autenticar o consultar precios. No se cambia `precios_de` ni `completarCompra`: los pedidos antiguos y pagos por completar siguen su entrega normal. Historial y panel permanecen.
+
+## 36. Referencias de 6 dígitos y colisiones (2026-12-15)
+
+**Decisión del dueño**: los pagos ahora se escriben con los últimos 6 dígitos. Si esos 6 ya están usados, no se suelta; si son distintos, se permite aprobar.
+
+**Regla**: los campos públicos, `api/recargar` y juegos exigen 6. `pagos_tomar` acepta 5 o 6 para compatibilidad y usa `right(referencia, length(p_ultimos5))`, no un 5 fijo. `pagos_solicitudes.ultimos5` acepta 5/6 para conservar pendientes antiguos. `otroFormato` y `pagos_no_repetir_usado` siguen bloqueando la referencia EXACTA ya usada. Índices nuevos: `pagos` y `pagos_usados` por `right(referencia, 6)`; ruleta por `right(referencia, 6)`.
+
+**Checkout/OCR**: `inputReferencia` y `referencia` tienen maxlength 6; `lector-referencia.js` v4 devuelve los últimos 6. `historial` ya guardaba 6, así que coincide con ruleta, recibos y consulta de pedidos.
+
+**Colisión**: `tomarPago` deja `usado` para revisión manual; `solicitudResolver` solo bloquea por huella si falta la referencia completa. Con ella, si los 6 no coinciden con una huella usada, se puede aprobar. La referencia idéntica nunca se suelta.
+
+**Despliegue SQL**: ejecutar en orden `pagos.sql`, `pagos-manual.sql`, `pagos_solo_hoy.sql`, `ruleta.sql`, `operaciones_admin.sql` y `soporte_asistente.sql`. Son reemplazos idempotentes de funciones/índices, no borran pedidos.
+
+**Prueba**: `extraerReferencia('008188439431')` → `439431`; colisión `pagos_tomar` → usado crea revisión; maxlength 6 en las 15 tiendas; `node --check` de todos los endpoints. No probar compras reales.

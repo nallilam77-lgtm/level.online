@@ -25,7 +25,7 @@ export const MENSAJES_PAGO = {
   vencido: '⌛ Este pago tiene más de 3 días: abre el chat de soporte con tu referencia y lo revisamos.',
   dia_anterior: '⏰ Ese pago está fuera del plazo de 3 días desde que llegó a Level Up. Contacta soporte si necesitas revisarlo.',
   por_completar: '⏳ Este pago no alcanzó y está esperando que completes la diferencia: usa el botón "Completar pago" de la tienda o abre el chat de soporte.',
-  usado: '❌ Los últimos 5 dígitos coinciden con una referencia ya usada. No la vuelvas a enviar; si es otro pago, contacta soporte con la referencia completa.',
+  usado: '❌ Los últimos 6 dígitos coinciden con una referencia ya usada. No la vuelvas a enviar; si es otro pago, contacta soporte con la referencia completa.',
   no_existe: '🔍 Referencia no encontrada en el sistema. Si acabas de pagar, espera un minuto e intenta de nuevo.',
   formato: '🔍 La referencia debe tener exactamente 5 dígitos.',
   repetida: '❌ Referencia repetida: esa referencia ya está en otro pedido que estamos verificando. Si ese pedido es tuyo, espera: no hace falta enviarla otra vez.',
@@ -56,7 +56,7 @@ async function llamar(funcion, args) {
 }
 
 /**
- * Aparta un pago (últimos 5) para un pedido. { encontrado, referencia, monto, repetido } o { encontrado: false, message }.
+ * Aparta un pago (últimos 6) para un pedido. { encontrado, referencia, monto, repetido } o { encontrado: false, message }.
  * precio: lo que cuesta el paquete (solo para la solicitud de pago a mano).
  */
 // Espera corta (desde 2026-11-20): si la referencia todavía no está, se busca otra vez cada 4 s durante 20 s antes
@@ -126,7 +126,7 @@ export async function pagoEnSupabase(url, cuerpo) {
   switch (cuerpo.accion) {
     case 'verificar_pago': {
       const ultimos5 = String(cuerpo.referencia || '').replace(/\s+/g, '');
-      if (!/^\d{5}$/.test(ultimos5)) return { status: 'success', encontrado: false, message: MENSAJES_PAGO.formato };
+      if (!/^\d{6}$/.test(ultimos5)) return { status: 'success', encontrado: false, message: MENSAJES_PAGO.formato };
       const p = await tomarPago(ultimos5, idPedido, juego, Number(cuerpo.monto) || 0);
       if (!p.encontrado) return { status: 'success', encontrado: false, message: p.message };
       const precio = Number(cuerpo.monto) || 0;

@@ -69,8 +69,8 @@ export async function pagosManualActivo() {
  */
 export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
   try {
-    if (!/^\d{5}$/.test(String(ultimos5)) || !(await pagosManualActivo())) return null;
-    // Una coincidencia de los últimos 5 con un pago usado NO se bloquea aquí: puede ser un pago nuevo.
+    if (!/^\d{6}$/.test(String(ultimos5)) || !(await pagosManualActivo())) return null;
+    // Una coincidencia de los últimos 6 con un pago usado NO se bloquea aquí: puede ser un pago nuevo.
     // La aprobación sigue siendo manual y exige referencia completa distinta; la exacta usada se rechaza allí.
     const desde = new Date(Date.now() - DIAS_RECHAZO * 864e5).toISOString();
     const [rechazada] = (await leerDonde('pagos_solicitudes',
@@ -338,7 +338,7 @@ export async function solicitudResolver(req, res) {
       .catch((error) => console.error('⚠️ pagos a mano: no se pudo devolver a pendiente:', error.message));
     return res.status(r.codigo).json({ status: 'error', message: r.message });
   }
-  console.info(`🖐️ Pago …${referencia.slice(-5)} · ${monto} Bs (${fila.juego}) aprobado a mano`);
+  console.info(`🖐️ Pago …${referencia.slice(-6)} · ${monto} Bs (${fila.juego}) aprobado a mano`);
   // De paso, las solicitudes resueltas de más de 7 días se borran (no hacen falta para nada)
   waitUntil(borrar('pagos_solicitudes', `estado=neq.pendiente&creado=lt.${new Date(Date.now() - 7 * 864e5).toISOString()}`)
     .catch((error) => console.error('⚠️ pagos a mano: no se pudieron borrar las viejas:', error.message)));

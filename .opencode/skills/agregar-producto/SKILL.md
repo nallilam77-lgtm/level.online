@@ -174,8 +174,8 @@ Copiar `public/tiktok.html` como base y adaptar:
   <script src="/js/canal.js?v=2" defer></script>
   <script src="/js/version-nueva.js?v=2" defer></script>
   <script src="/js/aviso-juego.js?v=2" data-juego="<clave>" defer></script>
-  <script src="/js/lector-referencia.js?v=3" defer></script>
-  <script src="/js/tiendas-adicionales.js?v=17" defer></script>
+  <script src="/js/lector-referencia.js?v=4" defer></script>
+  <script src="/js/tiendas-adicionales.js?v=18" defer></script>
 
   <style>
     /* Variables de acento del juego */

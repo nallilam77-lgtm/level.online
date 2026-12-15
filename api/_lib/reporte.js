@@ -50,8 +50,8 @@ export function informeError({
   }
   const estadoPines = partesPines.join(' || ');
   const referencia = referenciaCompleta
-    ? `${referenciaCompleta} (el cliente indicó los últimos 5: ${referenciaCliente})`
-    : `${referenciaCliente} (últimos 5 dígitos; referencia completa no confirmada)`;
+    ? `${referenciaCompleta} (el cliente indicó los últimos 6: ${referenciaCliente})`
+    : `${referenciaCliente} (últimos 6 dígitos; referencia completa no confirmada)`;
   const urlComprobante = comprobante || 'Sin comprobante';
 
   const informe = [

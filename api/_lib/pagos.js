@@ -60,7 +60,7 @@ const ORIGENES = new Set(['pago_movil', 'bdv', 'transferencia', 'binance_usdt'])
 
 /**
  * Solicitud de "Revisar pagos" soltada (con o sin referencia completa) en los últimos 3 días, con
- * los mismos últimos 5 dígitos y un monto parecido (±1 Bs del que se soltó o del precio del paquete).
+ * los mismos últimos 6 dígitos y un monto parecido (±1 Bs del que se soltó o del precio del paquete).
  * Es la que este pago cubre. null si no hay.
  */
 async function pagoYaSoltado(referencia, monto) {
@@ -68,7 +68,7 @@ async function pagoYaSoltado(referencia, monto) {
   // Sin referencia completa (nota "sin_ref") o CON ella (nota vacía): la notificación del banco puede traer la
   // referencia con otro formato (más o menos dígitos) que la que escribió el administrador, y no chocaría
   const filas = await leerDonde('pagos_solicitudes',
-    `ultimos5=eq.${referencia.slice(-5)}&estado=eq.aprobado&or=(nota.eq.sin_ref,nota.is.null)&creado=gte.${hoy}&order=resuelto.asc`,
+    `ultimos5=eq.${referencia.slice(-6)}&estado=eq.aprobado&or=(nota.eq.sin_ref,nota.is.null)&creado=gte.${hoy}&order=resuelto.asc`,
     'id,id_pedido,juego,monto,referencia,nota');
   for (const s of Array.isArray(filas) ? filas : []) {
     if (s.referencia === referencia) continue;   // la misma referencia: ya la frena la regla de la base
@@ -170,10 +170,10 @@ export async function pagoRecibido(req, res) {
     if (cubierta) {
       await actualizar('pagos_solicitudes', `id=eq.${cubierta.id}`, { nota: 'llego_despues' })
         .catch((error) => console.error('⚠️ pago_recibido: no se pudo marcar la solicitud:', error.message));
-      console.info(`💵 Pago …${referencia.slice(-5)} llegó después de soltarlo a mano: queda usado`);
+      console.info(`💵 Pago …${referencia.slice(-6)} llegó después de soltarlo a mano: queda usado`);
       return responder(200, { status: 'success', message: 'Pago guardado (ya se había soltado a mano: queda usado)' });
     }
-    console.info(`💵 Pago recibido en Supabase: …${referencia.slice(-5)} · ${monto} ${esBinance ? 'USDT' : 'Bs'} · ${origen}`);
+    console.info(`💵 Pago recibido en Supabase: …${referencia.slice(-6)} · ${monto} ${esBinance ? 'USDT' : 'Bs'} · ${origen}`);
     limpiarSiToca();
     if (esBinance) {
       // Binance: acredita el único intento pendiente con ese monto exacto (push).
@@ -181,7 +181,7 @@ export async function pagoRecibido(req, res) {
         .catch((error) => console.error('⚠️ binance: no se pudo auto-acreditar:', error.message)));
     } else {
       // ¿Alguien lo esperaba en "Revisar pagos"? Se le suelta solo (_lib/pagos-manual.js → soltarAutomatico)
-      waitUntil(soltarSiEsperaban(referencia.slice(-5), `https://${String(req.headers['x-forwarded-host'] || req.headers.host || 'www.levelupstore.online')}`));
+      waitUntil(soltarSiEsperaban(referencia.slice(-6), `https://${String(req.headers['x-forwarded-host'] || req.headers.host || 'www.levelupstore.online')}`));
     }
     return responder(200, { status: 'success', message: 'Pago guardado en Supabase' });
   } catch (error) {
@@ -210,7 +210,7 @@ export async function pagoManual(req, res) {
   // La regla de la base no deja repetir la referencia (ni una que ya se usó: pagos_usados)
   const r = await guardarPagoManual({ referencia, monto, remitente, nota });
   if (!r.ok) return res.status(r.codigo).json({ status: 'error', message: r.message });
-  console.info(`💵 Pago agregado a mano: …${referencia.slice(-5)} · ${monto} Bs`);
+  console.info(`💵 Pago agregado a mano: …${referencia.slice(-6)} · ${monto} Bs`);
   return res.status(200).json({ status: 'success' });
 }
 
@@ -244,7 +244,7 @@ export async function pagoEstado(req, res) {
       ? await cambiarPago(referencia, 'usado')
       : (await cambiarPago(referencia, 'verificado', { soloSi: 'en_proceso' })) || (await cambiarPago(referencia, 'verificado', { soloSi: 'por_completar' }));
     if (!ok) return res.status(409).json({ status: 'error', message: estado === 'usado' ? 'No se pudo marcar (¿ya estaba usado?).' : 'Solo se libera un pago apartado o por completar.' });
-    console.info(`💵 Pago …${referencia.slice(-5)} marcado ${estado} a mano desde el panel`);
+    console.info(`💵 Pago …${referencia.slice(-6)} marcado ${estado} a mano desde el panel`);
     return res.status(200).json({ status: 'success' });
   } catch (error) {
     console.error('⚠️ pago_estado:', error.message);

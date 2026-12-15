@@ -79,8 +79,8 @@
   function esCandidatoValido(numero, nucleos) {
     if (numero.length < 6 || numero.length > 12) return false;
     if (nucleos.some((n) => numero.includes(n) || n.includes(numero))) return false;
-    const ultimos5 = numero.slice(-5);
-    if (nucleos.some((n) => n.slice(-5) === ultimos5)) return false;
+    const ultimos5 = numero.slice(-6);
+    if (nucleos.some((n) => n.slice(-6) === ultimos5)) return false;
     if (/^(0?58)?0?4(12|14|16|22|24|26)\d{7}$/.test(numero)) return false; // celular venezolano
     if (/^0?2\d{9}$/.test(numero)) return false;                          // teléfono fijo
     return true;
@@ -118,7 +118,7 @@
       const siguiente = ETIQUETA_DESCARTE.test(lineas[i + 1] || '') ? '' : (lineas[i + 1] || '');
       const candidatos = [...numerosEnLinea(despuesEtiqueta), ...numerosEnLinea(siguiente)]
         .filter((n) => esCandidatoValido(n, nucleos));
-      if (candidatos.length) return candidatos[0].slice(-5);
+      if (candidatos.length) return candidatos[0].slice(-6);
     }
 
     // 2) Respaldo: el número largo más plausible fuera de líneas de cédula/teléfono/monto/fecha
@@ -130,7 +130,7 @@
     if (!candidatos.length) return null;
     // Las referencias bancarias suelen ser el número más largo; ante empate, el último
     const elegido = candidatos.reduce((mejor, n) => (n.length >= mejor.length ? n : mejor));
-    return elegido.slice(-5);
+    return elegido.slice(-6);
   }
 
   // Las capturas del teléfono suelen ser modo oscuro y con texto pequeño:
@@ -174,7 +174,7 @@
     return resultado.data.text || '';
   }
 
-  // Devuelve los últimos 5 dígitos de la referencia o null si no se pudo leer
+  // Devuelve los últimos 6 dígitos de la referencia o null si no se pudo leer
   async function leer(file, datosExtra) {
     if (!file || !file.type.startsWith('image/')) return null;
     try {

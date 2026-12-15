@@ -37,7 +37,7 @@
     try {
       const b = JSON.parse(init && init.body) || {};
       return {
-        ultimos5: String(b.referencia || '').replace(/\D/g, '').slice(-5),
+        ultimos5: String(b.referencia || '').replace(/\D/g, '').slice(-6),
         id: String(b.id || b.user || '').trim().slice(0, 40),
         nombreId: b.user && !b.id ? 'Usuario' : 'ID',   // Roblox manda el usuario, no un ID
         paquete: String(b.paquete || b.producto || '').trim().slice(0, 60),
@@ -125,7 +125,7 @@
       ],
       [
         '¿Qué hago si mi pago aparece pendiente?',
-        'La tienda usa la hora en que recibió la notificación de pago, no necesariamente la fecha del banco. No pagues de nuevo: contacta soporte con tu comprobante y los últimos 5 dígitos de la referencia.',
+        'La tienda usa la hora en que recibió la notificación de pago, no necesariamente la fecha del banco. No pagues de nuevo: contacta soporte con tu comprobante y los últimos 6 dígitos de la referencia.',
       ],
       [
         '¿Puedo corregir mi ID o usuario?',

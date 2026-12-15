@@ -282,3 +282,8 @@ Detalle de cada variable: `.env.example`.
 ## Catálogo: iTunes retirado (2026-12-15)
 
 - `_lib/catalogo-filtros.js` retira iTunes / App Store & iTunes de Gift Cards: no aparece en precios, secciones ni descuentos; compra nueva y USDT responden 410. No se toca historial ni completar pedidos antiguos.
+
+## Referencias de 6 dígitos (2026-12-15)
+
+- Las 15 tiendas exigen los últimos 6. `lector-referencia.js` v4 devuelve los 6; adicionales JS v18. `pagos_tomar` usa `right(referencia, length(p_ultimos5))` y acepta 5/6 para compatibilidad; solicitudes antiguas siguen funcionando.
+- La colisión se revisa manualmente: `solicitudResolver` exige referencia completa y `otroFormato` solo permite una distinta; la exacta usada no se suelta. `pagos_usados` e índices por 6 mantienen esa protección. Ejecutar los SQL de COMMON_MISTAKES #36 en orden.

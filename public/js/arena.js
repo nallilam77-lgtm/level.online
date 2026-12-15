@@ -137,7 +137,7 @@
     if (!/^\d{5,15}$/.test(id)) { mensaje(`Escribe tu ID de ${juego.nombre} (solo números).`, 'error'); return; }
     if (juego.zona && !/^\d{2,6}$/.test(zona)) { mensaje('Escribe tu Zona ID (solo números).', 'error'); return; }
     if (!nombre) { mensaje('Escribe tu nombre para la partida.', 'error'); return; }
-    if (!/^\d{5}$/.test(referencia)) { mensaje('La referencia son los últimos 5 números del Pago Móvil.', 'error'); return; }
+    if (!/^\d{6}$/.test(referencia)) { mensaje('La referencia son los últimos 6 números del Pago Móvil.', 'error'); return; }
     // El mismo id para los reintentos de esta referencia: si algo falla a mitad, no se cobra dos veces
     const claveId = `arena_insc_${referencia}`;
     let idInscripcion = leerSes(claveId);

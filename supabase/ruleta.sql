@@ -36,7 +36,8 @@ create policy "los administradores marcan entregado" on public.ruleta_giros
   for update to authenticated using ((select public.es_admin())) with check ((select public.es_admin()));
 
 -- Para buscar rápido la recarga por jugador y referencia
-create index if not exists recargas_ruleta on public.recargas (juego, lower(id_jugador), right(referencia, 5), creado desc);
+drop index if exists public.recargas_ruleta;
+create index recargas_ruleta on public.recargas (juego, lower(id_jugador), right(referencia, 6), creado desc);
 
 -- Gira (o devuelve el giro ya hecho). Respuestas:
 --   { ok: true, premio, repetido: false }     giro nuevo anotado
@@ -55,7 +56,7 @@ declare
   v_pedido text;
   v_premio text;
 begin
-  if coalesce(p_ultimos5, '') !~ '^\d{5}$' or v_id = '' or coalesce(p_premio, '') = '' then
+  if coalesce(p_ultimos5, '') !~ '^\d{5,6}$' or v_id = '' or coalesce(p_premio, '') = '' then
     return jsonb_build_object('ok', false, 'motivo', 'no_existe');
   end if;
 

@@ -15,7 +15,7 @@
 
 create table if not exists public.pagos_solicitudes (
   id          uuid primary key default gen_random_uuid(),
-  ultimos5    text not null check (ultimos5 ~ '^\d{5}$'),
+  ultimos5    text not null check (ultimos5 ~ '^\d{5,6}$'),
   juego       text not null,
   monto       numeric(14, 2),                 -- lo que cuesta el paquete (lo que el cliente debió pagar)
   id_jugador  text,

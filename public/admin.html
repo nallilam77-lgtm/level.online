@@ -263,7 +263,7 @@
         <div class="tarjeta">
           <h2>Rechazados (últimos 7 días)</h2>
           <p class="nota">Estas referencias ya no se pueden volver a mandar: al cliente le sale que su pago fue rechazado, con tu motivo. Si rechazaste uno por error, toca <strong>↩️ Me equivoqué</strong>.</p>
-          <input type="search" id="buscarRechazado" class="buscar" placeholder="Buscar referencia (últimos 5 o completa), ID o paquete…" aria-label="Buscar rechazados" autocomplete="off" inputmode="search">
+          <input type="search" id="buscarRechazado" class="buscar" placeholder="Buscar referencia (últimos 6 o completa), ID o paquete…" aria-label="Buscar rechazados" autocomplete="off" inputmode="search">
           <p class="nota" id="cuentaRechazados" role="status"></p>
           <p class="nota" id="resumenRechazados" role="status"></p>
           <ul class="pedidos" id="listaRechazados"></ul>
@@ -288,14 +288,14 @@
             <div class="kpi"><small>Transferencias</small><strong id="kpiPagosTr">–</strong></div>
           </div>
           <p class="nota">Las tiendas cobran con estos pagos. La hoja de cálculo ya no interviene: solo anota las ventas.</p>
-          <input type="search" id="buscarPago" class="buscar" placeholder="Buscar referencia (o sus últimos 5), monto o teléfono…" aria-label="Buscar pagos" autocomplete="off" inputmode="search">
+          <input type="search" id="buscarPago" class="buscar" placeholder="Buscar referencia (o sus últimos 6), monto o teléfono…" aria-label="Buscar pagos" autocomplete="off" inputmode="search">
           <ul class="pedidos" id="listaPagos"></ul>
           <p class="nota">Los pagos no se borran. Los libres se pueden usar hasta 3 días desde que llegó la notificación; después quedan "Vencido". Las referencias usadas se conservan y no se reutilizan. <button type="button" class="btn-ver" id="btnLimpiarPagos">Actualizar vencimientos</button></p>
         </div>
 
         <div class="tarjeta">
           <h2>Agregar pago a mano</h2>
-          <p class="nota">Para un pago que MacroDroid no anotó. Queda libre al instante para que el cliente lo use con sus últimos 5 dígitos.</p>
+          <p class="nota">Para un pago que MacroDroid no anotó. Queda libre al instante para que el cliente lo use con sus últimos 6 dígitos.</p>
           <form class="formulario" id="formPagoManual" novalidate>
             <div class="dos-campos">
               <label class="campo">Referencia completa<input type="text" id="manualReferencia" inputmode="numeric" maxlength="30" placeholder="Ej. 030227531521" autocomplete="off"></label>
@@ -343,7 +343,7 @@
           </div>
           <p class="nota">Para los pagos que te mandan por WhatsApp. <strong>1)</strong> Busca el pago por su referencia. <strong>2)</strong> El juego y el ID del jugador. <strong>3)</strong> Elige qué darle con lo que pagó. El pago queda usado: la página no puede cobrarlo otra vez.</p>
           <div class="dos-campos">
-            <label class="campo">Referencia del pago<input type="text" id="rapidaReferencia" inputmode="numeric" maxlength="30" placeholder="Últimos 5 dígitos o completa" autocomplete="off"></label>
+            <label class="campo">Referencia del pago<input type="text" id="rapidaReferencia" inputmode="numeric" maxlength="30" placeholder="Últimos 6 dígitos o completa" autocomplete="off"></label>
             <label class="campo">Juego
               <select id="rapidaJuego" aria-label="Juego de la recarga rápida">
                 <option value="freefire">Free Fire</option>

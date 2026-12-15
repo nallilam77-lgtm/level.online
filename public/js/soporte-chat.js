@@ -220,7 +220,7 @@
     try { datos = await window.DatosPago?.leer(); } catch (e) { datos = null; }
     if (!datos) { burbujaLocal('Los datos de Pago Móvil están en el paso de pago de cada tienda. Si no cargan, recarga la página.'); return; }
     const c = (datos.cuentas && datos.cuentas[datos.predeterminada || 0]) || datos;
-    burbujaLocal(`**Pago Móvil**\nBanco: ${c.banco}\nTeléfono: ${c.telefono}\nCédula: ${c.cedula}\nPaga el monto exacto del paquete y escribe los últimos 5 dígitos de la referencia.`);
+    burbujaLocal(`**Pago Móvil**\nBanco: ${c.banco}\nTeléfono: ${c.telefono}\nCédula: ${c.cedula}\nPaga el monto exacto del paquete y escribe los últimos 6 dígitos de la referencia.`);
   }
 
   function respuestaTiempos() {
@@ -235,7 +235,7 @@
   }
 
   function respuestaReferencia() {
-    burbujaLocal('Escribe los **últimos 5 dígitos** de tu referencia de Pago Móvil y te digo su estado: si ningún cliente la ha usado, si ya se usó en una recarga o si venció. El chat **no hace recargas**: las recargas se hacen en la página del juego.');
+    burbujaLocal('Escribe los **últimos 6 dígitos** de tu referencia de Pago Móvil y te digo su estado: si ningún cliente la ha usado, si ya se usó en una recarga o si venció. El chat **no hace recargas**: las recargas se hacen en la página del juego.');
     $('soporteInput').focus({ preventScroll: true });
     return Promise.resolve();
   }
@@ -611,7 +611,7 @@
     const mensaje = entrada.value.trim();
     if (!mensaje) return;
     // Consulta de referencia: exactamente 5 dígitos (sin Gemini). El chat NO procesa recargas.
-    if (/^\d{5}$/.test(mensaje) && !escalado) {
+    if (/^\d{6}$/.test(mensaje) && !escalado) {
       entrada.value = '';
       await iniciarFlujoReferencia(mensaje).catch(() => {});
       return;

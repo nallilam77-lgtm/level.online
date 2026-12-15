@@ -16,7 +16,7 @@ alter table public.soporte_conversaciones
 create table if not exists public.soporte_compras (
   id          bigint generated always as identity primary key,
   usuario     uuid not null references auth.users (id) on delete cascade,
-  ultimos5    text not null check (ultimos5 ~ '^\d{5}$'),
+  ultimos5    text not null check (ultimos5 ~ '^\d{5,6}$'),
   juego       text not null,
   paquete     text not null,
   id_jugador  text,

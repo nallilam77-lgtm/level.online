@@ -29,7 +29,8 @@ create table if not exists public.pagos (
 );
 create index if not exists pagos_recibido on public.pagos (recibido desc);
 -- Para buscar por los últimos 5 dígitos (como hacen los clientes) en la etapa 2
-create index if not exists pagos_ultimos5 on public.pagos (right(referencia, 5), recibido desc);
+drop index if exists public.pagos_ultimos5;
+create index pagos_ultimos5 on public.pagos (right(referencia, 6), recibido desc);
 alter table public.pagos enable row level security;
 revoke all on public.pagos from anon, authenticated;
 
@@ -112,16 +113,16 @@ declare
   v pagos%rowtype;
   v_limite timestamptz := now() - interval '3 days';
 begin
-  if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
+  if p_ultimos5 !~ '^\d{5,6}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
-    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
+    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, length(p_ultimos5)) = p_ultimos5 limit 1;
     if found then
       if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+   where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado in ('verificado', 'vencido')
      and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
@@ -130,13 +131,13 @@ begin
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
   -- Por qué no (el mismo orden de mensajes que la hoja)
-   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
+   if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'en_proceso') then
      return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
+   if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'por_completar') then
      return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
-   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
+   if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'usado') then
      return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
-   if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+   if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5
                and estado in ('verificado', 'vencido') and recibido < v_limite) then
      return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   return jsonb_build_object('encontrado', false, 'motivo', 'no_existe');
@@ -396,7 +397,8 @@ create table if not exists public.pagos_usados (
   referencia text primary key,
   usado      timestamptz not null default now()
 );
-create index if not exists pagos_usados_ultimos5 on public.pagos_usados ((right(referencia, 5)), usado desc);
+drop index if exists public.pagos_usados_ultimos5;
+create index pagos_usados_ultimos5 on public.pagos_usados ((right(referencia, 6)), usado desc);
 alter table public.pagos_usados enable row level security;
 revoke all on public.pagos_usados from anon, authenticated;
 
@@ -440,16 +442,16 @@ declare
   v pagos%rowtype;
   v_limite timestamptz := now() - interval '3 days';
 begin
-  if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
+  if p_ultimos5 !~ '^\d{5,6}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
-    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
+    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, length(p_ultimos5)) = p_ultimos5 limit 1;
     if found then
       if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+   where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado in ('verificado', 'vencido')
      and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
@@ -457,15 +459,15 @@ begin
      where id = v.id;
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'en_proceso') then
     return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'por_completar') then
     return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'usado') then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
-  if exists (select 1 from pagos_usados where right(referencia, 5) = p_ultimos5) then
+  if exists (select 1 from pagos_usados where right(referencia, length(p_ultimos5)) = p_ultimos5) then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5
               and estado in ('verificado', 'vencido') and recibido < v_limite) then
     return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   return jsonb_build_object('encontrado', false, 'motivo', 'no_existe');
@@ -535,16 +537,16 @@ declare
   v pagos%rowtype;
   v_limite timestamptz := now() - interval '3 days';
 begin
-  if p_ultimos5 !~ '^\d{5}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
+  if p_ultimos5 !~ '^\d{5,6}$' then return jsonb_build_object('encontrado', false, 'motivo', 'formato'); end if;
   if p_id_pedido is not null then
-    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, 5) = p_ultimos5 limit 1;
+    select * into v from pagos where id_pedido = p_id_pedido and estado = 'en_proceso' and right(referencia, length(p_ultimos5)) = p_ultimos5 limit 1;
     if found then
       if v.recibido < v_limite then return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
       return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', true);
     end if;
   end if;
   select * into v from pagos
-   where right(referencia, 5) = p_ultimos5 and estado in ('verificado', 'vencido')
+   where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado in ('verificado', 'vencido')
      and monto > 0 and recibido >= v_limite
    order by recibido desc limit 1 for update skip locked;
   if found then
@@ -552,15 +554,15 @@ begin
      where id = v.id;
     return jsonb_build_object('encontrado', true, 'referencia', v.referencia, 'monto', v.monto, 'repetido', false);
   end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'en_proceso') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'en_proceso') then
     return jsonb_build_object('encontrado', false, 'motivo', 'en_proceso'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'por_completar') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'por_completar') then
     return jsonb_build_object('encontrado', false, 'motivo', 'por_completar'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5 and estado = 'usado') then
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5 and estado = 'usado') then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
-  if exists (select 1 from pagos_usados where right(referencia, 5) = p_ultimos5) then
+  if exists (select 1 from pagos_usados where right(referencia, length(p_ultimos5)) = p_ultimos5) then
     return jsonb_build_object('encontrado', false, 'motivo', 'usado'); end if;
-  if exists (select 1 from pagos where right(referencia, 5) = p_ultimos5
+  if exists (select 1 from pagos where right(referencia, length(p_ultimos5)) = p_ultimos5
               and estado in ('verificado', 'vencido') and recibido < v_limite) then
     return jsonb_build_object('encontrado', false, 'motivo', 'vencido'); end if;
   perform pagos_anotar_intento(p_ultimos5);

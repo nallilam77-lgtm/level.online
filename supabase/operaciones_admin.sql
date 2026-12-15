@@ -130,7 +130,7 @@ declare
   v_distintos integer;
   v_clave text;
 begin
-  if coalesce(p_ultimos5, '') !~ '^\d{5}$' then return; end if;
+  if coalesce(p_ultimos5, '') !~ '^\d{5,6}$' then return; end if;
   insert into public.pagos_intentos (ultimos5) values (left(p_ultimos5, 5));
   delete from public.pagos_intentos where creado < now() - interval '1 hour';
   select count(distinct ultimos5) into v_distintos

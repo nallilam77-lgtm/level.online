@@ -282,7 +282,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
       if (ya) return;
       await guardar('recargas', {
         id_pedido: idPedido, juego, cuenta: idCuenta || 'Código digital', id_jugador: id || null,
-        paquete, precio: Number(precio) || 0, referencia: String(referencias[0] || '').slice(-5),
+        paquete, precio: Number(precio) || 0, referencia: String(referencias[0] || '').slice(-6),
         estado: 'en_revision', nota_admin: String(nota).slice(0, 500),
         creado: new Date().toISOString(), actualizado: new Date().toISOString(),
       }, 'id_pedido');
@@ -305,7 +305,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
   const marcarPagosUsados = async () => {
     for (const ref of referencias) {
       await cambiarPago(ref, 'usado', { idPedido }).catch((error) =>
-        console.error(`🚨 ${configDe(juego).nombre}: no se pudo cerrar el pago …${ref.slice(-5)} del pedido ${idPedido}: ${error.message}`));
+        console.error(`🚨 ${configDe(juego).nombre}: no se pudo cerrar el pago …${ref.slice(-6)} del pedido ${idPedido}: ${error.message}`));
     }
   };
   const cerrarPagoExitoso = async () => {
@@ -335,7 +335,7 @@ async function entregar({ req, res, juego, idPedido, id, paquete, fila, producto
     console.error(`❌ ${configDe(juego).nombre}, pedido ${idPedido}: ${orden.motivo}`);
     if (liberar) {
       await cambiarPago(liberar, 'verificado', { soloSi: 'en_proceso' }).catch((error) =>
-        console.error(`🚨 No se pudo liberar el pago …${liberar.slice(-5)}: ${error.message}`));
+        console.error(`🚨 No se pudo liberar el pago …${liberar.slice(-6)}: ${error.message}`));
     } else {
       for (const ref of referencias) await cambiarPago(ref, 'usado', { idPedido }).catch(() => {});
       pedidoDeEntrega(idPedido);
@@ -399,9 +399,9 @@ async function recargar(req, res) {
   const id = String(req.body?.id || '').trim();
   const referencia = String(req.body?.referencia || '');
   const telefono = telefonoCliente(req.body?.telefono);
-  if (!PAQUETE_VALIDO.test(paquete) || !/^\d{5}$/.test(referencia)
+  if (!PAQUETE_VALIDO.test(paquete) || !/^\d{6}$/.test(referencia)
     || (id && !/^[A-Za-z0-9._-]{3,40}$/.test(id))) {
-    return res.status(400).json({ status: 'error', message: 'Revisa el paquete, el ID y los últimos 5 dígitos de tu pago.' });
+    return res.status(400).json({ status: 'error', message: 'Revisa el paquete, el ID y los últimos 6 dígitos de tu pago.' });
   }
   const ip = obtenerIp(req);
   const claveLimite = [`ip:${ip}`];
@@ -451,7 +451,7 @@ async function recargar(req, res) {
       const entregado = guardado?.status === 'success';
       if (!entregado) {
         await cambiarPago(pago.referencia, 'usado', { idPedido }).catch((error) =>
-          console.error(`🚨 ${c.nombre}: no se pudo bloquear el pago incompleto …${pago.referencia.slice(-5)}: ${error.message}`));
+          console.error(`🚨 ${c.nombre}: no se pudo bloquear el pago incompleto …${pago.referencia.slice(-6)}: ${error.message}`));
         notaParaHistorial('No se pudo guardar el pago incompleto de forma segura; revisar manualmente antes de volver a cobrar');
         return res.status(202).json({
           status: 'error', pendiente: true,
@@ -482,7 +482,7 @@ async function recargar(req, res) {
         if (!ya) {
           await guardar('recargas', {
             id_pedido: pedidoIncierto.idPedido, juego, cuenta: pedidoIncierto.cuenta, paquete: pedidoIncierto.paquete,
-            precio: Number(pedidoIncierto.precio) || 0, referencia: String(refCompleta).slice(-5),
+            precio: Number(pedidoIncierto.precio) || 0, referencia: String(refCompleta).slice(-6),
             estado: 'en_revision', nota_admin: `Fallo al procesar (${String(error.message).slice(0, 160)}); pago protegido; verificar y entregar`.slice(0, 500),
             creado: new Date().toISOString(), actualizado: new Date().toISOString(),
           }, 'id_pedido');
@@ -507,8 +507,8 @@ async function completar(req, res, juego, inicio) {
   const token = String(req.body?.tokenComplemento || '');
   const referencia = String(req.body?.referencia || '');
   const hashPerfil = typeof req.claveHashPerfil === 'string' ? req.claveHashPerfil : '';
-  if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(token)) || !/^\d{5}$/.test(referencia)) {
-    return res.status(400).json({ status: 'error', message: 'Escribe los últimos 5 dígitos del nuevo pago.' });
+  if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(token)) || !/^\d{6}$/.test(referencia)) {
+    return res.status(400).json({ status: 'error', message: 'Escribe los últimos 6 dígitos del nuevo pago.' });
   }
   if (!supabaseActivo() || !llave()) return res.status(503).json({ status: 'error', message: 'Las recargas no están disponibles en este momento.' });
   try {

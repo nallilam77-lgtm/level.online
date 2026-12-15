@@ -1,7 +1,7 @@
 // RECARGA RÁPIDA (desde 2026-11-30): ventas por WhatsApp (o por teléfono) con los MISMOS pagos que cobra la
 // página. Va en recargar.js por sus 180 s (la recarga corre por el camino NORMAL). Solo el administrador
 // (esAdminToken: el token de Google de admin.html). Dos pasos, cada uno en una llamada:
-//   paso "buscar":   { referencia } (los últimos 5 del cliente o la completa) → cómo está ese pago ANTES de
+//   paso "buscar":   { referencia } (los últimos 6 del cliente o la completa) → cómo está ese pago ANTES de
 //                    tocar nada: libre en "pagos", usado (pagos / pagos_usados, conservados), una solicitud pendiente en
 //                    "Revisar pagos" o recargas ya hechas con esos 5 dígitos (las 4 revisiones de
 //                    COMMON_MISTAKES #20). No cambia nada: solo informa.
@@ -59,11 +59,11 @@ export async function recargaRapida(req, res) {
 /** Paso 1: cómo está el pago con esos dígitos. Solo lectura. */
 async function buscar(res, b) {
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
-  if (!/^\d{5,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'Escribe los últimos 5 dígitos de la referencia (o la completa).' });
-  const cinco = escrita.slice(-5);
+  if (!/^\d{6,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'Escribe los últimos 6 dígitos de la referencia (o la completa).' });
+  const cinco = escrita.slice(-6);
   const dias = desde();
   const columnas = 'referencia,monto,remitente,estado,recibido,juego';
-  // SIEMPRE por los últimos 5 (regla 16: el banco y MacroDroid no siempre escriben la referencia igual).
+  // SIEMPRE por los últimos 6 (regla 16: el banco y MacroDroid no siempre escriben la referencia igual).
   // El que se usaría es el más reciente libre, el mismo que aparta pagos_tomar.
   const pagos = (await leerDonde('pagos', `referencia=like.*${cinco}&order=recibido.desc&limit=100`, columnas).catch(() => [])) || [];
   // Las referencias usadas se conservan sin fecha de caducidad: un pago gastado nunca renace libre.
@@ -110,7 +110,7 @@ async function recargar(req, res, b) {
     if (juego === 'mobilelegends' && !/^\d{1,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Escribe la Zona ID del jugador (el número entre paréntesis).' });
   }
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
-  if (!/^\d{5,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'Falta la referencia del pago.' });
+  if (!/^\d{6,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'Falta la referencia del pago.' });
   // WhatsApp del cliente (opcional): queda en la nota del pedido y en el registro de la tienda. Solo
   // celulares venezolanos (0412/0414/0416/0422/0424/0426), como telefonoCliente de _lib/validacion.js
   let telefonoOk = '';
@@ -121,7 +121,7 @@ async function recargar(req, res, b) {
     if (!/^4(12|14|16|22|24|26)\d{7}$/.test(tel)) return res.status(400).json({ status: 'error', message: 'El WhatsApp no parece un celular venezolano (ej. 0414-1234567). Corrígelo o déjalo vacío.' });
     telefonoOk = `+58${tel}`;
   }
-  const cinco = escrita.slice(-5);
+  const cinco = escrita.slice(-6);
   const dias = desde();
 
   // Las revisiones de siempre (COMMON_MISTAKES #20), otra vez EN EL SERVIDOR: en el panel se mostraron,

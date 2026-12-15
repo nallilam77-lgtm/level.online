@@ -102,9 +102,9 @@
     <div id="modalInsuficiente" class="overlay-pantalla" hidden role="dialog" aria-modal="true" aria-labelledby="tituloInsuficiente">
       <div class="modal-content warning-theme">
         <h2 class="modal-titulo" id="tituloInsuficiente">⚠️ PAGO INSUFICIENTE</h2>
-        <p class="modal-texto">Tu pago quedó guardado. Para completar este mismo pedido, paga la diferencia y escribe los últimos 5 dígitos del nuevo pago.</p>
+        <p class="modal-texto">Tu pago quedó guardado. Para completar este mismo pedido, paga la diferencia y escribe los últimos 6 dígitos del nuevo pago.</p>
         <div class="monto-detalle"><div class="monto-item red"><span>Falta por pagar:</span><strong id="completarFaltante"></strong></div></div>
-        <label class="field" for="inputRefCompletar">Últimos 5 dígitos del nuevo pago
+        <label class="field" for="inputRefCompletar">Últimos 6 dígitos del nuevo pago
           <input class="input" id="inputRefCompletar" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="Ej. 12345">
         </label>
         <p class="modal-nota" id="completarNota" role="status"></p>
@@ -210,7 +210,7 @@
     } else if (texto.includes('usado') || texto.includes('usada') || texto.includes('gastado') || texto.includes('procesando esta referencia')) {
       mostrarErrorGeneral('❌ PAGO YA USADO', 'El sistema detectó que esta referencia ya fue utilizada en otro pedido.', `${mensaje}\n\nSi crees que esto es un error, escribe a soporte con la referencia completa.`);
     } else if (texto.includes('no encontr') || texto.includes('no existe') || texto.includes('no localiz')) {
-      mostrarErrorGeneral('❌ PAGO NO ENCONTRADO', mensaje, 'Verifica los últimos 5 dígitos, que el monto sea exacto y que hayas pagado al banco correcto. Si acabas de pagar, espera un minuto antes de intentarlo de nuevo.');
+      mostrarErrorGeneral('❌ PAGO NO ENCONTRADO', mensaje, 'Verifica los últimos 6 dígitos, que el monto sea exacto y que hayas pagado al banco correcto. Si acabas de pagar, espera un minuto antes de intentarlo de nuevo.');
     } else {
       mostrarErrorGeneral('❌ ERROR', mensaje, 'Si ya pagaste, no vuelvas a pagar la misma referencia. Escribe a soporte para revisar tu caso.');
     }
@@ -738,7 +738,7 @@
       }
       const referencia = $('referencia').value.replace(/\D/g, '');
       if (referencia.length !== 5) {
-        mostrar('Escribe los últimos 5 dígitos de tu referencia de Pago Móvil.', 'error');
+        mostrar('Escribe los últimos 6 dígitos de tu referencia de Pago Móvil.', 'error');
         $('referencia').focus();
         return;
       }
@@ -840,7 +840,7 @@
           complementosPendientes.set(claveComplemento(pedido), data.tokenComplemento);
           cerrarProceso();
           const nuevo = await pedirReferenciaComplemento(data);
-          if (nuevo && /^\d{5}$/.test(nuevo.replace(/\D/g, ''))) {
+          if (nuevo && /^\d{6}$/.test(nuevo.replace(/\D/g, ''))) {
             pedido.referencia = nuevo.replace(/\D/g, '');
             pedido.tokenComplemento = data.tokenComplemento;
             $('referencia').value = pedido.referencia;
@@ -949,8 +949,8 @@
   $('btnConfirmarPedido').addEventListener('click', comprar);
   $('btnCompletarPago').addEventListener('click', () => {
     const referencia = $('inputRefCompletar').value.replace(/\D/g, '');
-    if (!/^\d{5}$/.test(referencia)) {
-      $('completarNota').textContent = 'Escribe exactamente los últimos 5 dígitos del nuevo pago.';
+    if (!/^\d{6}$/.test(referencia)) {
+      $('completarNota').textContent = 'Escribe exactamente los últimos 6 dígitos del nuevo pago.';
       $('inputRefCompletar').focus();
       return;
     }
@@ -958,7 +958,7 @@
   });
   $('btnCerrarInsuficiente').addEventListener('click', () => resolverComplemento(null));
   $('inputRefCompletar').addEventListener('input', (evento) => {
-    evento.target.value = evento.target.value.replace(/\D/g, '').slice(0, 5);
+    evento.target.value = evento.target.value.replace(/\D/g, '').slice(0, 6);
     $('completarNota').textContent = '';
   });
   $('inputRefCompletar').addEventListener('keydown', (evento) => {
@@ -1046,7 +1046,7 @@
   }
   file.addEventListener('change', analizarComprobante);
   $('referencia').addEventListener('input', () => {
-    $('referencia').value = $('referencia').value.replace(/\D/g, '').slice(0, 5);
+    $('referencia').value = $('referencia').value.replace(/\D/g, '').slice(0, 6);
     marcarPaso('stepTitleReferencia', $('referencia').value.length === 5, '5');
     actualizarPaso('pago');
     actualizarSticky();

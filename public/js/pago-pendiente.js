@@ -133,11 +133,11 @@
       let referencia = null;
       try { referencia = await window.LectorReferencia?.leer(file, config.excluir ? config.excluir() : []); } catch (e) {}
       input.value = '';
-      if (referencia && /^\d{5}$/.test(referencia)) {
+      if (referencia && /^\d{6}$/.test(referencia)) {
         ref.value = referencia;
         if (estado) { estado.textContent = `Referencia leída: ${referencia}. Revísala antes de completar.`; estado.className = 'completar-captura__estado completar-captura__estado--ok'; }
       } else if (estado) {
-        estado.textContent = 'No pudimos leer la referencia. Escribe los últimos 5 dígitos.';
+        estado.textContent = 'No pudimos leer la referencia. Escribe los últimos 6 dígitos.';
         estado.className = 'completar-captura__estado completar-captura__estado--error';
         ref.focus();
       }

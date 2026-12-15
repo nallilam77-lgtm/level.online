@@ -172,7 +172,7 @@ export async function estadoIntento(req, res) {
 async function entregar(intento, pago) {
   const id = intento.id_pedido;
   const juego = intento.juego;
-  // Claim atómico por referencia EXACTA (no por últimos 5: evita llevarse un pago de Pago Móvil).
+  // Claim atómico por referencia EXACTA (no por últimos 6: evita llevarse un pago de Pago Móvil).
   const claim = await cambiarPago(pago.referencia, 'en_proceso', { soloSi: 'verificado', idPedido: id });
   if (!claim) return { status: 'error', message: 'Ese pago ya lo tomó otro pedido.' };
   // El dinero queda asegurado ANTES de entregar: ante cualquier duda después, queda usado + revisión.
@@ -181,8 +181,8 @@ async function entregar(intento, pago) {
   const row = {
     id_pedido: id, usuario: intento.usuario, juego, cuenta, id_jugador: intento.id_jugador,
     ...(intento.zona ? { zona: intento.zona } : {}), paquete: intento.paquete, precio: Number(intento.precio_bs),
-    referencia: String(pago.referencia).slice(-5), estado: 'en_revision',
-    nota_admin: `🟡 Binance USDT ${Number(intento.monto_usdt)} (pago …${String(pago.referencia).slice(-5)})`.slice(0, 500),
+    referencia: String(pago.referencia).slice(-6), estado: 'en_revision',
+    nota_admin: `🟡 Binance USDT ${Number(intento.monto_usdt)} (pago …${String(pago.referencia).slice(-6)})`.slice(0, 500),
     creado: new Date().toISOString(), actualizado: new Date().toISOString(),
   };
   await guardar('recargas', row, 'id_pedido').catch((e) => console.error('⚠️ binance: no se pudo crear el pedido:', e.message));

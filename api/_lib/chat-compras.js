@@ -1,7 +1,7 @@
 // CONSULTA DE REFERENCIAS PARA EL CHAT DE SOPORTE (2026-12-08, recortado 2026-12-09).
 // El chat YA NO procesa recargas (decisión del dueño): chat_comprar quedó cerrado con 403 y el
 // flujo asistido (intento en soporte_compras + claim + recarga) se eliminó. Aquí queda solo la
-// consulta de SOLO LECTURA de una referencia (últimos 5) y el estado de pedidos del chat.
+// consulta de SOLO LECTURA de una referencia (últimos 6) y el estado de pedidos del chat.
 // El dinero nunca lo decide el navegador ni la IA: esta capa solo informa.
 import { supabaseActivo, leer, leerDonde } from './supabase.js';
 import { cargarJuego } from './juegos/index.js';
@@ -61,12 +61,12 @@ async function catalogoDe(juego) {
 }
 
 /**
- * Consulta de SOLO LECTURA de una referencia (últimos 5). Nunca aparta ni modifica nada.
+ * Consulta de SOLO LECTURA de una referencia (últimos 6). Nunca aparta ni modifica nada.
  * Devuelve { estado, monto, referencia, recibido, pedido?, paquetes? }.
  */
 export async function consultarReferencia(ultimos5, juegoId) {
-  const cinco = String(ultimos5 || '').replace(/\D/g, '').slice(-5);
-  if (!/^\d{5}$/.test(cinco)) return { estado: 'formato' };
+  const cinco = String(ultimos5 || '').replace(/\D/g, '').slice(-6);
+  if (!/^\d{6}$/.test(cinco)) return { estado: 'formato' };
   const [pagos, usados, recargas] = await Promise.all([
     leerDonde('pagos', `referencia=like.*${cinco}&order=recibido.desc&limit=5`, 'referencia,monto,estado,recibido,id_pedido,juego').catch(() => []),
     leerDonde('pagos_usados', `referencia=like.*${cinco}&order=usado.desc&limit=5`, 'referencia,usado').catch(() => []),

@@ -16,7 +16,7 @@ export function construirRecibo(pedido) {
   const precio = Number(pedido.precio) > 0
     ? `${Number(pedido.precio).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs`
     : 'Consulta tu pedido';
-  const referencia = limpio(pedido.referencia, 30).slice(-5);
+  const referencia = limpio(pedido.referencia, 30).slice(-6);
   const consulta = `https://www.levelupstore.online/?consulta=${encodeURIComponent(idPedido)}#consulta`;
   const canje = codigo
     ? pedido.juego === 'roblox'

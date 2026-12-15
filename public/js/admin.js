@@ -548,7 +548,7 @@
 
   // ---------------------------------------------------------------- alarma de referencias
   // supabase/pagos.sql (pagos_anotar_intento): 20 o más referencias distintas que no existen en 10 minutos
-  // = alguien puede estar adivinando los últimos 5 dígitos. Se revisa cada minuto con el panel abierto.
+  // = alguien puede estar adivinando los últimos 6 dígitos. Se revisa cada minuto con el panel abierto.
   async function cargarAlarma() {
     const { data } = await cliente.from('configuracion').select('valor').eq('clave', 'alarma_referencias').maybeSingle();
     const a = data && data.valor;
@@ -556,7 +556,7 @@
     $('alarmaReferencias').hidden = !activa;
     if (!activa) return;
     $('alarmaTexto').textContent = `Desde ${fecha(a.desde)} hasta ${fecha(a.hasta)} escribieron ${a.total} referencias que no existen `
-      + `(hasta ${a.pico} distintas en 10 minutos). Puede ser alguien adivinando los últimos 5 dígitos para usar el pago de otro cliente. `
+      + `(hasta ${a.pico} distintas en 10 minutos). Puede ser alguien adivinando los últimos 6 dígitos para usar el pago de otro cliente. `
       + 'Cada conexión ya queda bloqueada 1 hora después de 15 fallos. Si un cliente reclama que su pago "ya fue usado", revisa en Pedidos las recargas de esas horas.';
   }
   $('alarmaVisto').addEventListener('click', async () => {
@@ -2339,7 +2339,7 @@
       li.append(fila);
       if (c.nota_admin) li.append(el('span', 'precio-detalle', String(c.nota_admin).slice(0, 200)));
     }
-    // Referencias: la COMPLETA del pago que se usó (tabla pagos) y los últimos 5 que escribió el cliente
+    // Referencias: la COMPLETA del pago que se usó (tabla pagos) y los últimos 6 que escribió el cliente
     const refs = [c.referencias_pago ? `pago ${c.referencias_pago}` : '', c.referencia ? `cliente …${c.referencia}` : ''].filter(Boolean).join(' · ');
     const quien = [c.correo || '', c.whatsapp || '', c.cuenta || ''].filter(Boolean).join(' · ');
     li.append(el('span', '', [fecha(c.creado), refs, c.precio ? `${bs(c.precio)} Bs` : '', quien].filter(Boolean).join(' · ')));
@@ -2758,7 +2758,7 @@
     const cabeza = el('div', 'pedido-cabeza');
     cabeza.append(el('strong', '', `${JUEGOS[p.juego] || p.juego} · ${p.paquete}`), el('span', 'etiqueta etiqueta--' + p.estado, ESTADOS[p.estado] || p.estado));
     li.append(cabeza,
-      el('span', '', `${horaCorta(p.creado)} · ${bs(p.precio)} Bs (pagó ${bs(p.pagado)}) · ref …${String(p.referencia).slice(-5)}${p.codigo_descuento ? ` · código ${p.codigo_descuento}` : ''}`),
+      el('span', '', `${horaCorta(p.creado)} · ${bs(p.precio)} Bs (pagó ${bs(p.pagado)}) · ref …${String(p.referencia).slice(-6)}${p.codigo_descuento ? ` · código ${p.codigo_descuento}` : ''}`),
       el('span', '', `${p.metodo}: ${p.usuario}`));
     if (p.nota) li.append(el('span', 'precio-detalle', `📝 ${p.nota}`));
     if (p.comprobante && /^https:\/\//.test(p.comprobante)) {
@@ -2865,7 +2865,7 @@
       if (p.ganador !== null && p.ganador !== undefined) cuerpo.append(el('span', '', `Resultado: ${p.ganador === 2 ? 'sin ganador' : `ganó ${p.ganador ? 'Azul' : 'Rojo'}`} ${p.marcador || ''}${p.motivo ? ` · ${p.motivo}` : ''}`));
       else if (p.motivo) cuerpo.append(el('span', '', p.motivo));
       (p.jugadores || []).forEach((j) => {
-        cuerpo.append(el('span', 'precio-detalle', `${j.puesto >= 2 ? 'Azul' : 'Rojo'} · ${j.nombre}${j.nick ? ` (${j.nick})` : ''} · ID ${j.id_jugador}${j.zona ? ` (${j.zona})` : ''} · ${j.correo || 'sin correo'} · ref. …${String(j.referencia || '').slice(-5)} · ${bs(j.monto)} Bs`
+        cuerpo.append(el('span', 'precio-detalle', `${j.puesto >= 2 ? 'Azul' : 'Rojo'} · ${j.nombre}${j.nick ? ` (${j.nick})` : ''} · ID ${j.id_jugador}${j.zona ? ` (${j.zona})` : ''} · ${j.correo || 'sin correo'} · ref. …${String(j.referencia || '').slice(-6)} · ${bs(j.monto)} Bs`
           + `${j.resultado ? ` · ${j.resultado === 'gano' ? '🏆 ganó' : j.resultado === 'perdio' ? 'perdió' : 'devolución'}` : ''}${j.entrega ? ` · ${ENTREGA_ARENA[j.entrega] || j.entrega}` : ''}${j.entrega_nota && j.entrega !== 'entregado' ? ` (${j.entrega_nota})` : ''}`));
         if (j.entrega === 'revisar') {
           const acciones = el('div', 'acciones-cuenta');
@@ -3321,8 +3321,8 @@
     const digitos = texto.replace(/\D/g, '');
     const filas = !texto ? rechazados : rechazados.filter((s) => {
       const todo = [s.ultimos5, s.id_jugador, s.paquete, JUEGOS[s.juego] || s.juego, s.telefono].join(' ').toLowerCase();
-      // Con números: también vale escribir la referencia completa (se compara por sus últimos 5)
-      return todo.includes(texto) || (digitos.length >= 5 && s.ultimos5 === digitos.slice(-5));
+      // Con números: también vale escribir la referencia completa (se compara por sus últimos 6)
+      return todo.includes(texto) || (digitos.length >= 6 && s.ultimos5 === digitos.slice(-6));
     });
     $('cuentaRechazados').textContent = texto ? `${filas.length} de ${rechazados.length}` : `${rechazados.length} rechazados`;
     // Resumen de repetidos: cuentas e IDs con demasiados rechazos (2 o más esta semana). Si ya visitaste la
@@ -3426,7 +3426,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const llegados = {};
     try {
       const actuales = data.filter((s) => pagoDentroDe3Dias(s.creado));
-      const finales = [...new Set(actuales.map((s) => s.ultimos5))].filter((u) => /^\d{5}$/.test(u));
+      const finales = [...new Set(actuales.map((s) => s.ultimos5))].filter((u) => /^\d{6}$/.test(u));
       if (finales.length) {
         const [{ data: pagosIguales }, { data: usadosArchivados }] = await Promise.all([
           cliente.from('pagos').select('referencia,monto,estado,recibido,origen')
@@ -3434,11 +3434,11 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
             .gte('recibido', new Date(Date.now() - 3 * 864e5).toISOString()).order('recibido', { ascending: false }),
           cliente.rpc('admin_pagos_usados_por_ultimos5', { p_ultimos5: finales }),
         ]);
-        (pagosIguales || []).forEach((p) => { (llegados[p.referencia.slice(-5)] ||= []).push(p); });
+        (pagosIguales || []).forEach((p) => { (llegados[p.referencia.slice(-6)] ||= []).push(p); });
         const referenciasVistas = new Set((pagosIguales || []).map((p) => p.referencia));
         (usadosArchivados || []).forEach((p) => {
           if (referenciasVistas.has(p.referencia)) return;
-          const cinco = String(p.referencia || '').slice(-5);
+          const cinco = String(p.referencia || '').slice(-6);
           if (!finales.includes(cinco)) return;
           (llegados[cinco] ||= []).push({ ...p, monto: 0, estado: 'usado', recibido: p.usado, archivado: true });
           referenciasVistas.add(p.referencia);
@@ -3482,7 +3482,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       monto.value = bs(libre.monto);
       li.append(el('span', 'codigo-pago', `✅ Ya llegó por la macro: ${libre.referencia} · ${bs(libre.monto)} Bs · ${fecha(libre.recibido)}. Revisa que sea el mismo monto y toca Soltar: se usa ese pago.`));
       if (llegados.some((p) => p.estado === 'usado')) {
-        li.append(el('span', 'motivo-fallo', '⚠️ Hay otra referencia con los mismos últimos 5 dígitos que ya se usó. Verifica la referencia completa antes de soltar.'));
+        li.append(el('span', 'motivo-fallo', '⚠️ Hay otra referencia con los mismos últimos 6 dígitos que ya se usó. Verifica la referencia completa antes de soltar.'));
       }
     } else if (llegados.length) {
       const p = llegados[0];
@@ -3586,7 +3586,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       (data || []).forEach((r) => { pedidosDePagos[r.id_pedido] = r; });
     }
   }
-  // Buscar en TODOS los pagos guardados (no solo el periodo): por referencia o sus últimos 5
+  // Buscar en TODOS los pagos guardados (no solo el periodo): por referencia o sus últimos 6
   let buscando = 0;
   async function buscarPagosServidor(texto) {
     const digitos = texto.replace(/\D/g, '');
@@ -3622,7 +3622,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const trozo = document.createDocumentFragment();
     visibles.forEach((p) => {
       if (p.borrado) {
-        const { li, cuerpo } = filaCompacta({ clave: 'pago:' + p.referencia, hora: horaCorta(p.usado), titulo: `ref. …${p.referencia.slice(-5)}`,
+        const { li, cuerpo } = filaCompacta({ clave: 'pago:' + p.referencia, hora: horaCorta(p.usado), titulo: `ref. …${p.referencia.slice(-6)}`,
           etiqueta: 'Usado (borrado)', claseEtiqueta: 'etiqueta--problema', abrir });
         cuerpo.append(el('span', '', `Referencia ${p.referencia}`),
           el('span', '', `Se usó el ${fecha(p.usado)}. Su referencia quedó archivada y no puede volver a usarse ni agregarse a mano.`));
@@ -3631,7 +3631,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       }
       const [estado, clase] = ESTADO_PAGO[p.estado] || [p.estado, ''];
       const { li, cuerpo } = filaCompacta({ clave: 'pago:' + p.referencia, hora: horaCorta(p.recibido),
-        titulo: `ref. …${p.referencia.slice(-5)}${p.remitente ? ` · ${p.remitente}` : ''}`, monto: `${bs(p.monto)} Bs`,
+        titulo: `ref. …${p.referencia.slice(-6)}${p.remitente ? ` · ${p.remitente}` : ''}`, monto: `${bs(p.monto)} Bs`,
         etiqueta: estado, claseEtiqueta: clase, abrir });
       cuerpo.append(el('span', '', `Referencia ${p.referencia} · ${bs(p.monto)} Bs`),
         el('span', '', `Llegó ${fecha(p.recibido)} · ${ORIGEN_PAGO[p.origen] || p.origen}${p.remitente ? ` · ${p.remitente}` : ''}`));
@@ -3661,7 +3661,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   async function cambiarEstadoPago(p, estado, b) {
     const texto = estado === 'usado'
       ? `¿Marcar como USADO el pago ${p.referencia} (${bs(p.monto)} Bs)?\n\nYa nadie podrá usarlo en la tienda. Úsalo para un pago que ya gastaste a mano, por ejemplo una recarga por WhatsApp.`
-      : `¿LIBERAR el pago ${p.referencia} (${bs(p.monto)} Bs)?\n\nVuelve a estar libre y el cliente lo puede usar otra vez con sus últimos 5 dígitos.`;
+      : `¿LIBERAR el pago ${p.referencia} (${bs(p.monto)} Bs)?\n\nVuelve a estar libre y el cliente lo puede usar otra vez con sus últimos 6 dígitos.`;
     if (!confirm(texto)) return;
     b.disabled = true;
     try {
@@ -3709,7 +3709,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const monto = $('manualMonto').value.trim();
     if (referencia.length < 6) { msg.textContent = 'Escribe la referencia completa (solo números).'; return; }
     if (!monto) { msg.textContent = 'Escribe el monto en Bs.'; return; }
-    const ultimos5 = referencia.slice(-5);
+    const ultimos5 = referencia.slice(-6);
     $('btnPagoManual').disabled = true;
     let iguales = [];
     try {
@@ -3734,12 +3734,12 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
           : `• ${p.referencia} · ${bs(p.monto)} Bs · ${(ESTADO_PAGO[p.estado] || [p.estado])[0]} · llegó ${fecha(p.recibido)}`).join('\n')
         + `\n\nRevisa que no sea el mismo pago con otra referencia. Si los dos quedan libres, el cliente que escriba ${ultimos5} se lleva el más reciente.`
       : '';
-    if (!confirm(`¿Agregar el pago ${referencia} por ${monto} Bs?\n\nQuedará libre para que el cliente lo use con sus últimos 5 dígitos (${ultimos5}).${aviso}`)) return;
+    if (!confirm(`¿Agregar el pago ${referencia} por ${monto} Bs?\n\nQuedará libre para que el cliente lo use con sus últimos 6 dígitos (${ultimos5}).${aviso}`)) return;
     $('btnPagoManual').disabled = true;
     try {
       const r = await llamarAdmin('pago_manual', { referencia, monto, remitente: $('manualRemitente').value, nota: $('manualNota').value });
       msg.textContent = r.status === 'success'
-        ? `✅ Pago agregado. El cliente ya puede usar …${referencia.slice(-5)}.`
+        ? `✅ Pago agregado. El cliente ya puede usar …${referencia.slice(-6)}.`
         : (r.message || 'No se pudo agregar.');
       if (r.status === 'success') { $('formPagoManual').reset(); cargarPagos(); }
     } catch (e) {
@@ -3813,7 +3813,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   // Paso 1: buscar el pago
   RAPIDA.buscar.addEventListener('click', async () => {
     const referencia = RAPIDA.referencia.value.replace(/\D/g, '');
-    if (referencia.length < 5) { RAPIDA.estado.textContent = 'Escribe los últimos 5 dígitos de la referencia (o la completa).'; return; }
+    if (referencia.length < 6) { RAPIDA.estado.textContent = 'Escribe los últimos 6 dígitos de la referencia (o la completa).'; return; }
     // Cada búsqueda empieza de cero: si esta falla, no queda nada del pago anterior por detrás
     rapidaPago = null; rapidaVerificado = null; rapidaOpcion = null;
     RAPIDA.cuenta.hidden = true; RAPIDA.opciones.hidden = true; RAPIDA.recargar.hidden = true;

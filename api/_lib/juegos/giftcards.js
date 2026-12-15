@@ -145,7 +145,7 @@ export async function recargar(req, res) {
     if (!supabaseActivo()) return res.status(503).json({ status: 'error', message: MENSAJE_SIN_CONFIGURAR });
 
     // Una gift card no va a ninguna cuenta: solo la referencia (5 dígitos) y el paquete
-    if (!/^\d{5}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(producto || ''))) {
+    if (!/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(producto || ''))) {
       return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa los 5 dígitos de tu referencia y el paquete.' });
     }
 
@@ -217,7 +217,7 @@ export async function recargar(req, res) {
 }
 
 /**
- * Completar un pago insuficiente: POST { tokenComplemento, referencia (últimos 5 del nuevo pago) }.
+ * Completar un pago insuficiente: POST { tokenComplemento, referencia (últimos 6 del nuevo pago) }.
  * El paquete y el precio salen de "pagos_por_completar" (el navegador no puede cambiarlos).
  */
 async function completarCompra(req, res, inicio) {
@@ -226,8 +226,8 @@ async function completarCompra(req, res, inicio) {
     // Desde el perfil (api/recargar.js ya comprobó que el pedido es de esa cuenta): la huella guardada
     const hashPerfil = typeof req.claveHashPerfil === 'string' ? req.claveHashPerfil : '';
     const referencia = String(req.body?.referencia ?? '');
-    if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(clave)) || !/^\d{5}$/.test(referencia)) {
-      return res.status(400).json({ status: 'error', message: 'Escribe los últimos 5 dígitos de la referencia del pago que hiciste para completar.' });
+    if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(clave)) || !/^\d{6}$/.test(referencia)) {
+      return res.status(400).json({ status: 'error', message: 'Escribe los últimos 6 dígitos de la referencia del pago que hiciste para completar.' });
     }
     if (!supabaseActivo()) return res.status(503).json({ status: 'error', message: MENSAJE_SIN_CONFIGURAR });
 
@@ -329,7 +329,7 @@ async function entregarCodigo({ idPedido, paquete, referencias, liberar, respald
 async function usarPagos(referencias, idPedido) {
   for (const ref of referencias) {
     await cambiarPago(ref, 'usado', { idPedido }).catch((e) =>
-      console.error(`🚨 Gift Cards: pedido ${idPedido} entregado pero el pago …${String(ref).slice(-5)} no se pudo marcar usado: ${e.message}`));
+      console.error(`🚨 Gift Cards: pedido ${idPedido} entregado pero el pago …${String(ref).slice(-6)} no se pudo marcar usado: ${e.message}`));
   }
 }
 
@@ -338,7 +338,7 @@ async function noEntregado({ idPedido, motivo, liberar, falloTecnico = false, ag
   console.error(`❌ Gift Cards, pedido ${idPedido}: ${motivo}${liberar ? ' → se libera el pago' : ''}.`);
   if (liberar) {
     await cambiarPago(liberar, 'verificado', { soloSi: 'en_proceso' }).catch((e) =>
-      console.error(`🚨 Gift Cards: no se pudo liberar el pago …${String(liberar).slice(-5)} del pedido ${idPedido}: ${e.message}`));
+      console.error(`🚨 Gift Cards: no se pudo liberar el pago …${String(liberar).slice(-6)} del pedido ${idPedido}: ${e.message}`));
     return falloTecnico
       ? { status: 'error', sinCulpa: true, message: 'Fallo técnico momentáneo: tu pago no se usó. Intenta de nuevo en un minuto.' }
       : {

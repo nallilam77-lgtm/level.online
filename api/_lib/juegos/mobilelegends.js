@@ -307,7 +307,7 @@ export async function recargar(req, res) {
     }
 
     // Formato estricto: ID y Zona numéricos y exactamente 5 dígitos de referencia
-    if (!ID_VALIDO.test(id) || !ZONA_VALIDA.test(zona) || !/^\d{5}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete))) {
+    if (!ID_VALIDO.test(id) || !ZONA_VALIDA.test(zona) || !/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete))) {
       return res.status(400).json({ status: "error", message: "Datos con formato inválido. Revisa tu ID, tu Zona ID y los 5 dígitos de la referencia." });
     }
 
@@ -478,7 +478,7 @@ export async function recargar(req, res) {
 }
 
 /**
- * Completar un pago insuficiente: POST { tokenComplemento, referencia (últimos 5 del nuevo pago) }.
+ * Completar un pago insuficiente: POST { tokenComplemento, referencia (últimos 6 del nuevo pago) }.
  * La clave solo sirve para el pedido que la generó: el jugador, la zona, el paquete y el precio salen de
  * la pestaña "por_completar" de la hoja de Mobile Legends (el navegador no puede cambiarlos).
  * usar_complemento corre con el candado de mobilelegends.gs: si dos dispositivos lo intentan a la vez,
@@ -494,8 +494,8 @@ async function completarPago(req, res) {
     // Desde el perfil (api/recargar.js ya comprobó que el pedido es de esa cuenta): la huella guardada
     const hashPerfil = typeof req.claveHashPerfil === 'string' ? req.claveHashPerfil : '';
     const referencia = String(req.body?.referencia ?? '');
-    if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(claveCliente)) || !/^\d{5}$/.test(referencia)) {
-      return res.status(400).json({ status: "error", message: "Escribe los últimos 5 dígitos de la referencia del pago que hiciste para completar." });
+    if ((!hashPerfil && !CLAVE_COMPLEMENTO.test(claveCliente)) || !/^\d{6}$/.test(referencia)) {
+      return res.status(400).json({ status: "error", message: "Escribe los últimos 6 dígitos de la referencia del pago que hiciste para completar." });
     }
 
     const { URL_GOOGLE_SCRIPT, CENTRALONE_API_KEY, faltan } = configuracion();

@@ -279,7 +279,7 @@
     if (enviando) return;
     if (!paqueteSeleccionado) { burbuja('Primero elige un paquete.', true); $('catalogContainer').scrollIntoView({ behavior: 'smooth' }); return; }
     if (!$('inputComprobante').files[0]) { burbuja('⚠️ Sube el comprobante (capture) de tu pago.', true); $('uploadDrop').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (!/^\d{5}$/.test($('inputReferencia').value.trim())) { burbuja('⚠️ Escribe los últimos 5 dígitos de la referencia.', true); $('inputReferencia').focus(); return; }
+    if (!/^\d{6}$/.test($('inputReferencia').value.trim())) { burbuja('⚠️ Escribe los últimos 6 dígitos de la referencia.', true); $('inputReferencia').focus(); return; }
     if (!metodos.length) { burbuja('No pudimos cargar las formas de inicio de sesión. Recarga la página.', true); return; }
     if (!document.querySelector('input[name="metodo"]')) dibujarMetodos();
     if (!$('inputWhatsapp').value) $('inputWhatsapp').value = leerWhatsapp();

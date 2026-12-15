@@ -87,7 +87,7 @@
     const caja = el('div', 'completar');
     const titulo = el('p', 'completar-titulo', `Te faltan ${bs(p.falta)} para tu recarga`);
     caja.append(titulo, el('p', 'completar-texto',
-      `Paga la diferencia por Pago Móvil y escribe abajo los últimos 5 dígitos de la referencia. Tienes hasta el ${fechaHora(p.vence)}.`));
+      `Paga la diferencia por Pago Móvil y escribe abajo los últimos 6 dígitos de la referencia. Tienes hasta el ${fechaHora(p.vence)}.`));
     let montoValor = null;
     if (datosPago) {
       const datos = el('div', 'completar-datos');
@@ -120,8 +120,8 @@
     entrada.inputMode = 'numeric';
     entrada.maxLength = 5;
     entrada.autocomplete = 'off';
-    entrada.placeholder = 'Últimos 5 dígitos';
-    entrada.setAttribute('aria-label', 'Últimos 5 dígitos de la referencia del pago nuevo');
+    entrada.placeholder = 'Últimos 6 dígitos';
+    entrada.setAttribute('aria-label', 'Últimos 6 dígitos de la referencia del pago nuevo');
     const boton = el('button', 'btn-completar', 'Completar pago');
     boton.type = 'submit';
     formulario.append(entrada, boton);
@@ -130,7 +130,7 @@
     formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();
       const referencia = entrada.value.replace(/\D/g, '');
-      if (referencia.length !== 5) { mensaje.textContent = 'Escribe exactamente los últimos 5 dígitos de la referencia.'; return; }
+      if (referencia.length !== 6) { mensaje.textContent = 'Escribe exactamente los últimos 6 dígitos de la referencia.'; return; }
       boton.disabled = true;
       entrada.disabled = true;
       mensaje.textContent = 'Revisando tu pago… no cierres esta página.';

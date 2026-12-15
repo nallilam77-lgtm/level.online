@@ -90,7 +90,7 @@ export async function inscribir(req, res) {
   if (!MODOS.has(modo) || !datosJuego) return res.status(400).json({ status: 'error', message: 'Elige el modo y el juego del premio.' });
   if (!/^\d{5,15}$/.test(id)) return res.status(400).json({ status: 'error', message: `Escribe tu ID de ${datosJuego.nombre} (solo números).` });
   if (datosJuego.zona && !/^\d{2,6}$/.test(zona)) return res.status(400).json({ status: 'error', message: 'Escribe tu Zona ID (solo números).' });
-  if (!/^\d{5}$/.test(referencia)) return res.status(400).json({ status: 'error', message: MENSAJES_PAGO.formato });
+  if (!/^\d{6}$/.test(referencia)) return res.status(400).json({ status: 'error', message: MENSAJES_PAGO.formato });
   if (!UUID.test(idInscripcion)) return res.status(400).json({ status: 'error', message: 'Recarga la página e intenta de nuevo.' });
   if (!nombre) return res.status(400).json({ status: 'error', message: 'Escribe tu nombre para el juego (letras y números).' });
 

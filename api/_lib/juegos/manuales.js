@@ -222,7 +222,7 @@ export async function recargar(req, res) {
     let usuario = String(req.body?.usuario ?? '').trim();
     const claveCliente = typeof req.body?.clave === 'string' ? req.body.clave : '';
     const telefono = telefonoCliente(req.body?.telefono);
-    if (!/^\d{5}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete || '')) || !METODO_VALIDO.test(String(metodo || ''))) {
+    if (!/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete || '')) || !METODO_VALIDO.test(String(metodo || ''))) {
       return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa el paquete y los 5 dígitos de la referencia.' });
     }
     if (!datosJuego.metodos.includes(String(metodo))) {
@@ -315,7 +315,7 @@ export async function recargar(req, res) {
       }
     }
     await cambiarPago(pago.referencia, 'usado', { idPedido }).catch((error) =>
-      console.error(`🚨 Manuales: el pago …${String(pago.referencia).slice(-5)} del pedido ${idPedido} no se pudo marcar usado: ${error.message}`));
+      console.error(`🚨 Manuales: el pago …${String(pago.referencia).slice(-6)} del pedido ${idPedido} no se pudo marcar usado: ${error.message}`));
     if (!guardado) {
       console.error(`🚨 Manuales: pedido ${idPedido} SIN GUARDAR | ${juego} · ${item.paquete} · REF ${pago.referencia} · WhatsApp ${telefono} · usuario ${usuario}. Escribir al cliente.`);
       return res.status(202).json({ status: 'error', message: 'Fallo técnico momentáneo: tu pedido quedó en revisión. Si en 10 minutos no te escribimos, abre el chat de soporte con tu referencia.' });

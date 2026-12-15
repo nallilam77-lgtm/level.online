@@ -24,6 +24,7 @@ npx vercel dev       # sirve public/ y api/ en local (necesita .env con las vari
 - **Variables de entorno**: panel de Vercel → Project Settings → Environment Variables (redesplegar tras cambiarlas).
 - **Apps Script** (`apps-script/recargas.gs`): pegar en el editor y publicar como **nueva versión de la implementación existente** (ver `COMMON_MISTAKES.md` #7).
 - **Recibos por Resend**: ejecutar `supabase/recibos_email.sql` una vez y agregar `RESEND_API_KEY` + `RESEND_FROM_EMAIL` (remitente de dominio verificado) en Vercel. Después, `npx vercel --prod`. La versión debe coincidir con el commit; el correo nunca debe probarse creando una compra real sin autorización del dueño.
+- **Referencias de 6 dígitos**: ejecutar en orden `pagos.sql`, `pagos-manual.sql`, `pagos_solo_hoy.sql`, `ruleta.sql`, `operaciones_admin.sql` y `soporte_asistente.sql` (idempotentes, no borran pedidos). Ver COMMON_MISTAKES #36.
 
 ## Diagnóstico
 

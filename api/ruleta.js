@@ -31,7 +31,7 @@ export default async function handler(req, res) {
             return res.status(400).json({ status: "error", message: "Faltan datos de validación para la ruleta." });
         }
         // Mismos formatos que exigen los endpoints de recarga (ID numérico o usuario de Roblox)
-        if (!/^[A-Za-z0-9_]{2,30}$/.test(String(id)) || !/^\d{5}$/.test(String(referencia)) || !Object.hasOwn(JUEGOS, juego)) {
+        if (!/^[A-Za-z0-9_]{2,30}$/.test(String(id)) || !/^\d{6}$/.test(String(referencia)) || !Object.hasOwn(JUEGOS, juego)) {
             return res.status(400).json({ status: "error", message: "Datos con formato inválido para la ruleta." });
         }
         if (!supabaseActivo()) {
