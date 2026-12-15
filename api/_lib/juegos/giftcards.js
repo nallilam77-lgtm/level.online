@@ -14,6 +14,7 @@ import { datosParaPedido, crearPedidoCentralOne, esperarCodigo } from '../centra
 import { supabaseActivo, rpc, leer } from '../supabase.js';
 import { notaParaHistorial, pedidoDeEntrega } from '../historial.js';
 import { MARGEN_BS, motorPagos, tomarPago, cambiarPago, guardarPorCompletar, completarPago, margenActual } from '../motor-pagos.js';
+import { paqueteRetirado } from '../catalogo-filtros.js';
 
 const MENSAJE_SIN_CONFIGURAR = 'La tienda de Gift Cards no está disponible en este momento. Intenta más tarde.';
 // Compra en Central One: todo cabe en maxDuration de api/recargar.js (180 s): la espera del código termina a
@@ -66,7 +67,8 @@ async function precios(req, res) {
     // "diamantes" (y "producto") llevan el nombre del paquete: la ⚡ Recarga rápida del panel lee
     // "catalogo" con esos campos y las demás tiendas usan el mismo nombre de campo.
     const catalogo = filas
-      .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock)
+      .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock
+        && !paqueteRetirado('giftcards', `${f.seccion || ''} ${f.paquete || ''}`))
       .map((f) => ({ diamantes: f.paquete, producto: f.paquete, precio: formatearVES(Number(f.precio)), ...(f.seccion && { seccion: f.seccion }) }));
     if (!catalogo.length) throw new ErrorExterno('sin paquetes a la venta');
     // Secciones por marca (steam, xbox, gamepass, itunes, googleplay, disney): precios_secciones
@@ -76,7 +78,7 @@ async function precios(req, res) {
         const filas = await leer('precios_secciones', { juego: 'giftcards' }, 'clave,titulo,orden');
         return (Array.isArray(filas) ? filas : []).sort((a, b) => a.orden - b.orden).map(({ clave, titulo }) => ({ clave, titulo }));
       }, { frescoMs: 5 * 60_000, respaldoMs: 60 * 60_000, esValido: Array.isArray });
-      secciones = datos;
+      secciones = datos.filter((s) => s.clave !== 'itunes');
     } catch (error) { /* sin secciones: la página muestra una sola lista */ }
     return res.status(200).json({ status: 'success', catalogo, ...(secciones.length && { secciones }) });
   } catch (error) {
@@ -89,7 +91,8 @@ async function precios(req, res) {
 async function catalogoGiftcards() {
   const filas = await paquetesSupabase();
   return conDestacados('giftcards', filas
-    .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock)
+    .filter((f) => f.activo && Number(f.precio) > 0 && !f.pausado && f.en_stock
+      && !paqueteRetirado('giftcards', `${f.seccion || ''} ${f.paquete || ''}`))
     .map((f) => ({
       diamantes: f.paquete,
       producto: f.paquete,
@@ -162,7 +165,9 @@ export async function recargar(req, res) {
       return res.status(503).json({ status: 'error', message: 'Fallo técnico momentáneo: tu pago no se usó. Intenta de nuevo en un minuto.' });
     }
     const fila = datosPrecios.find((f) => String(f.paquete).trim() === String(producto).trim());
-    if (!fila) return res.status(400).json({ status: 'error', message: 'Ese paquete ya no está disponible. Recarga la página.' });
+    if (!fila || paqueteRetirado('giftcards', `${fila.seccion || ''} ${fila.paquete || ''}`)) {
+      return res.status(410).json({ status: 'error', message: 'Ese paquete ya no está disponible. Recarga la página.' });
+    }
     const precioLista = Number(fila.precio);
     const precioCobro = Number(fila.precio_cobro) > 0 ? Number(fila.precio_cobro) : precioLista;
     const respaldo = { producto: fila.producto, enStock: fila.en_stock };

@@ -12,6 +12,7 @@ import { obtenerIp, permitirUso } from './limitador.js';
 import { formatearVES, limpiarMontoVES } from './recarga-comun.js';
 import { cargarJuego } from './juegos/index.js';
 import { aplicarDescuentoARecarga, registrarUsoDescuento, normalizarCodigoDescuento } from './descuentos.js';
+import { paqueteRetirado } from './catalogo-filtros.js';
 
 // Juegos que aceptan USDT. `auto:true` = se entrega solo por el camino de Revisión (Central One con
 // Idempotency-Key). El resto asegura el pago (usado) y deja la recarga en revisión para completarla
@@ -108,6 +109,9 @@ async function intentoDe(usuario, idPedido) {
 export async function crearIntento(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ status: 'error', message: 'Método no permitido.' });
+  if (paqueteRetirado(String(req.body?.juego || ''), String(req.body?.paquete || ''))) {
+    return res.status(410).json({ status: 'error', message: 'Ese paquete ya no está disponible.' });
+  }
   const juegoRetirado = String(req.body?.juego || '');
   if (JUEGOS_MANUALES_RETIRADOS.has(juegoRetirado)) {
     return res.status(410).json({ status: 'error', message: 'Las recargas de este juego ya no están disponibles.' });

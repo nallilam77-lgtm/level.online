@@ -278,3 +278,7 @@ Detalle de cada variable: `.env.example`.
 
 - `pagos_tomar` prioriza un pago libre vigente con ese sufijo. Si no hay, `motor-pagos.tomarPago` acepta `no_existe` y `usado` como motivos para revisión manual; `crearSolicitud` ya no rechaza por coincidencia de sufijo.
 - `solicitudResolver` bloquea una huella solo si no hay referencia completa; con ella, `otroFormato` exige que sea distinta y la exacta usada sigue rechazada. Las huellas y `pagos_no_repetir_usado` siguen impidiendo una notificación idéntica. Ver COMMON_MISTAKES #34.
+
+## Catálogo: iTunes retirado (2026-12-15)
+
+- `_lib/catalogo-filtros.js` retira iTunes / App Store & iTunes de Gift Cards: no aparece en precios, secciones ni descuentos; compra nueva y USDT responden 410. No se toca historial ni completar pedidos antiguos.

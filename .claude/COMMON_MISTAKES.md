@@ -416,3 +416,9 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 **Seguridad**: la colisión nunca se entrega sola por la página: queda pendiente para el administrador. Recarga rápida y los caminos sin revisión conservan el rechazo por sufijo usado. No reabrir tiendas manuales retiradas.
 
 **Prueba**: simular `pagos_tomar` → usado sin fila libre: debe crear solicitud y responder `por_aprobar`, sin llamadas reales. Verificar también la condición `usado && !escrita` en la aprobación.
+
+## 35. Retirar iTunes / App Store del catálogo (2026-12-15)
+
+**Decisión del dueño**: iTunes / App Store & iTunes no se vende más en Gift Cards, ni en el catálogo, API pública ni USDT.
+
+**Regla**: `catalogo-filtros.js` (`paqueteRetirado`) filtra por juego+texto/sección. `giftcards.precios` y `catalogoGiftcards` lo excluyen también del listado de secciones; `recargar` nuevo responde 410; `binance_crear` lo bloquea antes de autenticar o consultar precios. No se cambia `precios_de` ni `completarCompra`: los pedidos antiguos y pagos por completar siguen su entrega normal. Historial y panel permanecen.
