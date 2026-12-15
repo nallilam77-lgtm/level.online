@@ -3443,9 +3443,55 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
           (llegados[cinco] ||= []).push({ ...p, monto: 0, estado: 'usado', recibido: p.usado, archivado: true });
           referenciasVistas.add(p.referencia);
         });
+        // Detalle de los pagos usados: monto, cuándo y a qué pedido se entregó (para decidir si soltar o no).
+        // pagos_usados solo guarda referencia+usado; el resto sale de pagos y recargas por referencia/id_pedido.
+        const refsUsadas = [...new Set(Object.values(llegados).flat().filter((p) => p.estado === 'usado').map((p) => p.referencia))];
+        if (refsUsadas.length) {
+          const { data: filasPagos } = await cliente.from('pagos')
+            .select('referencia,monto,recibido,id_pedido,juego').in('referencia', refsUsadas);
+          const porReferencia = {};
+          (filasPagos || []).forEach((f) => { porReferencia[f.referencia] = f; });
+          const idsPedidos = [...new Set((filasPagos || []).map((f) => f.id_pedido).filter(Boolean))];
+          const porPedido = {};
+          if (idsPedidos.length) {
+            const { data: filasRecargas } = await cliente.from('recargas')
+              .select('id_pedido,juego,paquete,cuenta,estado,creado').in('id_pedido', idsPedidos).order('creado', { ascending: false });
+            (filasRecargas || []).forEach((r) => { porPedido[r.id_pedido] ||= r; });
+          }
+          Object.values(llegados).flat().forEach((p) => {
+            if (p.estado !== 'usado') return;
+            const f = porReferencia[p.referencia];
+            if (f) {
+              if (!Number(p.monto)) p.monto = Number(f.monto) || 0;
+              p.recibido = p.recibido || f.recibido;
+              p.id_pedido = f.id_pedido;
+              p.juego = p.juego || f.juego;
+            }
+            const r = p.id_pedido ? porPedido[p.id_pedido] : null;
+            if (r) p.pedido = { juego: r.juego, paquete: r.paquete, cuenta: r.cuenta, estado: r.estado, creado: r.creado };
+          });
+        }
       }
     } catch (e) { /* sin esto, la fila sale como siempre */ }
     data.forEach((s) => lista.append(filaPorAprobar(s, repetidas[s.ultimos5], llegados[s.ultimos5] || [])));
+  }
+
+  // Tarjeta con el detalle de un pago ya usado: referencia completa, monto, día y hora en que se usó
+  // y el pedido al que se entregó (juego, paquete, cuenta). Sirve para decidir si soltar o rechazar.
+  function detalleUsado(p, titulo) {
+    const caja = el('div', 'usado-detalle');
+    caja.append(el('span', 'motivo-fallo', titulo));
+    caja.append(el('span', 'usado-dato', `Referencia usada: ${p.referencia}${Number(p.monto) ? ` · Monto: ${bs(p.monto)} Bs` : ' · Monto: sin dato'}`));
+    const cuando = p.usado || p.recibido;
+    caja.append(el('span', 'usado-dato', `Se usó: ${cuando ? fecha(cuando) : 'sin fecha'}`));
+    if (p.pedido) {
+      const j = JUEGOS[p.pedido.juego] || p.pedido.juego || '';
+      caja.append(el('span', 'usado-dato', `Pedido asociado: ${j}${p.pedido.paquete ? ' · ' + p.pedido.paquete : ''}${p.pedido.cuenta ? ' · ' + p.pedido.cuenta : ''} (${p.pedido.estado})${p.pedido.creado ? ' · ' + fecha(p.pedido.creado) : ''}`));
+    } else if (p.id_pedido) {
+      caja.append(el('span', 'usado-dato', `Pedido asociado: ${p.id_pedido} (búscalo en Pedidos)`));
+    }
+    caja.append(el('span', 'usado-dato', 'Si de verdad es OTRO pago: escribe abajo su referencia completa del banco (distinta a la usada) y toca Soltar.'));
+    return caja;
   }
 
   function filaPorAprobar(s, iguales = 1, llegados = []) {
@@ -3475,20 +3521,21 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
       campos.append(ref, monto);
     }
     // La notificación llegó después: si hay un pago LIBRE que termina igual, se rellena su referencia y monto
-    // (al soltar se usa ESE pago, no se guarda otro). Si ya se usó, se avisa: el cliente quizás ya recargó con él.
+    // (al soltar se usa ESE pago, no se guarda otro). Si ya se usó, se muestra el detalle completo:
+    // monto, cuándo se usó y a qué pedido se entregó, para decidir si soltar o rechazar.
     const libre = vigente ? llegados.find((p) => p.estado === 'verificado' && pagoDentroDe3Dias(p.recibido)) : null;
+    const usados = llegados.filter((p) => p.estado === 'usado');
     if (libre) {
       ref.value = libre.referencia;
       monto.value = bs(libre.monto);
       li.append(el('span', 'codigo-pago', `✅ Ya llegó por la macro: ${libre.referencia} · ${bs(libre.monto)} Bs · ${fecha(libre.recibido)}. Revisa que sea el mismo monto y toca Soltar: se usa ese pago.`));
-      if (llegados.some((p) => p.estado === 'usado')) {
-        li.append(el('span', 'motivo-fallo', '⚠️ Hay otra referencia con los mismos últimos 6 dígitos que ya se usó. Verifica la referencia completa antes de soltar.'));
-      }
+      usados.forEach((p) => li.append(detalleUsado(p, '⚠️ Además hay otro pago con los mismos últimos 6 dígitos que YA SE USÓ:')));
+    } else if (usados.length) {
+      li.append(detalleUsado(usados[0], `❌ Ya se usó un pago que termina en ${s.ultimos5}. No lo sueltes sin verificar: el cliente quizás ya recargó con él.`));
+      if (usados.length > 1) li.append(el('span', 'motivo-fallo', `⚠️ Hay ${usados.length} pagos usados con estos dígitos; se muestra el más reciente.`));
     } else if (llegados.length) {
       const p = llegados[0];
-      li.append(el('span', 'motivo-fallo', p.estado === 'usado'
-        ? `❌ La referencia ${p.referencia} que termina en ${s.ultimos5} ya se usó${p.usado ? ` el ${fecha(p.usado)}` : ''}. No la sueltes otra vez; revisa el pedido asociado.`
-        : `⚠️ Ya llegó un pago que termina en ${s.ultimos5} (${p.referencia} · ${bs(p.monto)} Bs) y está "${p.estado}": quizás el cliente ya recargó con él. Revisa en Pedidos antes de soltar; si es otro pago, escribe su referencia completa.`));
+      li.append(el('span', 'motivo-fallo', `⚠️ Ya llegó un pago que termina en ${s.ultimos5} (${p.referencia} · ${bs(p.monto)} Bs) y está "${p.estado}": quizás el cliente ya recargó con él. Revisa en Pedidos antes de soltar; si es otro pago, escribe su referencia completa.`));
     }
     const salida = el('p', 'mensaje-form');
     salida.setAttribute('role', 'status');
@@ -3496,9 +3543,9 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     if (s.telefono) acciones.append(enlaceWhatsapp(s.telefono, `Hola, te escribimos de Level Up por tu pago con referencia terminada en ${s.ultimos5}.`));
     // Free Fire y Mobile Legends dan diamantes; los demás juegos, su recarga
     const soltar = ['freefire', 'mobilelegends'].includes(s.juego) ? '✅ Soltar diamantes' : '✅ Soltar recarga';
-    const soloUsados = llegados.some((p) => p.estado === 'usado') && !libre;
-    if (vigente && !soloUsados) acciones.append(
-      boton(soltar, 'btn-ver btn-pagar', (b) => resolverSolicitud(s, 'aprobar', b, salida, ref.value, monto.value)),
+    const soloUsados = usados.length > 0 && !libre;
+    if (vigente) acciones.append(
+      boton(soloUsados ? '✅ Soltar de todos modos' : soltar, 'btn-ver btn-pagar', (b) => resolverSolicitud(s, 'aprobar', b, salida, ref.value, monto.value, false, soloUsados)),
     );
     acciones.append(boton('❌ Rechazar', 'btn-ver btn-ver--peligro', (b) => resolverSolicitud(s, 'rechazar', b, salida)));
     if (vigente) li.append(campos);
@@ -3507,16 +3554,17 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
   }
 
   const MOTIVO_RECHAZO = 'No encontramos tu pago en nuestro banco. Revisa la referencia y el monto, o escríbenos por WhatsApp con tu comprobante.';
-  async function resolverSolicitud(s, accion, b, salida, referencia, monto, distinto = false) {
+  async function resolverSolicitud(s, accion, b, salida, referencia, monto, distinto = false, requiereRef = false) {
     let nota = '';
     if (accion === 'aprobar' && distinto) {
       // Ya confirmó en el aviso de "otro formato": no se vuelve a preguntar
     } else if (accion === 'aprobar') {
       const ref = String(referencia || '').replace(/\D/g, '');
+      if (requiereRef && !ref) { salida.textContent = 'Este sufijo ya se usó en otro pago: escribe la referencia completa del banco (distinta a la usada) para poder soltarlo.'; return; }
       if (ref && ref.length < 6) { salida.textContent = 'La referencia completa debe tener al menos 6 números (o déjala vacía).'; return; }
       if (ref && !ref.endsWith(s.ultimos5)) { salida.textContent = `La referencia debe terminar en ${s.ultimos5} (lo que escribió el cliente).`; return; }
       if (!String(monto || '').trim()) { salida.textContent = 'Escribe el monto que llegó.'; return; }
-      if (!confirm(`¿SOLTAR la recarga del pago …${s.ultimos5} por ${monto} Bs?\n\n${JUEGOS[s.juego] || s.juego}${s.paquete ? ', ' + s.paquete : ''}${s.id_jugador ? ', ID ' + s.id_jugador : ''}. Se hace en este momento.${ref ? '' : '\n\nSin la referencia completa: si después llega la notificación de ese pago, queda anotado como ya usado.'}`)) return;
+      if (!confirm(`¿SOLTAR la recarga del pago …${s.ultimos5} por ${monto} Bs?\n\n${JUEGOS[s.juego] || s.juego}${s.paquete ? ', ' + s.paquete : ''}${s.id_jugador ? ', ID ' + s.id_jugador : ''}. Se hace en este momento.${requiereRef ? '\n\n⚠️ ESTE SUFIJO YA SE USÓ EN OTRO PAGO: confirmas que la referencia escrita es de un pago DISTINTO.' : ''}${ref ? '' : '\n\nSin la referencia completa: si después llega la notificación de ese pago, queda anotado como ya usado.'}`)) return;
     } else {
       const escrito = prompt(`Motivo del rechazo del pago …${s.ultimos5} (lo verá el cliente):`, MOTIVO_RECHAZO);
       if (escrito === null) return;

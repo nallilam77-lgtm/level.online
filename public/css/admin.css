@@ -234,6 +234,10 @@ select:focus-visible, input:focus-visible, .btn:focus-visible, .pestanas button:
 @media (min-width: 560px) { .aprobar-campos { grid-template-columns: 2fr 1fr; } }
 .aprobar-campos input { width: 100%; }
 .por-aprobar-monto { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 900; color: var(--accent-neon); }
+/* Detalle de un pago ya usado (monto, fecha/hora, pedido asociado) en Revisar pagos */
+.usado-detalle { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--aviso); border-radius: 10px; background: rgba(255, 170, 0, 0.06); }
+.usado-dato { font-size: 13px; color: var(--text-main); }
+.usado-dato strong { color: var(--accent-neon); }
 .codigo-semana { color: var(--text-main); font-weight: 600; }
 
 /* Enlaces con aspecto de botón (p. ej. "Mandar por WhatsApp" en Minijuego → Último en Pie) */
