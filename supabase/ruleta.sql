@@ -63,7 +63,7 @@ begin
   -- 1. Una recarga completada (o en camino) de ese jugador con esa referencia que todavía no giró
   select r.id_pedido into v_pedido
     from recargas r
-   where r.juego = p_juego and lower(r.id_jugador) = lower(v_id) and right(r.referencia, 5) = p_ultimos5
+   where r.juego = p_juego and lower(r.id_jugador) = lower(v_id) and right(r.referencia, length(p_ultimos5)) = p_ultimos5
      and r.estado in ('completado', 'en_proceso') and r.creado > now() - interval '3 days'
      and not exists (select 1 from ruleta_giros g where g.id_pedido = r.id_pedido)
    order by r.creado desc
@@ -91,14 +91,14 @@ begin
 
   -- 3. La recarga existe pero no se completó
   if exists (select 1 from recargas r
-              where r.juego = p_juego and lower(r.id_jugador) = lower(v_id) and right(r.referencia, 5) = p_ultimos5
+              where r.juego = p_juego and lower(r.id_jugador) = lower(v_id) and right(r.referencia, length(p_ultimos5)) = p_ultimos5
                 and r.creado > now() - interval '3 days') then
     return jsonb_build_object('ok', false, 'motivo', 'sin_completar');
   end if;
 
   -- 4. El pago se acaba de usar y la fila de la recarga todavía no se guardó (se guarda después de responder)
   if exists (select 1 from pagos p
-              where right(p.referencia, 5) = p_ultimos5 and p.estado in ('usado', 'en_proceso')
+              where right(p.referencia, length(p_ultimos5)) = p_ultimos5 and p.estado in ('usado', 'en_proceso')
                 and coalesce(p.usado, p.tomado) > now() - interval '3 minutes') then
     return jsonb_build_object('ok', false, 'motivo', 'en_cierre');
   end if;

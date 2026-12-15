@@ -62,7 +62,7 @@ begin
        and s.creado between r.recibido - interval '20 minutes' and r.recibido + interval '60 minutes';
     insert into alertas (clave, tipo, titulo, detalle)
     values ('pago_libre:' || r.referencia, 'pago_libre',
-            format('Pago sin usar: %s Bs (…%s)', r.monto, right(r.referencia, 5)),
+            format('Pago sin usar: %s Bs (…%s)', r.monto, right(r.referencia, 6)),
             format('Llegó %s y nadie lo ha usado (ref. %s%s). Suele ser un cliente que escribió mal la referencia.%s',
                    to_char(r.recibido at time zone 'America/Caracas', 'DD/MM HH12:MI am'), r.referencia,
                    coalesce(', ' || r.remitente, ''), coalesce(' Posible dueño en Revisar pagos: ' || sug, '')))
@@ -71,12 +71,12 @@ begin
 
   -- 2. Pago marcado usado a mano con alguien esperando (o rechazado) con esos 5 números
   for r in select p.*, s.paquete, s.id_jugador, s.estado as s_estado from pagos p
-             join pagos_solicitudes s on s.ultimos5 = right(p.referencia, 5) and s.estado in ('pendiente', 'rechazado')
+             join pagos_solicitudes s on s.ultimos5 = right(p.referencia, length(s.ultimos5)) and s.estado in ('pendiente', 'rechazado')
               and s.creado > now() - interval '2 days'
             where p.estado = 'usado' and p.id_pedido is null and p.usado > now() - interval '2 days' loop
     insert into alertas (clave, tipo, titulo, detalle)
     values ('usado_a_mano:' || r.referencia, 'usado_a_mano',
-            format('Pago marcado usado a mano: …%s (%s Bs)', right(r.referencia, 5), r.monto),
+            format('Pago marcado usado a mano: …%s (%s Bs)', right(r.referencia, 6), r.monto),
             format('Lo marcaste usado, pero hay una solicitud %s con esos números (%s, ID %s). Si es su pago, no lo marques usado: suéltala con la referencia %s.',
                    r.s_estado, r.paquete, r.id_jugador, r.referencia))
     on conflict (clave) do nothing;
@@ -89,7 +89,7 @@ begin
               and not exists (select 1 from arena_inscripciones a where a.id::text = p.id_pedido) loop
     insert into alertas (clave, tipo, titulo, detalle)
     values ('pago_sin_recarga:' || r.referencia, 'pago_sin_recarga',
-            format('Pago usado sin recarga anotada: …%s (%s Bs)', right(r.referencia, 5), r.monto),
+            format('Pago usado sin recarga anotada: …%s (%s Bs)', right(r.referencia, 6), r.monto),
             format('El pago %s se usó %s para el pedido %s (%s), pero no hay recarga anotada. Revisa en Central One si salió.',
                    r.referencia, to_char(r.usado at time zone 'America/Caracas', 'DD/MM HH12:MI am'), r.id_pedido, coalesce(r.juego, '?')))
     on conflict (clave) do nothing;
@@ -99,7 +99,7 @@ begin
   for r in select p.* from pagos p where p.estado = 'en_proceso' and p.tomado < now() - interval '15 minutes' loop
     insert into alertas (clave, tipo, titulo, detalle)
     values ('cobro_trabado:' || r.referencia, 'cobro_trabado',
-            format('Compra cortada a mitad: …%s (%s Bs)', right(r.referencia, 5), r.monto),
+            format('Compra cortada a mitad: …%s (%s Bs)', right(r.referencia, 6), r.monto),
             format('El pago %s quedó "en proceso" desde %s (pedido %s). La compra se cortó: revisa si la recarga salió.',
                    r.referencia, to_char(r.tomado at time zone 'America/Caracas', 'DD/MM HH12:MI am'), coalesce(r.id_pedido, '?')))
     on conflict (clave) do nothing;

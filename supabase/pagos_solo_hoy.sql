@@ -25,10 +25,12 @@ begin
   return query
     select distinct on (h.referencia) h.referencia, h.usado
       from (
-        select u.referencia, u.usado from pagos_usados u where right(u.referencia, 5) = any(p_ultimos5)
+        select u.referencia, u.usado from pagos_usados u
+         where exists (select 1 from unnest(p_ultimos5) as x(d) where right(u.referencia, length(d)) = d)
         union all
         select p.referencia, coalesce(p.usado, p.tomado, p.recibido) from pagos p
-         where p.estado = 'usado' and right(p.referencia, 5) = any(p_ultimos5)
+         where p.estado = 'usado'
+           and exists (select 1 from unnest(p_ultimos5) as x(d) where right(p.referencia, length(d)) = d)
       ) h
      order by h.referencia, h.usado desc
      limit 500;

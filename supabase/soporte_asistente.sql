@@ -27,6 +27,10 @@ create table if not exists public.soporte_compras (
   creado      timestamptz not null default now(),
   actualizado timestamptz not null default now()
 );
+-- La tabla puede existir de una versión anterior con el check de SOLO 5 dígitos:
+-- "create table if not exists" NO actualiza el check, así que se reemplaza a mano (2026-12-15).
+alter table public.soporte_compras drop constraint if exists soporte_compras_ultimos5_check;
+alter table public.soporte_compras add constraint soporte_compras_ultimos5_check check (ultimos5 ~ '^\d{5,6}$');
 -- Una sola recarga asistida en curso por cuenta: dos confirmaciones simultáneas no pueden correr a la vez.
 create unique index if not exists soporte_compras_un_en_curso
   on public.soporte_compras (usuario) where estado = 'en_curso';

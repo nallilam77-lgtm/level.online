@@ -368,13 +368,13 @@ begin
         union all
         select p.recibido, 'error', 'pago_monto_cero',
                'Pago recibido con monto cero',
-               format('Referencia terminada en …%s · origen %s. Revisa el texto original de MacroDroid antes de usarlo.', right(p.referencia, 5), p.origen)
+               format('Referencia terminada en …%s · origen %s. Revisa el texto original de MacroDroid antes de usarlo.', right(p.referencia, 6), p.origen)
           from pagos p
          where p.monto <= 0 and p.recibido >= v_desde
         union all
         select p.usado, 'error', 'pago_sin_recarga',
                'Pago usado sin pedido registrado',
-               format('Pago terminado en …%s · pedido %s', right(p.referencia, 5), p.id_pedido)
+               format('Pago terminado en …%s · pedido %s', right(p.referencia, 6), p.id_pedido)
           from pagos p
          where p.estado = 'usado' and p.id_pedido is not null
            and p.usado >= v_desde and p.usado < now() - interval '10 minutes'
@@ -382,7 +382,7 @@ begin
         union all
         select p.tomado, 'aviso', 'pago_en_proceso',
                'Pago trabado en proceso',
-               format('Pago terminado en …%s · pedido %s · juego %s', right(p.referencia, 5), p.id_pedido, coalesce(p.juego, '—'))
+               format('Pago terminado en …%s · pedido %s · juego %s', right(p.referencia, 6), p.id_pedido, coalesce(p.juego, '—'))
           from pagos p
          where p.estado = 'en_proceso' and p.tomado >= v_desde and p.tomado < now() - interval '15 minutes'
         union all

@@ -33,6 +33,10 @@ create table if not exists public.pagos_solicitudes (
   datos       text,                           -- la petición de la tienda CIFRADA (api/_lib/cifrado.js); se borra al repetir
   recargada   timestamptz                     -- cuándo Vercel repitió la recarga (una sola vez)
 );
+-- La tabla puede existir de una versión anterior con el check de SOLO 5 dígitos:
+-- "create table if not exists" NO actualiza el check, así que se reemplaza a mano (2026-12-15).
+alter table public.pagos_solicitudes drop constraint if exists pagos_solicitudes_ultimos5_check;
+alter table public.pagos_solicitudes add constraint pagos_solicitudes_ultimos5_check check (ultimos5 ~ '^\d{5,6}$');
 -- Si la tabla ya existía de una versión anterior de este archivo
 alter table public.pagos_solicitudes add column if not exists id_pedido text;
 alter table public.pagos_solicitudes add column if not exists usuario uuid;
