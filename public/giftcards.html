@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
   <link rel="stylesheet" href="/css/soporte-chat.css?v=11">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=14" defer></script>
+  <script src="/js/soporte-chat.js?v=15" defer></script>
   <script src="/js/mis-recargas.js?v=2" defer></script>
   <!-- "+N fichas 🎟️" del minijuego bajo el precio de cada paquete -->
   <script src="/js/fichas-tienda.js?v=3" defer></script>
@@ -1004,7 +1004,7 @@
 
     function obtenerEstadoPasos() {
       const comprobante = !!document.getElementById('inputComprobante').files[0];
-      const referencia = document.getElementById('inputReferencia').value.trim().length === 5;
+      const referencia = document.getElementById('inputReferencia').value.trim().length === 6;
       return { paquete: !!paqueteSeleccionado, comprobante, referencia, pago: comprobante && referencia };
     }
 
@@ -1131,8 +1131,8 @@
         mostrarBurbuja(`Has sido bloqueado temporalmente. Espera ${faltan} minutos.`, 'var(--danger)');
         return;
       }
-      if (!paqueteSeleccionado || ref.length !== 5 || !fileInput.files[0]) {
-        mostrarBurbuja('⚠️ Elige una tarjeta, sube el comprobante e ingresa los 5 dígitos de la referencia.', 'var(--danger)');
+      if (!paqueteSeleccionado || ref.length !== 6 || !fileInput.files[0]) {
+        mostrarBurbuja('⚠️ Elige una tarjeta, sube el comprobante e ingresa los 6 dígitos de la referencia.', 'var(--danger)');
         return;
       }
       if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(document.getElementById('correoCliente').value.trim())) {

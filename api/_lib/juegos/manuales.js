@@ -223,7 +223,7 @@ export async function recargar(req, res) {
     const claveCliente = typeof req.body?.clave === 'string' ? req.body.clave : '';
     const telefono = telefonoCliente(req.body?.telefono);
     if (!/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete || '')) || !METODO_VALIDO.test(String(metodo || ''))) {
-      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa el paquete y los 5 dígitos de la referencia.' });
+      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa el paquete y los 6 dígitos de la referencia.' });
     }
     if (!datosJuego.metodos.includes(String(metodo))) {
       return res.status(400).json({ status: 'error', message: `Elige cómo inicias sesión en ${datosJuego.nombre}.` });

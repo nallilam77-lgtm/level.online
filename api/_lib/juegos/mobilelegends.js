@@ -308,7 +308,7 @@ export async function recargar(req, res) {
 
     // Formato estricto: ID y Zona numéricos y exactamente 5 dígitos de referencia
     if (!ID_VALIDO.test(id) || !ZONA_VALIDA.test(zona) || !/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete))) {
-      return res.status(400).json({ status: "error", message: "Datos con formato inválido. Revisa tu ID, tu Zona ID y los 5 dígitos de la referencia." });
+      return res.status(400).json({ status: "error", message: "Datos con formato inválido. Revisa tu ID, tu Zona ID y los 6 dígitos de la referencia." });
     }
 
     const { URL_GOOGLE_SCRIPT, CENTRALONE_API_KEY, faltan } = configuracion();

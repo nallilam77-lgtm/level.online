@@ -192,7 +192,7 @@ export async function recargar(req, res) {
 
     const usuario = String(user || '').trim();
     if (!/^\d{6}$/.test(String(referencia)) || !/^[A-Za-z0-9_]{2,30}$/.test(usuario) || !PAQUETE_VALIDO.test(String(producto || ''))) {
-      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa tu usuario y los 5 dígitos de la referencia.' });
+      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa tu usuario y los 6 dígitos de la referencia.' });
     }
 
     // ¿Esta IP o este usuario acumula demasiados fallos?

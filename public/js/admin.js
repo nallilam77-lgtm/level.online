@@ -3419,7 +3419,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     if (lista.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     lista.replaceChildren();
     if (!n) { lista.append(el('li', 'vacio', '✅ No hay pagos por revisar.')); return; }
-    // Varios pedidos con los mismos 5 dígitos: en el banco tiene que haber un pago por CADA uno
+    // Varios pedidos con los mismos 6 dígitos: en el banco tiene que haber un pago por CADA uno
     const repetidas = {};
     data.forEach((s) => { repetidas[s.ultimos5] = (repetidas[s.ultimos5] || 0) + 1; });
     // ¿Ya llegó por la macro (últimos 3 días) un pago que termina igual? (la notificación llegó tarde)

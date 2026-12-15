@@ -27,7 +27,7 @@ export const MENSAJES_PAGO = {
   por_completar: '⏳ Este pago no alcanzó y está esperando que completes la diferencia: usa el botón "Completar pago" de la tienda o abre el chat de soporte.',
   usado: '❌ Los últimos 6 dígitos coinciden con una referencia ya usada. No la vuelvas a enviar; si es otro pago, contacta soporte con la referencia completa.',
   no_existe: '🔍 Referencia no encontrada en el sistema. Si acabas de pagar, espera un minuto e intenta de nuevo.',
-  formato: '🔍 La referencia debe tener exactamente 5 dígitos.',
+  formato: '🔍 La referencia debe tener exactamente 6 dígitos.',
   repetida: '❌ Referencia repetida: esa referencia ya está en otro pedido que estamos verificando. Si ese pedido es tuyo, espera: no hace falta enviarla otra vez.',
 };
 

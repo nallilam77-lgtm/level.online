@@ -180,8 +180,8 @@ function procesarPagoYExtraerCodigo(datos) {
   // WhatsApp del cliente (opcional): va a "Exitosas", "por_completar" y "pedidos_api"
   var telefono = enlaceWhatsapp(datos.telefono);
 
-  if (!/^\d{5}$/.test(referencia)) {
-    return { status: "error", message: "⚠️ Ingresa una referencia válida de 5 dígitos." };
+  if (!/^\d{5,6}$/.test(referencia)) {
+    return { status: "error", message: "⚠️ Ingresa una referencia válida de 6 dígitos." };
   }
   if (!/^[A-Za-z0-9_]{2,30}$/.test(usuario) || !paquete || paquete.length > 60) {
     return { status: "error", message: "⚠️ Datos de la compra incompletos." };
@@ -394,7 +394,7 @@ function completarCompra(datos) {
   var referencia = String(datos.referencia || "").replace(/\s+/g, "");
   var idPedido = String(datos.idPedido || "").slice(0, 60);
   var noValido = function (mensaje) { return { status: "error", complementoInvalido: true, message: mensaje }; };
-  if (!/^[a-f0-9]{64}$/.test(claveHash) || !/^\d{5}$/.test(referencia) || !idPedido) {
+  if (!/^[a-f0-9]{64}$/.test(claveHash) || !/^\d{5,6}$/.test(referencia) || !idPedido) {
     return noValido("Datos inválidos para completar el pago.");
   }
 
@@ -742,7 +742,7 @@ function buscarPagoLibre(hojaPagos, referencia) {
   var r = { filaPago: -1, montoPagado: 0, referencia: "", hayUsado: false, hayEnProceso: false, hayPorCompletar: false, hayVencido: false };
   for (var i = filas.length - 1; i >= 0; i--) {
     var refCompleta = String(filas[i][2]).replace(/\s+/g, "");
-    if (!refCompleta || refCompleta.slice(-5) !== referencia) continue;
+    if (!refCompleta || refCompleta.slice(-referencia.length) !== referencia) continue;
     var estado = String(filas[i][4]).trim().toLowerCase();
     if (estado.indexOf("usad") === 0) { r.hayUsado = true; continue; }
     if (estado === "en proceso") { r.hayEnProceso = true; continue; }

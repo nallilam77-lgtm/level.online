@@ -37,7 +37,7 @@ function doPost(e) {
     var idJugador = String(datos.id_jugador || "").trim();
     var premio = String(datos.premio || "").trim();
     var juego = String(datos.juego || "Free Fire").trim();
-    if (!/^\d{5}$/.test(referencia) || !idJugador || !premio) {
+    if (!/^\d{5,6}$/.test(referencia) || !idJugador || !premio) {
       return responder({ status: "error", message: "Faltan datos para la ruleta." });
     }
 
@@ -75,7 +75,7 @@ function girar(ultimos5, idJugador, premio, juego) {
   var hayEnCierre = false;
   for (var r = filas.length - 1; r >= 0; r--) {
     var referenciaCompleta = String(filas[r][0]).replace(/\s+/g, "");
-    if (!referenciaCompleta || referenciaCompleta.slice(-5) !== ultimos5) continue;
+    if (!referenciaCompleta || referenciaCompleta.slice(-ultimos5.length) !== ultimos5) continue;
 
     // Solo pagos con la recarga completada: antes giraba cualquier pago, aunque no se hubiera usado.
     // "En proceso": la recarga se está cerrando (Vercel marca "Usado" justo después de responder).

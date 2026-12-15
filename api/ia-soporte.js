@@ -312,7 +312,7 @@ const GUIA_SOPORTE = `SOPORTE DE LEVEL UP (mini chat de la página):
 const GUIA_SOPORTE_GIFTCARDS = `CONOCIMIENTO DE GIFT CARDS (tarjetas de regalo):
 - Son códigos de tarjetas de regalo (Google Play, Steam, PlayStation, Xbox, App Store, Disney...). No van a ninguna cuenta: el código sale en la página después del pago, y se queda en "Entregada" en su pedido.
 - El código se copia y se guarda: si ya no lo ve, el pedido tiene que estar en "Entregada"; no le digas el código por el chat.
-- Pago: Pago Móvil por el monto EXACTO, con la referencia de 5 dígitos. Si pagó de menos, la página le deja pagar la diferencia en 48 horas.
+- Pago: Pago Móvil por el monto EXACTO, con la referencia de 6 dígitos. Si pagó de menos, la página le deja pagar la diferencia en 48 horas.
 - Si el pedido está "Recibido" o "En proceso" y pasa el tiempo: el código puede tardar unos minutos más. Si lleva mucho, dile que lo revisa un administrador aquí.
 - Si el pedido está "En revisión": el código llega solo en cuanto se confirma; un administrador lo revisa.`;
 
@@ -482,7 +482,7 @@ async function llamarGeminiSoporte(promptSistema, contenidos, usuario) {
             {
                 name: 'consultar_referencia',
                 description: 'Consulta el estado real de una referencia de Pago Móvil por sus últimos 6 dígitos: si existe, monto, si está libre, usada o vencida y en qué pedido se usó. Solo lectura.',
-                parameters: { type: 'OBJECT', properties: { ultimos5: { type: 'STRING', description: 'Últimos 5 dígitos de la referencia' } }, required: ['ultimos5'] },
+                parameters: { type: 'OBJECT', properties: { ultimos5: { type: 'STRING', description: 'Últimos 6 dígitos de la referencia' } }, required: ['ultimos5'] },
             },
             {
                 name: 'mis_recargas',
@@ -797,7 +797,7 @@ async function soporte(req, res, b) {
         }
     }
 
-    // Consulta de referencia de SOLO LECTURA (la usa el chat al escribir 5 dígitos o al leer un capture).
+    // Consulta de referencia de SOLO LECTURA (la usa el chat al escribir 6 dígitos o al leer un capture).
     // No aparta ni compra nada: solo informa. La compra la confirma el cliente en /api/recargar?accion=chat_comprar.
     if (accion === 'referencia') {
         const esperaRef = await permitirUso(`chatref:${obtenerIp(req)}`);
@@ -1098,7 +1098,7 @@ ${guia}`;
         if (!exito) {
             textoRespuesta = "¡Hola! En este momento tenemos alta demanda. Abre el chat de soporte y te atendemos en la página.";
         }
-        // Problemas de pago: respuesta fija del servidor (solo referencia de 5 dígitos), sin dejar que
+        // Problemas de pago: respuesta fija del servidor (solo referencia de 6 dígitos), sin dejar que
         // el modelo pida capture o código TXN por su cuenta.
         if (requiereOperador(mensaje, textoRespuesta, exito)) {
             textoRespuesta = 'Estoy transfiriendo tu caso al equipo administrativo: abre el **chat de soporte** de la página y allí te responden con todo el historial. Envía los **últimos 6 dígitos de la referencia** (es lo único que necesitamos; no hace falta capture ni código).';

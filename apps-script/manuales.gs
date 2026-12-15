@@ -288,7 +288,7 @@ function registrarPedido(datos) {
   if (!whatsapp) return rechazo("Escribe un número de WhatsApp venezolano válido (ej. 0414-1234567): por ahí te escribimos si algo falla.");
 
   var ultimos5 = String(datos.referencia || "").replace(/\s+/g, "");
-  if (!/^\d{5}$/.test(ultimos5)) return rechazo("🔍 La referencia debe tener exactamente 5 dígitos.");
+  if (!/^\d{5,6}$/.test(ultimos5)) return rechazo("🔍 La referencia debe tener exactamente 6 dígitos.");
 
   // Pagos en Supabase (desde 2026-11-14, interruptor del panel): Vercel ya apartó el pago y lo manda en
   // pagoSupabase; aquí no se busca en la hoja. Sin él, como siempre.
@@ -391,7 +391,7 @@ function tomarPago(ultimos5, idPedido) {
 
   for (var i = rows.length - 1; i >= 1; i--) {
     var referencia = String(rows[i][2]).replace(/\s+/g, "");
-    if (!referencia || referencia.slice(-5) !== ultimos5) continue;
+    if (!referencia || referencia.slice(-ultimos5.length) !== ultimos5) continue;
     var encontrado = { encontrado: true, referencia: referencia, montoPagado: redondear2(limpiarMontoVES(rows[i][3])) };
 
     var estado = String(rows[i][4]).trim().toLowerCase();

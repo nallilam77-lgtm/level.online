@@ -224,7 +224,7 @@
   }
 
   function respuestaTiempos() {
-    burbujaLocal('Las recargas directas llegan normalmente en **1 a 5 minutos**. Los códigos (Roblox, Gift Cards) salen en pantalla al confirmar el pago. Si pasa de 15 minutos, consulta tu pedido aquí o escribe los 5 dígitos de tu referencia.');
+    burbujaLocal('Las recargas directas llegan normalmente en **1 a 5 minutos**. Los códigos (Roblox, Gift Cards) salen en pantalla al confirmar el pago. Si pasa de 15 minutos, consulta tu pedido aquí o escribe los 6 dígitos de tu referencia.');
     return Promise.resolve();
   }
 
@@ -610,7 +610,7 @@
     const entrada = $('soporteInput');
     const mensaje = entrada.value.trim();
     if (!mensaje) return;
-    // Consulta de referencia: exactamente 5 dígitos (sin Gemini). El chat NO procesa recargas.
+    // Consulta de referencia: exactamente 6 dígitos (sin Gemini). El chat NO procesa recargas.
     if (/^\d{6}$/.test(mensaje) && !escalado) {
       entrada.value = '';
       await iniciarFlujoReferencia(mensaje).catch(() => {});
@@ -729,7 +729,7 @@
       // OCR con el MISMO motor de las tiendas (sobre el original, antes de comprimir).
       let ocr = null;
       try {
-        if (!window.LectorReferencia) await cargarScript('/js/lector-referencia.js?v=3');
+        if (!window.LectorReferencia) await cargarScript('/js/lector-referencia.js?v=4');
         ocr = await window.LectorReferencia.leerDatos(archivo, []);
       } catch (e) { ocr = null; }
       const imagen = await comprimirImagen(archivo);

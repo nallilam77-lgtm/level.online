@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
   <link rel="stylesheet" href="/css/soporte-chat.css?v=11">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=14" defer></script>
+  <script src="/js/soporte-chat.js?v=15" defer></script>
   <script src="/js/mis-recargas.js?v=2" defer></script>
   <script src="/js/fidelidad.js?v=5" defer></script>
   <!-- "+N fichas" del minijuego en cada paquete -->
@@ -1210,7 +1210,7 @@
     // =========================================================================
     function obtenerEstadoPasos() {
       const comprobante = !!(window.chatFileOverride || document.getElementById('inputComprobante').files[0]);
-      const referencia = document.getElementById('inputReferencia').value.trim().length === 5;
+      const referencia = document.getElementById('inputReferencia').value.trim().length === 6;
       return { id: idVerificado, paquete: !!paqueteSeleccionado, comprobante, referencia, pago: comprobante && referencia };
     }
 
@@ -1442,7 +1442,7 @@
         return;
       }
 
-      if (id.length < 5 || !idVerificado || !paqueteSeleccionado || ref.length !== 5 || !archivo) { 
+      if (id.length < 5 || !idVerificado || !paqueteSeleccionado || ref.length !== 6 || !archivo) { 
         mostrarBurbuja("⚠️ Faltan datos o es obligatorio subir el comprobante de pago.", "var(--danger)"); 
         return; 
       }
@@ -1971,8 +1971,8 @@
         const fileInputChat = document.getElementById('inputComprobanteChat');
         const refInputChat = document.getElementById('inputRefChat').value.trim();
 
-        if (refInputChat.length !== 5 || !fileInputChat.files[0]) {
-            mostrarBurbuja("⚠️ Debes subir el comprobante y escribir los 5 dígitos.", "var(--danger)");
+        if (refInputChat.length !== 6 || !fileInputChat.files[0]) {
+            mostrarBurbuja("⚠️ Debes subir el comprobante y escribir los 6 dígitos.", "var(--danger)");
             return;
         }
 

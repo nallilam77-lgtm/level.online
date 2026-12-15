@@ -609,7 +609,7 @@ export async function recargar(req, res) {
 
     // Formato estricto: ID numérico y exactamente 5 dígitos de referencia
     if (!/^\d{5,15}$/.test(String(id)) || !/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(paquete))) {
-      return res.status(400).json({ status: "error", message: "Datos con formato inválido. Revisa tu ID y los 5 dígitos de la referencia." });
+      return res.status(400).json({ status: "error", message: "Datos con formato inválido. Revisa tu ID y los 6 dígitos de la referencia." });
     }
 
     const URL_GOOGLE_SCRIPT = process.env.SCRIPT_RECARGAS_URL;

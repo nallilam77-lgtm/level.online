@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="/css/visor-imagen.css?v=3">
   <link rel="stylesheet" href="/css/soporte-chat.css?v=11">
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=14" defer></script>
+  <script src="/js/soporte-chat.js?v=15" defer></script>
   <script src="/js/mis-recargas.js?v=2" defer></script>
   <script src="/js/fidelidad.js?v=5" defer></script>
   <!-- "+N fichas" del minijuego en cada paquete -->
@@ -1254,7 +1254,7 @@
     // =========================================================================
     function obtenerEstadoPasos() {
       const comprobante = !!document.getElementById('inputComprobante').files[0];
-      const referencia = document.getElementById('inputReferencia').value.trim().length === 5;
+      const referencia = document.getElementById('inputReferencia').value.trim().length === 6;
       return { id: usuarioVerificado, paquete: !!paqueteSeleccionado, comprobante, referencia, pago: comprobante && referencia };
     }
 
@@ -1431,7 +1431,7 @@
         return;
       }
 
-      if (!usuario || !usuarioVerificado || !paqueteSeleccionado || ref.length !== 5 || !fileInput.files[0]) {
+      if (!usuario || !usuarioVerificado || !paqueteSeleccionado || ref.length !== 6 || !fileInput.files[0]) {
         mostrarBurbuja('⚠️ Faltan datos o es obligatorio subir el comprobante de pago.', 'var(--danger)');
         return;
       }

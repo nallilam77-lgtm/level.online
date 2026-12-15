@@ -169,13 +169,13 @@ Copiar `public/tiktok.html` como base y adaptar:
   <script src="/js/datos-pago.js?v=7" defer></script>
   <script src="/js/pago-manual.js?v=14" defer></script>
   <script src="/js/mis-recargas.js?v=2" defer></script>
-  <script src="/js/soporte-chat.js?v=14" defer></script>
+  <script src="/js/soporte-chat.js?v=15" defer></script>
   <script src="/js/whatsapp-cliente.js?v=2" defer></script>
   <script src="/js/canal.js?v=2" defer></script>
   <script src="/js/version-nueva.js?v=2" defer></script>
   <script src="/js/aviso-juego.js?v=2" data-juego="<clave>" defer></script>
   <script src="/js/lector-referencia.js?v=4" defer></script>
-  <script src="/js/tiendas-adicionales.js?v=18" defer></script>
+  <script src="/js/tiendas-adicionales.js?v=19" defer></script>
 
   <style>
     /* Variables de acento del juego */

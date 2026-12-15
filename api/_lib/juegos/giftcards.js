@@ -146,7 +146,7 @@ export async function recargar(req, res) {
 
     // Una gift card no va a ninguna cuenta: solo la referencia (5 dígitos) y el paquete
     if (!/^\d{6}$/.test(String(referencia)) || !PAQUETE_VALIDO.test(String(producto || ''))) {
-      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa los 5 dígitos de tu referencia y el paquete.' });
+      return res.status(400).json({ status: 'error', message: 'Datos con formato inválido. Revisa los 6 dígitos de tu referencia y el paquete.' });
     }
 
     // ¿Esta IP acumula demasiados fallos? (sin ID de jugador: solo la IP, con su margen por el CGNAT)

@@ -432,7 +432,7 @@
   $('inputComprobante').addEventListener('change', alElegirComprobante);
   $('inputReferencia').addEventListener('input', (e) => {
     e.target.value = e.target.value.replace(/\D/g, '');
-    $('stepTitleReferencia').classList.toggle('done', e.target.value.length === 5);
+    $('stepTitleReferencia').classList.toggle('done', e.target.value.length === 6);
   });
   $('btnComprar').addEventListener('click', abrirDatosCuenta);
   $('btnEnviarPedido').addEventListener('click', enviarPedido);

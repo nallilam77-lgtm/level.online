@@ -105,7 +105,7 @@
         <p class="modal-texto">Tu pago quedó guardado. Para completar este mismo pedido, paga la diferencia y escribe los últimos 6 dígitos del nuevo pago.</p>
         <div class="monto-detalle"><div class="monto-item red"><span>Falta por pagar:</span><strong id="completarFaltante"></strong></div></div>
         <label class="field" for="inputRefCompletar">Últimos 6 dígitos del nuevo pago
-          <input class="input" id="inputRefCompletar" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="Ej. 12345">
+          <input class="input" id="inputRefCompletar" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Ej. 123456">
         </label>
         <p class="modal-nota" id="completarNota" role="status"></p>
         <button class="btn-primary" id="btnCompletarPago" type="button">COMPLETAR PAGO</button>
@@ -321,7 +321,7 @@
       value.textContent = 'Selecciona tu paquete';
       button.textContent = 'VER PAQUETES';
     } else {
-      const pagoListo = $('referencia').value.replace(/\D/g, '').length === 5 && Boolean(file.files?.[0]);
+      const pagoListo = $('referencia').value.replace(/\D/g, '').length === 6 && Boolean(file.files?.[0]);
       label.textContent = pagoListo ? 'Listo para confirmar' : `${textoPaso('pago')} · Tu pedido`;
       value.textContent = `${nombreVisible(seleccionado.producto)} · ${moneda(parsearPrecio(seleccionado.precio))}`;
       button.textContent = pagoListo ? 'CONFIRMAR' : 'IR A PAGAR';
@@ -737,7 +737,7 @@
         return;
       }
       const referencia = $('referencia').value.replace(/\D/g, '');
-      if (referencia.length !== 5) {
+      if (referencia.length !== 6) {
         mostrar('Escribe los últimos 6 dígitos de tu referencia de Pago Móvil.', 'error');
         $('referencia').focus();
         return;
@@ -1015,7 +1015,7 @@
       tarjeta.scrollIntoView({ behavior: document.documentElement.classList.contains('ligero') ? 'auto' : 'smooth', block: 'center' });
       return;
     }
-    if ($('referencia').value.replace(/\D/g, '').length === 5 && file.files?.[0]) {
+    if ($('referencia').value.replace(/\D/g, '').length === 6 && file.files?.[0]) {
       botonComprar.click();
       return;
     }
@@ -1047,7 +1047,7 @@
   file.addEventListener('change', analizarComprobante);
   $('referencia').addEventListener('input', () => {
     $('referencia').value = $('referencia').value.replace(/\D/g, '').slice(0, 6);
-    marcarPaso('stepTitleReferencia', $('referencia').value.length === 5, '5');
+    marcarPaso('stepTitleReferencia', $('referencia').value.length === 6, '5');
     actualizarPaso('pago');
     actualizarSticky();
   });

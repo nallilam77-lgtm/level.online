@@ -266,8 +266,8 @@ function guardarPagoMacroDroid(datos) {
 function verificarPago(datos) {
   var hoja = obtenerHoja("pagos");
   var ultimos5 = String(datos.referencia || "").replace(/\s+/g, "");
-  if (!/^\d{5}$/.test(ultimos5)) {
-    return responder({ status: "success", encontrado: false, message: "🔍 La referencia debe tener exactamente 5 dígitos." });
+  if (!/^\d{5,6}$/.test(ultimos5)) {
+    return responder({ status: "success", encontrado: false, message: "🔍 La referencia debe tener exactamente 6 dígitos." });
   }
   var precioRequerido = limpiarMontoVES(datos.monto);
   var pago = tomarPago(hoja, ultimos5, String(datos.idPedido || ""));
@@ -298,7 +298,7 @@ function tomarPago(hoja, ultimos5, idPedido) {
   var hayUsado = false, hayEnProceso = false, hayPorCompletar = false, hayVencido = false;
   for (var i = rows.length - 1; i >= 1; i--) {
     var referenciaCompleta = String(rows[i][2]).replace(/\s+/g, "");
-    if (!referenciaCompleta || referenciaCompleta.slice(-5) !== ultimos5) continue;
+    if (!referenciaCompleta || referenciaCompleta.slice(-ultimos5.length) !== ultimos5) continue;
 
     var estadoActual = String(rows[i][4]).trim().toLowerCase();
     if (estadoActual === "usado") { hayUsado = true; continue; }
@@ -374,7 +374,7 @@ function usarComplemento(datos) {
   var idPedido = String(datos.idPedido || "");
   var claveHash = String(datos.claveHash || "");
   var ultimos5 = String(datos.referencia || "").replace(/\s+/g, "");
-  if (!/^[A-Za-z0-9-]{8,64}$/.test(idPedido) || !/^[a-f0-9]{64}$/.test(claveHash) || !/^\d{5}$/.test(ultimos5)) {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(idPedido) || !/^[a-f0-9]{64}$/.test(claveHash) || !/^\d{5,6}$/.test(ultimos5)) {
     return responder({ status: "success", valido: false, message: "Datos inválidos para completar el pago." });
   }
   var cache = CacheService.getScriptCache();
@@ -1192,8 +1192,8 @@ function consultarRuleta(datos) {
   var candidatos = [];
   for (var i = rows.length - 1; i >= 1 && candidatos.length < MAX_CANDIDATOS_RULETA; i--) {
     var referencia = String(rows[i][2]).replace(/\s+/g, "");
-    // 5 dígitos: coinciden los últimos 5. Referencia completa: coincidencia exacta.
-    var coincide = buscada.length === 5 ? referencia.slice(-5) === buscada : referencia === buscada;
+    // 5 o 6 dígitos: coinciden los últimos. Referencia completa: coincidencia exacta.
+    var coincide = buscada.length <= 6 ? referencia.slice(-buscada.length) === buscada : referencia === buscada;
     if (!referencia || !coincide) continue;
     if (String(rows[i][4]).trim().toLowerCase() !== "usado") continue;
     var marcaAnterior = String(rows[i][5] || "").trim().toLowerCase();
