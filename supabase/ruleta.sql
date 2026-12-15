@@ -16,7 +16,7 @@ create table if not exists public.ruleta_giros (
   id_pedido   text primary key,                 -- la recarga que giró (tabla recargas)
   juego       text not null,
   id_jugador  text not null,
-  referencia  text not null,                    -- los 5 dígitos que escribió el cliente
+  referencia  text not null,                    -- los 6 dígitos que escribió el cliente
   premio      text not null,
   gano        boolean not null default false,
   entregado   timestamptz,                      -- el administrador ya entregó el premio

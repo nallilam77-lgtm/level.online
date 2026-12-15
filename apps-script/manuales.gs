@@ -230,7 +230,7 @@ function precioDolar() {
 //    Estados del pago: Verificado -> Usado. Nunca vuelve a "Verificado".
 // =====================================================================
 
-// Vercel (con candado). datos: { juego, paquete, referencia (últimos 5), metodo, usuario, clave, telefono, idPedido, comprobante,
+// Vercel (con candado). datos: { juego, paquete, referencia (últimos 6), metodo, usuario, clave, telefono, idPedido, comprobante,
 //                               montoACobrar y codigoDescuento (opcionales, los dos juntos) }
 // Respuesta: { status: "success", registrado: true, insuficiente, precio, pagado, falta, repetido }
 //         o  { status: "success", registrado: false, message }  (no se tocó ningún pago)
@@ -379,7 +379,7 @@ function formulaAvisar(enlace, nombreJuego, paquete) {
   return '=HYPERLINK("' + url.replace(/"/g, '""') + '","💬 Avisar que está lista")';
 }
 
-// Busca el pago "Verificado" más reciente con esos últimos 5 dígitos y lo deja "Usado" para este pedido.
+// Busca el pago "Verificado" más reciente con esos últimos 6 dígitos y lo deja "Usado" para este pedido.
 // Antes de marcarlo se anota man_<referencia> = idPedido: si algo falla antes de escribir la fila del
 // pedido, el reintento (mismo idPedido) reconoce el pago como suyo y no lo da por gastado.
 // Devuelve { encontrado, referencia, montoPagado } o { encontrado: false, message }.
@@ -702,7 +702,7 @@ function borrarClavesCompletados() {
 // dos recargas por un solo pago. reclamarPago anota el pedido en la columna H, espera y vuelve a leer:
 // sigue solo si la H todavía tiene SU pedido y el pago sigue libre. Gana uno solo; el otro sigue buscando.
 // Además, un pago de hace más de DIAS_PAGO_VALIDO días no se toma solo (un pago olvidado podía usarlo
-// cualquiera que acertara sus 5 dígitos): se resuelve por WhatsApp.
+// cualquiera que acertara sus 6 dígitos): se resuelve por WhatsApp.
 // =========================================================================
 const COLUMNA_PEDIDO_PAGO = 8;     // H de "pagos": pedido que tomó el pago (A-G ya tienen dueño)
 const ESPERA_RECLAMO_MS = 1500;    // más que lo que tarda otro script entre leer el pago y escribirlo

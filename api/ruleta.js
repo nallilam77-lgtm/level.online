@@ -3,7 +3,7 @@ import { supabaseActivo, rpc } from './_lib/supabase.js';
 // RULETA (desde 2026-11-15 en Supabase: supabase/ruleta.sql, función ruleta_girar). Antes usaba el Apps
 // Script de la ruleta y la pestaña "pagos" de la hoja, que desde el 2026-11-14 ya no recibe pagos.
 // Cada recarga completada (o en camino) de los últimos 3 días gira UNA vez: el cliente manda su ID y los
-// 5 dígitos de la referencia, los mismos de la recarga. El premio se sortea aquí; Supabase lo anota en un
+// 6 dígitos de la referencia, los mismos de la recarga. El premio se sortea aquí; Supabase lo anota en un
 // solo paso y, si el mismo jugador repite el giro, devuelve el premio ya anotado.
 // La ruleta es un extra: si algo falla se responde 503 claro y la compra no se ve afectada (nunca 500).
 const JUEGOS = { 'Free Fire': 'freefire', 'Blood Strike': 'bloodstrike', 'Roblox': 'roblox', 'Mobile Legends': 'mobilelegends' };

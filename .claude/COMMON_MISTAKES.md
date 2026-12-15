@@ -223,7 +223,7 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 
 ## Pagos en Supabase: nunca adivinar el motor ni dejar que un pago usado renazca (2026-11-14)
 - `motorPagos()` (_lib/motor-pagos.js) falla si una instancia nueva no puede leer `pagos_motor`: si adivinara "hoja", cobraría con la hoja pagos que en Supabase ya están usados (la hoja no se entera: guarda la referencia como número y pierde el cero inicial; el espejo marca las dos variantes).
-- No se borran filas de `pagos` ni huellas de `pagos_usados`. Las huellas usadas se conservan permanentemente; `pagos_tomar` las revisa por los últimos 5 antes de responder `no_existe`, así un pago gastado no termina en "Revisar pagos".
+- No se borran filas de `pagos` ni huellas de `pagos_usados`. Las huellas usadas se conservan permanentemente; `pagos_tomar` las revisa por los últimos 6 antes de responder `no_existe`, así un pago gastado no termina en "Revisar pagos".
 - Manuales: si la hoja responde "ocupado" el pago se libera; cualquier otro error lo deja usado (no se sabe si el pedido se anotó). Roblox con el motor en Supabase y sin paquetes de Supabase: 503, nunca la hoja.
 
 ## 10. Contraseñas de las tiendas manuales (desde 2026-11-16)
@@ -429,7 +429,7 @@ Los códigos viven en Supabase (`codigos`) y se manejan en admin.html → Creado
 
 **Regla**: los campos públicos, `api/recargar` y juegos exigen 6. `pagos_tomar` acepta 5 o 6 para compatibilidad y usa `right(referencia, length(p_ultimos5))`, no un 5 fijo. `pagos_solicitudes.ultimos5` acepta 5/6 para conservar pendientes antiguos. `otroFormato` y `pagos_no_repetir_usado` siguen bloqueando la referencia EXACTA ya usada. Índices nuevos: `pagos` y `pagos_usados` por `right(referencia, 6)`; ruleta por `right(referencia, 6)`.
 
-**Checkout/OCR**: `inputReferencia` y `referencia` tienen maxlength 6; `lector-referencia.js` v4 devuelve los últimos 6. `historial` ya guardaba 6, así que coincide con ruleta, recibos y consulta de pedidos.
+**Checkout/OCR**: `inputReferencia` y `referencia` tienen maxlength 6; `lector-referencia.js` v4 devuelve los últimos 6. `historial` ya guardaba 6, así que coincide con ruleta, recibos y consulta de pedidos. Barrido final (870754a): todos los textos visibles, placeholders ("Ej. 123456"), burbujas del chat de compra, mensajes 400 de `api/_lib/juegos/*`, `motor-pagos` e `ia-soporte` dicen 6. Caché: `tiendas-adicionales.js?v=19`, `soporte-chat.js?v=15`, `tienda-manual.js?v=6`. Apps Script legacy (`recargas/roblox/ruleta/manuales/mobilelegends/bloodstrike.gs`) acepta 5 o 6 y compara con `slice(-ultimos5.length)`: los pedidos antiguos siguen pudiendo completarse por macro.
 
 **Colisión**: `tomarPago` deja `usado` para revisión manual; `solicitudResolver` solo bloquea por huella si falta la referencia completa. Con ella, si los 6 no coinciden con una huella usada, se puede aprobar. La referencia idéntica nunca se suelta.
 

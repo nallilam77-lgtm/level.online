@@ -28,7 +28,7 @@ create table if not exists public.pagos (
   tomado      timestamptz
 );
 create index if not exists pagos_recibido on public.pagos (recibido desc);
--- Para buscar por los últimos 5 dígitos (como hacen los clientes) en la etapa 2
+-- Para buscar por los últimos 6 dígitos (como hacen los clientes) en la etapa 2
 drop index if exists public.pagos_ultimos5;
 create index pagos_ultimos5 on public.pagos (right(referencia, 6), recibido desc);
 alter table public.pagos enable row level security;
@@ -42,7 +42,7 @@ grant select on public.pagos to authenticated;
 
 -- =====================================================================
 -- MOTOR DE PAGOS (desde 2026-11-14). Las mismas reglas que la hoja "pagos" de los Apps Script:
---   - Se busca por los ÚLTIMOS 5 DÍGITOS de la referencia (lo que escribe el cliente); entre varios, el más
+--   - Se busca por los ÚLTIMOS 6 DÍGITOS de la referencia (lo que escribe el cliente); entre varios, el más
 --     reciente libre.
 --   - Estados: verificado (libre) → en_proceso (lo apartó un pedido) → usado. Nunca vuelve atrás, salvo
 --     liberar (un pedido que no llegó a usarlo: vuelve a verificado) y por_completar (no alcanzó).
@@ -278,7 +278,7 @@ $$;
 revoke execute on function public.pagos_guardar_por_completar(jsonb) from public, anon, authenticated;
 grant execute on function public.pagos_guardar_por_completar(jsonb) to service_role;
 
--- Completar con un pago nuevo (últimos 5 dígitos). Misma respuesta que usar_complemento de las hojas.
+-- Completar con un pago nuevo (últimos 6 dígitos). Misma respuesta que usar_complemento de las hojas.
 create or replace function public.pagos_completar(p_clave_hash text, p_ultimos5 text, p_id_pedido text, p_juego text)
 returns jsonb
 language plpgsql
@@ -490,9 +490,9 @@ create trigger pagos_limpiar_huellas after delete on public.pagos
 -- =====================================================================
 -- ALARMA (2026-11-14): alguien prueba referencias al azar
 -- =====================================================================
--- Cada búsqueda de un pago que NO existe (los 5 dígitos no son de ningún pago) se anota aquí una hora.
+-- Cada búsqueda de un pago que NO existe (los 6 dígitos no son de ningún pago) se anota aquí una hora.
 -- Si en 10 minutos hay 20 o más referencias DISTINTAS que no existen, se prende la alarma en el panel
--- (configuracion "alarma_referencias"): alguien puede estar adivinando los últimos 5 dígitos para usar el
+-- (configuracion "alarma_referencias"): alguien puede estar adivinando los últimos 6 dígitos para usar el
 -- pago de otro cliente. Un cliente que escribe mal su referencia varias veces cuenta una sola vez.
 -- El panel la apaga con "Ya lo revisé" (valor {}); si siguen probando, se vuelve a prender.
 create table if not exists public.pagos_intentos (
@@ -580,7 +580,7 @@ revoke truncate, trigger, references on public.recargas from anon, authenticated
 -- =====================================================================
 -- Las huellas de pagos usados no vencen (nadie las lee salvo esta función, solo administradores).
 -- admin.html → Pagos: el buscador las muestra como "Usado (ya borrado)" y "Agregar pago a mano" avisa si los
--- últimos 5 dígitos ya existen.
+-- últimos 6 dígitos ya existen.
 create or replace function public.admin_pagos_usados_buscar(p_digitos text)
 returns table (referencia text, usado timestamptz)
 language plpgsql

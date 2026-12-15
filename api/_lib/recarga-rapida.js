@@ -3,14 +3,14 @@
 // (esAdminToken: el token de Google de admin.html). Dos pasos, cada uno en una llamada:
 //   paso "buscar":   { referencia } (los últimos 6 del cliente o la completa) → cómo está ese pago ANTES de
 //                    tocar nada: libre en "pagos", usado (pagos / pagos_usados, conservados), una solicitud pendiente en
-//                    "Revisar pagos" o recargas ya hechas con esos 5 dígitos (las 4 revisiones de
+//                    "Revisar pagos" o recargas ya hechas con esos 6 dígitos (las 4 revisiones de
 //                    COMMON_MISTAKES #20). No cambia nada: solo informa.
 //   paso "recargar": { referencia, juego, id, zona?, paquetes: [nombres] (o paquete: uno) } → vuelve a comprobar TODO en el servidor y repite
 //                    la recarga por el camino normal (conHistorial + juego.recargar, idPedido nuevo): la tienda
 //                    toma el pago con pagos_tomar, valida el ID, compra en Central One y guarda el pedido
 //                    (en "recargas", sin sesión: el cliente lo ve en "Consulta tus últimas recargas" con su ID).
 //                    El pago ELEGIDO se aparta ANTES con pagos_cambiar (solo si sigue libre): si hay otro libre
-//                    con los mismos 5 dígitos, la tienda no se lleva el más reciente sin querer (lo encuentra
+//                    con los mismos 6 dígitos, la tienda no se lleva el más reciente sin querer (lo encuentra
 //                    por su idPedido, el mismo camino de repetirRecarga). Si algo falla, queda en Revisión como
 //                    cualquier recarga: nunca se pierde ni se repite.
 // Fase 1: Free Fire, Blood Strike y Mobile Legends. Fase 2 (desde 2026-12-01): Roblox — el CÓDIGO se le
@@ -214,7 +214,7 @@ async function recargar(req, res, b) {
   }
 
   // Se aparta el pago ELEGIDO para este pedido ANTES de correr la recarga (solo si sigue libre): así, si hay
-  // otro pago libre con los mismos 5 dígitos, la tienda no se lleva el más reciente sin querer. La tienda
+  // otro pago libre con los mismos 6 dígitos, la tienda no se lleva el más reciente sin querer. La tienda
   // encuentra este por su idPedido (el mismo camino de repetirRecarga: pagos_tomar devuelve repetido = true,
   // que las tiendas ya manejan). Si no se pudo apartar, otro pedido se lo llevó en este instante.
   const idPedido = randomUUID();

@@ -472,7 +472,7 @@ async function recargar(req, res) {
   } catch (error) {
     console.error(`Error al recargar ${c.nombre}: ${error.message}`);
     if (pedidoIncierto) {
-      // Proteger con la referencia COMPLETA (la de 5 dígitos no coincide con pagos.referencia).
+      // Proteger con la referencia COMPLETA (la de 6 dígitos no coincide con pagos.referencia).
       const refCompleta = pedidoIncierto.referenciaCompleta || referencia;
       await cambiarPago(refCompleta, 'usado', { idPedido: pedidoIncierto.idPedido }).catch((e) =>
         console.error(`🚨 ${c.nombre}: no se pudo proteger el pago de una operación incierta: ${e.message}`));

@@ -387,7 +387,7 @@ function anotarExitosa(hojaExitosas, c, origen) {
 }
 
 // Completar un pago insuficiente (tipo "completar", con candado). Vercel manda la huella de la clave
-// del cliente, los últimos 5 del pago nuevo y un idPedido. El usuario, el paquete y el precio salen
+// del cliente, los últimos 6 del pago nuevo y un idPedido. El usuario, el paquete y el precio salen
 // de "por_completar". Si ya alcanza, el código se busca ANTES de gastar el pago nuevo.
 function completarCompra(datos) {
   var claveHash = String(datos.claveHash || "");
@@ -732,7 +732,7 @@ function abrirHojaPagos() {
   return hojaPagos;
 }
 
-// De abajo hacia arriba, el pago disponible más reciente con esos 5 dígitos exactos.
+// De abajo hacia arriba, el pago disponible más reciente con esos 6 dígitos exactos.
 // Se saltan los "Usado" (un pago viejo no bloquea uno nuevo), los "En proceso" (otra tienda lo está
 // usando) y los "Por completar" (esperan la diferencia). Solo se leen las columnas A-E.
 // { filaPago (-1 si no hay), montoPagado, referencia, hayUsado, hayEnProceso, hayPorCompletar }
@@ -1264,7 +1264,7 @@ function tokenVercelValido(datos) {
 // dos recargas por un solo pago. reclamarPago anota el pedido en la columna H, espera y vuelve a leer:
 // sigue solo si la H todavía tiene SU pedido y el pago sigue libre. Gana uno solo; el otro sigue buscando.
 // Además, un pago de hace más de DIAS_PAGO_VALIDO días no se toma solo (un pago olvidado podía usarlo
-// cualquiera que acertara sus 5 dígitos): se resuelve por WhatsApp.
+// cualquiera que acertara sus 6 dígitos): se resuelve por WhatsApp.
 // =========================================================================
 const COLUMNA_PEDIDO_PAGO = 8;     // H de "pagos": pedido que tomó el pago (A-G ya tienen dueño)
 const ESPERA_RECLAMO_MS = 1500;    // más que lo que tarda otro script entre leer el pago y escribirlo

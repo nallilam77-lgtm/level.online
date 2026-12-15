@@ -114,7 +114,7 @@ const COMPARTIR_COMPROBANTES_CON_ENLACE = false;
 
 // --- Ruleta ---
 // Pestaña donde se anotan los ganadores (para entregar el premio) y máximo de pagos
-// con los mismos últimos 5 dígitos que se devuelven a Vercel
+// con los mismos últimos 6 dígitos que se devuelven a Vercel
 const HOJA_RULETA = "ruleta";
 const COLUMNAS_RULETA = ["fecha-hora", "id jugador", "referencia", "paquete", "premio", "estado de entrega"];
 const MAX_CANDIDATOS_RULETA = 5;
@@ -262,7 +262,7 @@ function guardarPagoMacroDroid(datos) {
     libro: SpreadsheetApp.getActiveSpreadsheet().getName(), hoja: hoja.getName(), fila: hoja.getLastRow() });
 }
 
-// Busca el pago por los últimos 5 dígitos y lo bloquea ("En proceso") para que nadie más lo use
+// Busca el pago por los últimos 6 dígitos y lo bloquea ("En proceso") para que nadie más lo use
 function verificarPago(datos) {
   var hoja = obtenerHoja("pagos");
   var ultimos5 = String(datos.referencia || "").replace(/\s+/g, "");
@@ -279,12 +279,12 @@ function verificarPago(datos) {
   });
 }
 
-// Busca el pago con esos últimos 5 dígitos y lo bloquea ("En proceso") para este pedido.
+// Busca el pago con esos últimos 6 dígitos y lo bloquea ("En proceso") para este pedido.
 // Devuelve { encontrado, fila, telefono, referencia, montoPagado, repetido } o { encontrado: false, message }.
-// Solo coincidencia EXACTA de los últimos 5 dígitos (se eliminó la búsqueda "contiene":
+// Solo coincidencia EXACTA de los últimos 6 dígitos (se eliminó la búsqueda "contiene":
 // multiplicaba las posibilidades de acertar el pago de otro cliente probando números).
 // De abajo hacia arriba, se elige el pago disponible más reciente y se saltan los ya usados,
-// así un pago viejo "Usado" con los mismos 5 dígitos no bloquea uno nuevo.
+// así un pago viejo "Usado" con los mismos 6 dígitos no bloquea uno nuevo.
 function tomarPago(hoja, ultimos5, idPedido) {
   var rows = hoja.getDataRange().getValues();
   var props = PropertiesService.getScriptProperties();
@@ -368,7 +368,7 @@ function guardarPorCompletar(datos) {
   return responder({ status: "success", horas: HORAS_PARA_COMPLETAR });
 }
 
-// Completar (Vercel, con candado): el cliente manda su clave (Vercel envía la huella) y los últimos 5
+// Completar (Vercel, con candado): el cliente manda su clave (Vercel envía la huella) y los últimos 6
 // del pago nuevo. Se puede repetir: la respuesta de cada idPedido se guarda 6 h.
 function usarComplemento(datos) {
   var idPedido = String(datos.idPedido || "");
@@ -2440,7 +2440,7 @@ function mismoTexto(a, b) {
 // dos recargas por un solo pago. reclamarPago anota el pedido en la columna H, espera y vuelve a leer:
 // sigue solo si la H todavía tiene SU pedido y el pago sigue libre. Gana uno solo; el otro sigue buscando.
 // Además, un pago de hace más de DIAS_PAGO_VALIDO días no se toma solo (un pago olvidado podía usarlo
-// cualquiera que acertara sus 5 dígitos): se resuelve por WhatsApp.
+// cualquiera que acertara sus 6 dígitos): se resuelve por WhatsApp.
 // =========================================================================
 const COLUMNA_PEDIDO_PAGO = 8;     // H de "pagos": pedido que tomó el pago (A-G ya tienen dueño)
 const ESPERA_RECLAMO_MS = 1500;    // más que lo que tarda otro script entre leer el pago y escribirlo

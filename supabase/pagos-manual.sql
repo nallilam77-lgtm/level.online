@@ -41,7 +41,7 @@ alter table public.pagos_solicitudes add column if not exists ip text;
 alter table public.pagos_solicitudes add column if not exists datos text;
 alter table public.pagos_solicitudes add column if not exists recargada timestamptz;
 create index if not exists pagos_solicitudes_estado on public.pagos_solicitudes (estado, creado desc);
--- UNA sola solicitud pendiente por referencia (últimos 5), sin importar juego, ID ni teléfono: el segundo
+-- UNA sola solicitud pendiente por referencia (últimos 6), sin importar juego, ID ni teléfono: el segundo
 -- pedido con esa referencia recibe "referencia repetida" (pagos-manual.js → crearSolicitud). (2026-11-17;
 -- antes era una por referencia + juego + ID y un mismo pago se mandaba para dos IDs distintos.)
 -- Si falla con "could not create unique index", primero resuelve en el panel las pendientes repetidas.

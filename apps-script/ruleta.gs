@@ -65,8 +65,8 @@ function girar(ultimos5, idJugador, premio, juego) {
     return { status: "error", message: "La ruleta no está disponible en este momento." };
   }
 
-  // De abajo hacia arriba: el pago "Usado" más reciente con esos 5 dígitos que todavía no giró.
-  // Solo coincidencia exacta de los últimos 5 dígitos (como verificar_pago en recargas.gs).
+  // De abajo hacia arriba: el pago "Usado" más reciente con esos 6 dígitos que todavía no giró.
+  // Solo coincidencia exacta de los últimos 6 dígitos (como verificar_pago en recargas.gs).
   // Solo se leen las columnas C-F (referencia, monto, estado, marca): la pestaña no para de crecer.
   var ultima = hojaPagos.getLastRow();
   var filas = ultima > 1 ? hojaPagos.getRange(2, 3, ultima - 1, 4).getValues() : [];

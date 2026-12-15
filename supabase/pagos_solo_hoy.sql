@@ -11,7 +11,7 @@ begin;
 drop index if exists public.pagos_usados_ultimos5;
 create index pagos_usados_ultimos5 on public.pagos_usados ((right(referencia, 6)), usado desc);
 
--- El panel muestra referencias usadas con los mismos últimos 5 en las solicitudes pendientes.
+-- El panel muestra referencias usadas con los mismos últimos 6 en las solicitudes pendientes.
 create or replace function public.admin_pagos_usados_por_ultimos5(p_ultimos5 text[])
 returns table (referencia text, usado timestamptz)
 language plpgsql

@@ -198,7 +198,7 @@ function conCandado(operacion, esperaMs) {
 //    Nunca vuelve a "Verificado".
 // =====================================================================
 
-// Busca el pago por los últimos 5 dígitos y lo bloquea ("En proceso") para que nadie más lo use
+// Busca el pago por los últimos 6 dígitos y lo bloquea ("En proceso") para que nadie más lo use
 function verificarPago(datos) {
   var ultimos5 = String(datos.referencia || "").replace(/\s+/g, "");
   if (!/^\d{5,6}$/.test(ultimos5)) {
@@ -214,7 +214,7 @@ function verificarPago(datos) {
   });
 }
 
-// Busca el pago con esos últimos 5 dígitos y lo bloquea ("En proceso") para este pedido.
+// Busca el pago con esos últimos 6 dígitos y lo bloquea ("En proceso") para este pedido.
 // Devuelve { encontrado, fila, telefono, referencia, montoPagado, repetido } o { encontrado: false, message }.
 function tomarPago(ultimos5, idPedido) {
   var hojaPagos = hojaCentralPagos();
@@ -314,7 +314,7 @@ function guardarPorCompletar(datos) {
   return responder({ status: "success", horas: HORAS_PARA_COMPLETAR });
 }
 
-// Completar (Vercel, con candado): el cliente manda su clave (Vercel envía la huella) y los últimos 5
+// Completar (Vercel, con candado): el cliente manda su clave (Vercel envía la huella) y los últimos 6
 // del pago nuevo. Se puede repetir: la respuesta de cada idPedido se guarda 6 h.
 function usarComplemento(datos) {
   var idPedido = String(datos.idPedido || "");
@@ -1130,7 +1130,7 @@ function mismoTexto(a, b) {
 // dos recargas por un solo pago. reclamarPago anota el pedido en la columna H, espera y vuelve a leer:
 // sigue solo si la H todavía tiene SU pedido y el pago sigue libre. Gana uno solo; el otro sigue buscando.
 // Además, un pago de hace más de DIAS_PAGO_VALIDO días no se toma solo (un pago olvidado podía usarlo
-// cualquiera que acertara sus 5 dígitos): se resuelve por WhatsApp.
+// cualquiera que acertara sus 6 dígitos): se resuelve por WhatsApp.
 // =========================================================================
 const COLUMNA_PEDIDO_PAGO = 8;     // H de "pagos": pedido que tomó el pago (A-G ya tienen dueño)
 const ESPERA_RECLAMO_MS = 1500;    // más que lo que tarda otro script entre leer el pago y escribirlo

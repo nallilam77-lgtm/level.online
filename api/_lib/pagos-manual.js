@@ -64,7 +64,7 @@ export async function pagosManualActivo() {
  * se pudo (la tienda responde entonces "referencia no encontrada", como siempre).
  * Una referencia RECHAZADA en los últimos DIAS_RECHAZO días (cualquier juego o ID) no se vuelve a anotar:
  * devuelve { rechazada: true, motivo } y la tienda le dice al cliente que ese pago fue rechazado.
- * Si ya hay OTRO pedido pendiente con esos 5 dígitos (otro ID, otro teléfono o el mismo cliente otra vez),
+ * Si ya hay OTRO pedido pendiente con esos 6 dígitos (otro ID, otro teléfono o el mismo cliente otra vez),
  * devuelve { repetida: true } y la tienda responde "referencia repetida" sin anotar nada.
  */
 export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
@@ -77,7 +77,7 @@ export async function crearSolicitud(ultimos5, juego, monto, idPedido) {
       `ultimos5=eq.${ultimos5}&estado=eq.rechazado&resuelto=gt.${desde}&order=resuelto.desc&limit=1`, 'nota')) || [];
     if (rechazada) return { rechazada: true, motivo: String(rechazada.nota || '').slice(0, 200) };
     // UNA sola pendiente por referencia (cualquier juego, ID o teléfono). Solo la reutiliza el MISMO pedido
-    // (la tienda repitió la petición por la red); otro pedido con esos 5 dígitos → "referencia repetida".
+    // (la tienda repitió la petición por la red); otro pedido con esos 6 dígitos → "referencia repetida".
     const d = datosDeLaRecarga();
     const idJugador = corto(String(d.idJugador ?? '').toLowerCase(), 60);
     const pendiente = async () => {
@@ -158,7 +158,7 @@ export async function guardarPagoManual({ referencia, monto, remitente = null, n
 }
 
 /**
- * Al soltar CON referencia completa: ¿ya existe un pago con los mismos 5 dígitos pero escrito distinto?
+ * Al soltar CON referencia completa: ¿ya existe un pago con los mismos 6 dígitos pero escrito distinto?
  * El banco y MacroDroid no siempre usan el mismo formato (p. ej. "0050938468018" en la app del banco y
  * "932038468018" en la notificación): sin esto se guardaba un pago nuevo y el de la macro quedaba LIBRE para otra
  * recarga (pasó el 2026-11-16 con …68018). Devuelve la respuesta 409 { llego } o null. distinto = el administrador
@@ -283,8 +283,8 @@ export async function solicitudResolver(req, res) {
     }
   }
 
-  // Soltar: la referencia completa del banco es OPCIONAL. Si viene, debe terminar en los 5 dígitos del cliente.
-  // Sin ella se guarda una referencia interna ("000" + hora + los 5 dígitos) y la solicitud queda marcada
+  // Soltar: la referencia completa del banco es OPCIONAL. Si viene, debe terminar en los 6 dígitos del cliente.
+  // Sin ella se guarda una referencia interna ("000" + hora + los 6 dígitos) y la solicitud queda marcada
   // "sin_ref": si la notificación real llega después, pagos.js la anota ya usada (no da otra recarga).
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
   const monto = limpiarMontoVES(String(b.monto ?? ''));
@@ -293,7 +293,7 @@ export async function solicitudResolver(req, res) {
   const sinReferencia = !escrita;
   const referencia = escrita || `000${Date.now()}${fila.ultimos5}`;
   if (!(monto > 0)) return res.status(400).json({ status: 'error', message: 'Escribe el monto que llegó, en Bs.' });
-  // Sin referencia completa, un mismo pago podría soltarse dos veces (dos clientes con los mismos 5 dígitos, o
+  // Sin referencia completa, un mismo pago podría soltarse dos veces (dos clientes con los mismos 6 dígitos, o
   // un pago que sí llegó). Entonces se exige la referencia completa: la base no deja usar la misma dos veces.
   if (sinReferencia) {
     const desde = new Date(Date.now() - 3 * 864e5).toISOString();
@@ -461,10 +461,10 @@ async function deshacerRechazo(req, res, fila, b, actorAdmin) {
 
 // =========================================================================
 // SOLTADO AUTOMÁTICO (desde 2026-11-20): el cliente escribió su referencia ANTES de que llegara la notificación del
-// banco (su pedido quedó en "Revisar pagos") y después el pago llegó por la macro con esos mismos 5 dígitos.
+// banco (su pedido quedó en "Revisar pagos") y después el pago llegó por la macro con esos mismos 6 dígitos.
 // Se hace lo mismo que haría el administrador al soltar con la referencia completa: la solicitud queda aprobada con
 // esa referencia (nota "auto") y la recarga se repite por el camino normal, que usa ESE pago. Solo si hay UNA
-// solicitud pendiente y UN pago libre con esos 5 dígitos, el monto coincide (±1 Bs), el pago llegó en la hora
+// solicitud pendiente y UN pago libre con esos 6 dígitos, el monto coincide (±1 Bs), el pago llegó en la hora
 // siguiente y esa conexión no tiene otras solicitudes esperando; si no, lo decide el administrador.
 // Lo llaman: api/_lib/pagos.js al llegar el pago (por /api/recargar?accion=solicitud_auto, que tiene 180 s) y el tic
 // de cada minuto como respaldo (buscarParaSoltar).
@@ -496,7 +496,7 @@ export async function soltarAutomatico(id, referencia) {
   return { ok: exito, cuerpo, error: resultado.error };
 }
 
-/** Solicitudes pendientes cuyo pago ya llegó (una sola solicitud y un solo pago libre con esos 5 dígitos). */
+/** Solicitudes pendientes cuyo pago ya llegó (una sola solicitud y un solo pago libre con esos 6 dígitos). */
 export async function buscarParaSoltar(ultimos5) {
   const desde = new Date(Date.now() - DIAS_PAGO_VALIDO * 864e5).toISOString();
   const filtro = ultimos5 ? `ultimos5=eq.${ultimos5}&` : '';

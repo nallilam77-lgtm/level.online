@@ -1,5 +1,5 @@
 // Límite de intentos FALLIDOS de recarga, compartido entre todas las instancias de Vercel.
-// Frena que alguien adivine referencias de pago ajenas probando combinaciones de 5 dígitos.
+// Frena que alguien adivine referencias de pago ajenas probando combinaciones de 6 dígitos.
 //
 // Usa Supabase (tabla "limites" y funciones limite_minutos / limite_fallo de supabase/tienda.sql; antes
 // Firestore, hasta 2026-11-13: así Vercel ya no carga firebase-admin, que alargaba el arranque en frío).
