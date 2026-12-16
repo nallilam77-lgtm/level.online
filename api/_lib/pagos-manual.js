@@ -286,6 +286,21 @@ export async function solicitudResolver(req, res) {
   // Soltar: la referencia completa del banco es OPCIONAL. Si viene, debe terminar en los 6 dígitos del cliente.
   // Sin ella se guarda una referencia interna ("000" + hora + los 6 dígitos) y la solicitud queda marcada
   // "sin_ref": si la notificación real llega después, pagos.js la anota ya usada (no da otra recarga).
+  // BLOQUEO (2026-12-16): si el pedido de esta solicitud YA FUE ENTREGADO (el pago llegó por otro camino y
+  // completó el pedido), soltarla repetiría la entrega. Da igual la referencia que se escriba: se rechaza.
+  if (fila.id_pedido) {
+    try {
+      const [entregado] = (await leerDonde('recargas',
+        `id_pedido=eq.${encodeURIComponent(fila.id_pedido)}&estado=in.(completado,en_proceso)`, 'estado,paquete,cuenta')) || [];
+      if (entregado) {
+        return res.status(409).json({ status: 'error',
+          message: `El pedido de esta solicitud YA FUE ENTREGADO (${entregado.estado}: ${entregado.paquete || 'recarga'}${entregado.cuenta ? ' a ' + entregado.cuenta : ''}). Soltarla la entregaría dos veces: recházala.` });
+      }
+    } catch (error) {
+      console.error('⚠️ pagos a mano: no se pudo comprobar si el pedido ya se entregó:', error.message);
+      return res.status(503).json({ status: 'error', message: 'No se pudo comprobar el pedido. Intenta de nuevo.' });
+    }
+  }
   const escrita = String(b.referencia ?? '').replace(/\D/g, '');
   const monto = limpiarMontoVES(String(b.monto ?? ''));
   if (escrita && !/^\d{6,30}$/.test(escrita)) return res.status(400).json({ status: 'error', message: 'La referencia completa debe tener al menos 6 números (o déjala vacía).' });

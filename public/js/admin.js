@@ -3422,6 +3422,17 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     // Varios pedidos con los mismos 6 dígitos: en el banco tiene que haber un pago por CADA uno
     const repetidas = {};
     data.forEach((s) => { repetidas[s.ultimos5] = (repetidas[s.ultimos5] || 0) + 1; });
+    // Pedidos de estas solicitudes que YA fueron entregados: soltar la solicitud los entregaría dos veces,
+    // así que esas filas solo se pueden rechazar (el servidor también lo bloquea, esto es el aviso temprano).
+    let entregados = {};
+    try {
+      const idsPropios = [...new Set(data.map((s) => s.id_pedido).filter(Boolean))];
+      if (idsPropios.length) {
+        const { data: filasEntregadas } = await cliente.from('recargas')
+          .select('id_pedido,estado,paquete,cuenta,creado').in('id_pedido', idsPropios).in('estado', ['completado', 'en_proceso']);
+        (filasEntregadas || []).forEach((r) => { entregados[r.id_pedido] ||= r; });
+      }
+    } catch (e) { /* sin esto, el servidor igual bloquea al soltar */ }
     // ¿Ya llegó por la macro (últimos 3 días) un pago que termina igual? (la notificación llegó tarde)
     const llegados = {};
     try {
@@ -3473,7 +3484,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
         }
       }
     } catch (e) { /* sin esto, la fila sale como siempre */ }
-    data.forEach((s) => lista.append(filaPorAprobar(s, repetidas[s.ultimos5], llegados[s.ultimos5] || [])));
+    data.forEach((s) => lista.append(filaPorAprobar(s, repetidas[s.ultimos5], llegados[s.ultimos5] || [], entregados[s.id_pedido] || null)));
   }
 
   // Tarjeta con el detalle de un pago ya usado: referencia completa, monto, día y hora en que se usó
@@ -3494,7 +3505,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     return caja;
   }
 
-  function filaPorAprobar(s, iguales = 1, llegados = []) {
+  function filaPorAprobar(s, iguales = 1, llegados = [], entregado = null) {
     const li = el('li', 'pedido');
     const vigente = pagoDentroDe3Dias(s.creado);
     const cabeza = el('div', 'pedido-cabeza');
@@ -3505,10 +3516,12 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     if (!vigente) li.append(el('span', 'motivo-fallo', 'Esta solicitud pasó el plazo de 3 días. Recházala o atiéndela por soporte.'));
     if (iguales > 1) li.append(el('span', 'motivo-fallo', `⚠️ Hay ${iguales} pedidos con …${s.ultimos5}: en tu banco debe haber un pago por cada uno. Revisa ID y monto, y escribe la referencia completa.`));
     if (Number(s.monto) > 0) li.append(el('span', 'por-aprobar-monto', `Debe llegar: ${bs(s.monto)} Bs`));
+    // El pedido de esta solicitud ya se entregó (el pago llegó por otro camino): soltarla repetiría la entrega.
+    if (entregado) li.append(el('span', 'motivo-fallo', `🚫 Este pedido YA FUE ENTREGADO: ${entregado.paquete || 'recarga'}${entregado.cuenta ? ' · ' + entregado.cuenta : ''} (${entregado.estado})${entregado.creado ? ' · ' + fecha(entregado.creado) : ''}. Soltar esta solicitud lo entregaría dos veces: recházala.`));
     const campos = el('div', 'aprobar-campos');
     let ref = null;
     let monto = null;
-    if (vigente) {
+    if (vigente && !entregado) {
       ref = el('input');
       ref.type = 'text'; ref.inputMode = 'numeric'; ref.maxLength = 30; ref.autocomplete = 'off';
       ref.placeholder = `Referencia completa (opcional, …${s.ultimos5})`;
@@ -3544,11 +3557,11 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     // Free Fire y Mobile Legends dan diamantes; los demás juegos, su recarga
     const soltar = ['freefire', 'mobilelegends'].includes(s.juego) ? '✅ Soltar diamantes' : '✅ Soltar recarga';
     const soloUsados = usados.length > 0 && !libre;
-    if (vigente) acciones.append(
+    if (vigente && !entregado) acciones.append(
       boton(soloUsados ? '✅ Soltar de todos modos' : soltar, 'btn-ver btn-pagar', (b) => resolverSolicitud(s, 'aprobar', b, salida, ref.value, monto.value, false, soloUsados)),
     );
     acciones.append(boton('❌ Rechazar', 'btn-ver btn-ver--peligro', (b) => resolverSolicitud(s, 'rechazar', b, salida)));
-    if (vigente) li.append(campos);
+    if (vigente && !entregado) li.append(campos);
     li.append(acciones, salida);
     return li;
   }
