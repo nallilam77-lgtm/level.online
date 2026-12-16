@@ -30,6 +30,7 @@
 
   const bs = (n) => Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fecha = (iso) => new Date(iso).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true });
+  const horaVe = (iso) => new Date(iso).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true });
   function el(tag, clase, texto) {
     const e = document.createElement(tag);
     if (clase) e.className = clase;
@@ -3509,7 +3510,7 @@ Monto que llegó (Bs) del pago …${s.ultimos5}:`, r.monto ? bs(r.monto) : '');
     const li = el('li', 'pedido');
     const vigente = pagoDentroDe3Dias(s.creado);
     const cabeza = el('div', 'pedido-cabeza');
-    cabeza.append(el('strong', '', `${JUEGOS[s.juego] || s.juego}${s.paquete ? ' · ' + s.paquete : ''}`), el('span', 'etiqueta etiqueta--en_revision', hace(s.creado)));
+    cabeza.append(el('strong', '', `${JUEGOS[s.juego] || s.juego}${s.paquete ? ' · ' + s.paquete : ''}`), el('span', 'etiqueta etiqueta--en_revision', `Llegó ${horaVe(s.creado)}`));
     const datos = el('span', '');
     datos.append('Termina en ', el('strong', 'codigo-nombre', s.ultimos5), s.id_jugador ? ` · ID ${s.id_jugador}` : '');
     li.append(cabeza, datos);
