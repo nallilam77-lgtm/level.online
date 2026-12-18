@@ -239,14 +239,6 @@ select:focus-visible, input:focus-visible, .btn:focus-visible, .pestanas button:
 .usado-dato { font-size: 13px; color: var(--text-main); }
 .usado-dato strong { color: var(--accent-neon); }
 .codigo-semana { color: var(--text-main); font-weight: 600; }
-/* "Ver usos e IDs" de un código de creador: ranking de IDs y últimas ventas */
-.usos-codigo { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-.usos-codigo .tabla-usos { width: 100%; border-collapse: collapse; font-size: 13px; }
-.usos-codigo .tabla-usos caption { text-align: left; font-weight: 700; color: var(--accent-neon); padding-bottom: 4px; }
-.usos-codigo .tabla-usos th, .usos-codigo .tabla-usos td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border-glass); }
-.usos-codigo .tabla-usos th { color: var(--text-muted); font-size: 12px; }
-.usos-codigo .tabla-usos td:nth-child(2), .usos-codigo .tabla-usos td:nth-child(3) { font-family: 'Montserrat', sans-serif; font-weight: 800; }
-.usos-codigo .uso-codigo { display: flex; flex-direction: column; gap: 2px; }
 
 /* Enlaces con aspecto de botón (p. ej. "Mandar por WhatsApp" en Minijuego → Último en Pie) */
 a.btn-ver { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }

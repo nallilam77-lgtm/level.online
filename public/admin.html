@@ -15,14 +15,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/sesion.css?v=1">
-  <link rel="stylesheet" href="css/admin.css?v=36">
+  <link rel="stylesheet" href="css/admin.css?v=35">
   <link rel="stylesheet" href="css/visor-imagen.css?v=3">
   <!-- Panel en Supabase (desde 2026-11-13; el de Firebase se quitó): entra con Google y solo si la cuenta
        está en la tabla "administradores" (supabase/tienda.sql). Todo lo protege la base (RLS), no esta página.
        Los datos de Pago Móvil (desde 2026-11-15) se eligen aquí: Ajustes → "Pago Móvil que ven los clientes". -->
   <script src="/js/sesion.js?v=6" defer></script>
   <script src="/js/visor-imagen.js?v=2" defer></script>
-  <script src="/js/admin.js?v=100" defer></script>
+  <script src="/js/admin.js?v=101" defer></script>
 </head>
 <body>
   <div class="barra">
@@ -646,7 +646,6 @@
               <option value="activos">Activos</option>
               <option value="inactivos">Desactivados</option>
               <option value="riesgo">En riesgo esta semana</option>
-              <option value="sospechosos">Sospechosos (ID repetido)</option>
               <option value="inscritos">Se inscribieron solos</option>
             </select>
           </div>
@@ -666,10 +665,7 @@
               <input type="number" id="inscCupos" inputmode="numeric" min="1" max="1000" step="1" placeholder="Ej. 20">
             </label>
             <label class="campo">Ventas mínimas por semana (lunes a domingo)
-              <input type="number" id="inscMinimo" inputmode="numeric" min="1" max="500" step="1" placeholder="20">
-            </label>
-            <label class="campo">IDs distintos mínimos por semana (anti-fraude)
-              <input type="number" id="inscMinimoIds" inputmode="numeric" min="1" max="100" step="1" placeholder="5">
+              <input type="number" id="inscMinimo" inputmode="numeric" min="1" max="500" step="1" placeholder="10">
             </label>
             <div class="acciones-cuenta">
               <button type="submit" class="btn" id="btnAbrirInscripcion">Abrir inscripciones</button>
@@ -732,10 +728,14 @@
         </div>
         <div class="tarjeta">
           <div class="fila-titulo">
-            <h2>🔍 Buscar cuentas</h2>
+            <h2>Últimas cuentas</h2>
+            <select id="limiteCuentas" aria-label="Cuántas cuentas mostrar">
+              <option value="50">Últimas 50</option>
+              <option value="200">Últimas 200</option>
+              <option value="500">Últimas 500</option>
+            </select>
           </div>
-          <input type="search" id="buscarCuenta" class="buscar" placeholder="Escribe un nombre, correo o teléfono (ej. gregorio)…" aria-label="Buscar cuentas" autocomplete="off">
-          <p class="nota" id="notaBuscarCuenta">Escribe al menos 2 letras y salen TODAS las cuentas que coincidan (nombre parcial o exacto, correo o teléfono).</p>
+          <input type="search" id="buscarCuenta" class="buscar" placeholder="Buscar correo o nombre…" aria-label="Buscar cuentas" autocomplete="off">
           <ul class="pedidos" id="listaCuentas"></ul>
         </div>
       </section>

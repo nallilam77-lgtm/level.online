@@ -90,7 +90,7 @@
           <li><span aria-hidden="true">🔐</span><p><strong>Cuenta de Google</strong>Entras con ella a tu panel.</p></li>
           <li><span aria-hidden="true">📱</span><p><strong>Tu WhatsApp</strong>De cualquier país, con su código (+58, +57, +52…).</p></li>
           <li><span aria-hidden="true">🎬</span><p><strong>Tu perfil o un video tuyo</strong>TikTok, YouTube, Instagram, Facebook o Kwai.</p></li>
-          <li><span aria-hidden="true">📈</span><p><strong>Mínimo <span class="insc-minimo">20</span> ventas y <span class="insc-minimo-ids">5</span> IDs distintos por semana</strong>De lunes a domingo. Si no llegas, tu código se elimina el lunes (incluido el saldo pendiente).</p></li>
+          <li><span aria-hidden="true">📈</span><p><strong>Mínimo <span class="insc-minimo">10</span> ventas por semana</strong>De lunes a domingo. Si no llegas, tu código se desactiva el lunes (lo que ganaste no se pierde).</p></li>
         </ul>
 
         <a class="btn-google" id="inscGoogle" href="/perfil.html?volver=%2Fcreadores.html%3Finscribir%3D1&amp;entrar=1" hidden>Inscribirme con Google</a>
@@ -110,7 +110,7 @@
           </div>
           <label class="acepto">
             <input type="checkbox" id="inscAcepto">
-            <span>Acepto las reglas: mínimo <strong class="insc-minimo">20</strong> ventas y <strong class="insc-minimo-ids">5</strong> IDs distintos por semana, y nada de autocompras ni recargas falsas.</span>
+            <span>Acepto las reglas: mínimo <strong class="insc-minimo">10</strong> ventas por semana y nada de autocompras ni recargas falsas.</span>
           </label>
           <p class="form-acceso__error" id="inscError" role="alert"></p>
           <button type="submit" class="btn-consultar-panel" id="btnInscribir">Crear mi código</button>
@@ -332,7 +332,7 @@
           </details>
           <details>
             <summary>¿Tengo que cumplir alguna meta?</summary>
-            <p>Sí: mínimo <strong class="insc-minimo">20</strong> ventas con tu código y <strong class="insc-minimo-ids">5</strong> IDs distintos cada semana (de lunes a domingo), para todos los creadores. Tu primera semana es de prueba y no cuenta. Si no llegas, el lunes tu código se elimina (incluido el saldo pendiente). Puedes volver a inscribirte cuando abramos cupos.</p>
+            <p>Sí: mínimo <strong class="insc-minimo">10</strong> ventas con tu código cada semana (de lunes a domingo), para todos los creadores. Tu primera semana es de prueba y no cuenta. Si no llegas, el lunes tu código se desactiva, pero lo que ganaste sigue en tu panel y te lo pagamos igual. Puedes volver a inscribirte cuando abramos cupos.</p>
           </details>
           <details>
             <summary>Ya era creador, ¿qué pasa con lo que había ganado?</summary>
@@ -367,7 +367,7 @@
         <p>Para que el programa sea justo para todos:</p>
         <ul class="reglas">
           <li><span aria-hidden="true">💵</span><p><strong>Retiro mínimo de $3 USD</strong>Cada venta suma tu ganancia en dólares a la tasa del día en que se hizo; al llegar a $3 puedes pedir tu pago por WhatsApp.</p></li>
-          <li><span aria-hidden="true">📈</span><p><strong>Mínimo <span class="insc-minimo">20</span> ventas y <span class="insc-minimo-ids">5</span> IDs distintos por semana</strong>Todo creador que no llegue en una semana (lunes a domingo) pierde su código el lunes, incluido el saldo pendiente.</p></li>
+          <li><span aria-hidden="true">📈</span><p><strong>Mínimo <span class="insc-minimo">10</span> ventas por semana</strong>Todo creador que no llegue en una semana (lunes a domingo) pierde su código el lunes. Lo ganado se les paga igual.</p></li>
           <li><span aria-hidden="true">🪪</span><p><strong>Un código por persona</strong>Una cuenta de Google y un WhatsApp por creador.</p></li>
           <li><span aria-hidden="true">🛡️</span><p><strong>Supervisión antifraude estricta</strong>Revisamos cada venta. Las recargas falsas, autocompras o abusos anulan la comisión y el código.</p></li>
         </ul>
@@ -560,7 +560,7 @@
       $('panelResultado').classList.add('visible');
     }
 
-    // Inscritos: cuántas ventas e IDs distintos lleva esta semana contra los mínimos (o por qué salió)
+    // Inscritos: cuántas ventas lleva esta semana contra el mínimo (o por qué se desactivó)
     function pintarSemana(d) {
       const caja = $('resSemana');
       caja.classList.remove('listo', 'baja');
@@ -568,27 +568,23 @@
       if (caja.hidden) return;
       if (!d.semana) {
         caja.classList.add('baja');
-        $('resSemanaTitulo').textContent = '⛔ Tu código fue eliminado';
+        $('resSemanaTitulo').textContent = '⛔ Tu código se desactivó';
         $('resSemanaBarra').style.width = '0%';
-        $('resSemanaTexto').textContent = 'No llegó al mínimo de la semana (ventas o IDs distintos). Puedes volver a inscribirte cuando abramos cupos.';
+        $('resSemanaTexto').textContent = 'No llegó al mínimo de ventas de la semana. Lo que ganaste sigue aquí y te lo pagamos igual. Puedes volver a inscribirte cuando abramos cupos.';
         return;
       }
       const s = d.semana;
-      const minimoIds = s.minimo_ids ?? 5;
-      const ids = s.ids ?? 0;
       const cierre = new Date(new Date(s.cierra).getTime() - 60000);
       const cuando = isNaN(cierre) ? 'el domingo' : cierre.toLocaleString('es-VE', { timeZone: 'America/Caracas', weekday: 'long', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
-      const ventasOk = s.ventas >= s.minimo;
-      const idsOk = ids >= minimoIds;
-      const listo = ventasOk && idsOk;
+      const listo = s.ventas >= s.minimo;
       caja.classList.toggle('listo', listo);
-      $('resSemanaTitulo').textContent = `📈 Esta semana: ${s.ventas} de ${s.minimo} ventas · 🆔 ${ids} de ${minimoIds} IDs distintos`;
-      $('resSemanaBarra').style.width = `${Math.min(100, Math.min(s.ventas / s.minimo, minimoIds ? ids / minimoIds : 1) * 100)}%`;
+      $('resSemanaTitulo').textContent = `📈 Esta semana: ${s.ventas} de ${s.minimo} ventas`;
+      $('resSemanaBarra').style.width = `${Math.min(100, (s.ventas / s.minimo) * 100)}%`;
       $('resSemanaTexto').textContent = s.primera
-        ? `Esta es tu semana de prueba: no cuenta. Desde el lunes necesitas ${s.minimo} ventas y ${minimoIds} IDs distintos por semana para mantener tu código.`
+        ? `Esta es tu semana de prueba: no cuenta. Desde el lunes necesitas ${s.minimo} ventas por semana para mantener tu código.`
         : listo
           ? `¡Meta cumplida! Tu código sigue activo la próxima semana.`
-          : `Te falta${ventasOk ? '' : `n ${s.minimo - s.ventas} venta(s)`}${ventasOk || idsOk ? '' : ' y'}${idsOk ? '' : ` ${minimoIds - ids} ID(s) distinto(s)`}. Tienes hasta el ${cuando}; si no llegas, tu código se elimina el lunes.`;
+          : `Te faltan ${s.minimo - s.ventas}. Tienes hasta el ${cuando}; si no llegas, tu código se desactiva el lunes.`;
     }
 
     // =========================================================================
@@ -893,7 +889,6 @@
       if (!inscripcion) { seccion.hidden = true; $('chipCupos').hidden = true; return; }
       const { abierta, quedan, minimo } = inscripcion;
       document.querySelectorAll('.insc-minimo').forEach((e) => { e.textContent = String(minimo); });
-      document.querySelectorAll('.insc-minimo-ids').forEach((e) => { e.textContent = String(inscripcion.minimo_ids || 5); });
       $('chipCupos').hidden = false;
       $('chipCupos').classList.toggle('cerrado', !abierta);
       $('chipCuposTexto').textContent = abierta
