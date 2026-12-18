@@ -398,8 +398,11 @@ grant execute on function public.admin_borrar_viejo(text, timestamptz) to authen
 -- ---------------------------------------------------------------------
 -- Panel admin.html · Cuentas: cuentas creadas, sus recargas y fichas del minijuego
 -- (solo administradores). Las recargas cuentan solo las ENTREGADAS.
+-- Desde 2026-12-16: sin lista por defecto; el panel busca con p_buscar (nombre, correo o
+-- teléfono, parcial o exacto, sin distinguir mayúsculas) y devuelve TODAS las coincidencias.
 -- ---------------------------------------------------------------------
-create or replace function public.admin_cuentas(p_limite integer default 50)
+drop function if exists public.admin_cuentas(integer);
+create or replace function public.admin_cuentas(p_limite integer default 50, p_buscar text default null)
 returns jsonb
 language plpgsql
 stable
@@ -408,6 +411,7 @@ set search_path = public
 as $$
 declare
   v_hoy timestamptz := date_trunc('day', now() at time zone 'America/Caracas') at time zone 'America/Caracas';
+  v_buscar text := lower(trim(coalesce(p_buscar, '')));
 begin
   if not ((select auth.role()) is null or (select auth.role()) = 'service_role' or (select es_admin())) then
     raise exception 'solo administradores' using errcode = '42501';
@@ -432,6 +436,10 @@ begin
                (select coalesce(sum(r.precio), 0) from recargas r where r.usuario = u.id and r.estado = 'completado') as gastado,
                coalesce((select f.fichas from juego_fichas f where f.usuario = u.id), 0) as fichas
           from auth.users u
+         where v_buscar = ''
+            or u.email::text ilike '%' || v_buscar || '%'
+            or coalesce(u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name', '') ilike '%' || v_buscar || '%'
+            or exists (select 1 from perfiles p where p.usuario = u.id and p.telefono ilike '%' || v_buscar || '%')
          order by u.created_at desc
          limit least(greatest(coalesce(p_limite, 50), 1), 500)
       ) c
@@ -439,8 +447,8 @@ begin
   );
 end;
 $$;
-revoke execute on function public.admin_cuentas(integer) from public, anon;
-grant execute on function public.admin_cuentas(integer) to authenticated, service_role;
+revoke execute on function public.admin_cuentas(integer, text) from public, anon;
+grant execute on function public.admin_cuentas(integer, text) to authenticated, service_role;
 
 -- Correo (Gmail) de la cuenta con que se hizo cada pedido: el panel lo muestra en Pedidos. Solo administradores.
 create or replace function public.admin_correos(p_ids uuid[])
