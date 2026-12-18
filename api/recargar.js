@@ -1,5 +1,6 @@
 import { cargarJuego } from './_lib/juegos/index.js';
 import { conHistorial, prepararCompletarDesdePerfil } from './_lib/historial.js';
+import { idBloqueado, recargaBloqueada } from './_lib/bloqueados.js';
 import { registrarErrorRuntime } from './_lib/errores-runtime.js';
 import { correoValido } from './_lib/recibos.js';
 
@@ -30,6 +31,11 @@ export default async function handler(req, res) {
     }
 
     const clave = String(req.query.juego ?? 'freefire');
+    // ID bloqueado por estafa (_lib/bloqueados.js): el pago se marca "Usado" y NO se entrega la recarga.
+    // Solo el flujo público de compra nueva (las herramientas del administrador siguen su camino normal).
+    if (req.method === 'POST' && !req.query.accion && req.body?.tokenComplemento === undefined && req.body?.completarPedido === undefined && await idBloqueado(req.body)) {
+      return await recargaBloqueada(req, res, clave);
+    }
     // Completar un pago insuficiente desde el perfil (cuenta de Level Up): se comprueba el dueño del pedido
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.completarPedido !== undefined) {
       const rechazo = await prepararCompletarDesdePerfil(req, clave);

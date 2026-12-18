@@ -125,6 +125,7 @@
       $('listaSalud').replaceChildren(el('li', 'vacio', 'No se pudo completar la revisión. Intenta de nuevo.'));
     });
     if (b.dataset.seccion === 'cuentas') cargarCuentas();
+    if (b.dataset.seccion === 'bloqueados') cargarBloqueados().catch(() => {});
     if (b.dataset.seccion === 'soporte') cargarSoporte().catch(() => {});
     if (b.dataset.seccion === 'creadores') { cargarCodigos(); cargarInscripciones(); }
     if (b.dataset.seccion === 'precios') cargarPrecios();
@@ -1078,16 +1079,19 @@
   $('actualizarEspacio').addEventListener('click', () => { cargarEspacio(); cargarCuentas(); });
 
   // ---------------------------------------------------------------- cuentas
-  let cuentas = [];
+  // Desde 2026-12-16: sin lista por defecto. Solo la lupa: al escribir (2+ letras) se busca en el
+  // servidor (admin_cuentas con p_buscar: nombre parcial o exacto, correo o teléfono) y salen TODAS
+  // las coincidencias. Los KPIs se cargan aparte al entrar a la pestaña.
   const corta = (iso) => (iso ? new Date(iso).toLocaleDateString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', year: '2-digit' }) : 'nunca');
 
-  function pintarCuentas() {
-    const texto = $('buscarCuenta').value.trim().toLowerCase();
+  function pintarCuentas(filas, texto = '') {
     const lista = $('listaCuentas');
     lista.replaceChildren();
-    const visibles = cuentas.filter((c) => !texto || `${c.correo} ${c.nombre || ''} ${c.telefono || ''}`.toLowerCase().includes(texto));
-    if (!visibles.length) { lista.append(el('li', 'vacio', 'No hay cuentas con esa búsqueda.')); return; }
-    visibles.forEach((c) => {
+    if (!filas.length) {
+      lista.append(el('li', 'vacio', texto ? `No hay ninguna cuenta que coincida con «${texto}».` : 'Escribe un nombre para buscar.'));
+      return;
+    }
+    filas.forEach((c) => {
       const li = el('li', 'pedido');
       const cabeza = el('div', 'pedido-cabeza');
       cabeza.append(el('strong', '', c.nombre || c.correo || 'Sin correo'));
@@ -1128,10 +1132,10 @@
   }
 
   async function cargarCuentas() {
-    const { data, error } = await cliente.rpc('admin_cuentas', { p_limite: Number($('limiteCuentas').value) });
+    // Solo los KPIs (p_limite 1: no trae lista). La lista sale de la búsqueda con la lupa.
+    const { data, error } = await cliente.rpc('admin_cuentas', { p_limite: 1 });
     if (error || !data) {
       console.error(error);
-      $('listaCuentas').replaceChildren(el('li', 'vacio', 'No se pudieron cargar las cuentas.'));
       return;
     }
     const n = (x) => Number(x || 0).toLocaleString('es-VE');
@@ -1141,11 +1145,53 @@
     $('kpiRecargas').textContent = n(data.recargas);
     $('kpiFichas').textContent = n(data.fichas);
     $('notaRecargas').textContent = `Recargas entregadas desde que se guardan en Supabase; ${n(data.recargas_con_cuenta)} fueron con la sesión iniciada. ${n(data.con_telefono)} de ${n(data.total)} cuentas dejaron su WhatsApp.`;
-    cuentas = Array.isArray(data.cuentas) ? data.cuentas : [];
-    pintarCuentas();
   }
-  $('limiteCuentas').addEventListener('change', cargarCuentas);
-  $('buscarCuenta').addEventListener('input', pintarCuentas);
+  let temporizadorBusqueda = null;
+  $('buscarCuenta').addEventListener('input', () => {
+    clearTimeout(temporizadorBusqueda);
+    const texto = $('buscarCuenta').value.trim();
+    if (texto.length < 2) {
+      $('notaBuscarCuenta').hidden = false;
+      $('listaCuentas').replaceChildren();
+      return;
+    }
+    $('notaBuscarCuenta').hidden = true;
+    $('listaCuentas').replaceChildren(el('li', 'vacio', 'Buscando…'));
+    temporizadorBusqueda = setTimeout(async () => {
+      const { data, error } = await cliente.rpc('admin_cuentas', { p_limite: 500, p_buscar: texto });
+      if (error || !data) { $('listaCuentas').replaceChildren(el('li', 'vacio', 'No se pudo buscar. Intenta de nuevo.')); return; }
+      pintarCuentas(Array.isArray(data.cuentas) ? data.cuentas : [], texto);
+    }, 300);
+  });
+
+  // ---------------------------------------------------------------- bloqueados (IDs que nunca reciben la recarga)
+  // configuracion "ids_bloqueados" (privada): lista de IDs de jugador. La tienda la lee cada ~30 s
+  // (api/_lib/bloqueados.js): con uno de esos IDs el pago se marca "Usado" y NO se entrega nada.
+  async function cargarBloqueados() {
+    const { data, error } = await cliente.from('configuracion').select('valor').eq('clave', 'ids_bloqueados').maybeSingle();
+    if (error) { console.error(error); $('mensajeBloqueados').textContent = '❌ No se pudo cargar la lista. Intenta de nuevo.'; return; }
+    const valor = data && Array.isArray(data.valor) ? data.valor.map((v) => String(v)) : [];
+    $('listaIdsBloqueados').value = valor.join('\n');
+    $('mensajeBloqueados').textContent = valor.length ? `${valor.length} ID(s) bloqueado(s).` : '';
+  }
+  $('formBloqueados').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const crudos = $('listaIdsBloqueados').value.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean);
+    const malos = crudos.filter((t) => !/^\d{5,15}$/.test(t));
+    if (malos.length) {
+      $('mensajeBloqueados').textContent = `❌ Estos no son IDs válidos (solo números de 5 a 15 dígitos): ${malos.join(', ')}`;
+      return;
+    }
+    const ids = [...new Set(crudos)];
+    const btn = $('btnGuardarBloqueados');
+    btn.disabled = true;
+    const { error } = await cliente.from('configuracion').upsert({ clave: 'ids_bloqueados', valor: ids, publico: false, actualizado: new Date().toISOString() }, { onConflict: 'clave' });
+    btn.disabled = false;
+    if (error) { console.error(error); $('mensajeBloqueados').textContent = '❌ No se pudo guardar. Intenta de nuevo.'; return; }
+    $('listaIdsBloqueados').value = ids.join('\n');
+    $('mensajeBloqueados').textContent = ids.length ? `✅ Guardado: ${ids.length} ID(s) bloqueado(s). Se aplica en la tienda en ~30 s.` : '✅ Lista vacía guardada: no hay IDs bloqueados.';
+  });
+  $('btnBloqueadosRefrescar').addEventListener('click', () => cargarBloqueados().catch(() => {}));
 
   // ---------------------------------------------------------------- soporte (mini chat de la página)
   // Todo pasa por /api/ia-soporte con el token del administrador (la tabla no tiene políticas: el
@@ -1372,9 +1418,12 @@
   // Todo pasa por funciones de supabase/codigos.sql (admin_codigos, admin_codigo_guardar, admin_codigo_pagar,
   // admin_codigo_borrar, admin_tasa_guardar): la base revisa que seas administrador y que los datos sean válidos.
   let codigos = [];
-  // Semana de cada creador (admin_inscripciones de supabase/creadores-inscripcion.sql) y el mínimo
+  // Semana de cada creador (admin_inscripciones de supabase/creadores-inscripcion.sql) y los mínimos:
+  // desde 2026-12-16 son 20 ventas Y 5 IDs distintos por semana; el que no cumple se elimina solo.
   let semanaPorCodigo = new Map();
-  let minimoSemana = 10;
+  let minimoSemana = 20;
+  let minimoIdsSemana = 5;
+  let alertaConcentracion = 0.75;
   const usd = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Errores que la base escribe para ti (código vacío, PIN corto, ya existe…); los demás, genéricos
   const ERRORES_PROPIOS = ['22023', '23505', '23503', 'P0002'];
@@ -1443,6 +1492,7 @@
         && (filtro !== 'debe' || Number(c.pendiente_usd) > 0)
         && (filtro !== 'activos' || c.activo) && (filtro !== 'inactivos' || !c.activo)
         && (filtro !== 'riesgo' || (estadoSemana(c, s) || {}).texto === 'En riesgo')
+        && (filtro !== 'sospechosos' || Boolean(s && s.sospechoso))
         && (filtro !== 'inscritos' || (s && s.origen === 'inscripcion'));
     });
     if (!visibles.length) { lista.append(el('li', 'vacio', 'No hay códigos con ese filtro.')); return; }
@@ -1464,13 +1514,19 @@
     const semana = semanaPorCodigo.get(c.codigo);
     const estado = estadoSemana(c, semana);
     if (estado) cabeza.append(el('span', 'etiqueta ' + estado.clase, estado.texto));
+    if (c.creador && semana && semana.sospechoso) {
+      cabeza.append(el('span', 'etiqueta etiqueta--en_revision', `⚠️ Sospechoso: ${semana.top_ventas} de ${semana.ventas_semana} al ID ${semana.top_id}`));
+    }
     const debe = Number(c.pendiente_usd) || 0;
     li.append(cabeza,
       el('span', '', c.creador ? `Creador: ${c.creador}` : `Promo de ${bs(c.descuento).replace(/,00$/, '')} % (sin creador)`),
       el('span', '', `${Number(c.usos).toLocaleString('es-VE')} ventas · ${bs(c.ventas_bs)} Bs movidos con su código`));
     if (c.creador && semana) {
-      li.append(el('span', 'codigo-semana', `📈 Esta semana: ${semana.ventas_semana} de ${minimoSemana} · semana pasada: ${semana.ventas_pasada}`
-        + ` · ${semana.origen === 'inscripcion' ? 'se inscribió solo' : 'lo creaste tú'}${semana.baja_fecha && !c.activo ? ' · desactivado el ' + corta(semana.baja_fecha) : ''}`));
+      li.append(el('span', 'codigo-semana', `📈 Esta semana: ${semana.ventas_semana} de ${minimoSemana} ventas · 🆔 ${semana.ids_semana ?? 0} de ${minimoIdsSemana} IDs distintos · semana pasada: ${semana.ventas_pasada}`
+        + ` · ${semana.origen === 'inscripcion' ? 'se inscribió solo' : 'lo creaste tú'}${semana.baja_fecha && !c.activo ? ' · fuera el ' + corta(semana.baja_fecha) : ''}`));
+      if (semana.top_id && Number(semana.top_ventas) > 0) {
+        li.append(el('span', semana.sospechoso ? 'motivo-fallo' : '', `ID que más usó el código: ${semana.top_id} (${semana.top_ventas} de ${semana.ventas_semana} ventas esta semana)${semana.sospechoso ? ' — revisa sus recargas: puede estar autorecargándose.' : ''}`));
+      }
     }
     if (c.creador) {
       const plata = el('span', 'codigo-plata');
@@ -1491,6 +1547,7 @@
     if (tel) acciones.append(enlaceWhatsapp(tel, mensajeCreador(c.codigo, '', c.correo)));
     if (debe > 0) acciones.append(boton(`Ya le pagué ${usd(debe)}`, 'btn-ver btn-pagar', (b) => pagarCodigo(c, b)));
     if (Number(c.usos) > 0) acciones.append(boton('Ver ventas', 'btn-ver', (b) => verVentasCodigo(c.codigo, li, b)));
+    if (Number(c.usos) > 0) acciones.append(boton('Ver usos e IDs', 'btn-ver', (b) => verUsosCodigo(c.codigo, li, b)));
     if (semana && semana.enlace) {
       const a = el('a', 'btn-ver', 'Ver perfil o video');
       a.href = semana.enlace; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -1601,6 +1658,43 @@
     b.textContent = 'Ocultar ventas';
   }
 
+  // Usos de un código con el detalle de IDs: últimas ventas (fecha/hora VE, juego, paquete, ID, monto)
+  // y el ranking de IDs (cuántas veces usó el código cada uno, cuánto gastó y cuándo fue la última).
+  async function verUsosCodigo(codigo, li, b) {
+    const abierta = li.querySelector('.usos-codigo');
+    if (abierta) { abierta.remove(); b.textContent = 'Ver usos e IDs'; return; }
+    b.disabled = true;
+    const { data, error } = await cliente.rpc('admin_codigo_usos', { p_codigo: codigo, p_limite: 30 });
+    b.disabled = false;
+    const sub = el('div', 'pedidos usos-codigo');
+    if (error || !data) { sub.append(el('p', 'nota', 'No se pudieron cargar los usos.')); li.append(sub); return; }
+    const ids = Array.isArray(data.ids) ? data.ids : [];
+    if (ids.length) {
+      const tabla = el('table', 'tabla-usos');
+      tabla.append(el('caption', '', `IDs que usaron el código (${ids.length})`));
+      const thead = el('tr'); ['ID / cuenta', 'Veces', 'Gastado', 'Última'].forEach((t) => thead.append(el('th', '', t)));
+      tabla.append(thead);
+      ids.forEach((i) => {
+        const tr = el('tr');
+        tr.append(el('td', '', String(i.cuenta)), el('td', '', String(i.ventas)),
+          el('td', '', `${bs(i.gastado)} Bs`), el('td', '', corta(i.ultimo)));
+        tabla.append(tr);
+      });
+      sub.append(tabla);
+    }
+    const usos = Array.isArray(data.usos) ? data.usos : [];
+    if (!usos.length) sub.append(el('p', 'nota', 'Sin ventas contadas con este código.'));
+    else {
+      const lista = el('ul', 'pedidos');
+      usos.forEach((u) => lista.append(el('li', 'pedido uso-codigo',
+        el('span', '', `${u.fecha} · ${JUEGOS[u.juego] || u.juego || ''}${u.paquete ? ' · ' + u.paquete : ''}`),
+        el('span', '', `ID: ${u.cuenta || 'sin ID'} · ${bs(u.precio)} Bs`))));
+      sub.append(lista);
+    }
+    li.append(sub);
+    b.textContent = 'Ocultar usos';
+  }
+
   // Crear código
   $('nuevoTipo').addEventListener('change', () => {
     const promo = $('nuevoTipo').value === 'promo';
@@ -1677,17 +1771,20 @@
     }
     const cfg = data.config || {};
     const est = data.estado || {};
-    minimoSemana = Number(est.minimo) || 10;
+    minimoSemana = Number(data.minimo ?? est.minimo) || 20;
+    minimoIdsSemana = Number(data.minimo_ids) || 5;
+    alertaConcentracion = Number(data.alerta_concentracion) || 0.75;
     const abierta = est.abierta === true;
     $('estadoInscripcion').textContent = abierta ? `Abiertas · quedan ${est.quedan}` : 'Cerradas';
     $('estadoInscripcion').className = 'etiqueta ' + (abierta ? 'etiqueta--completado' : 'etiqueta--reembolsado');
     if (document.activeElement !== $('inscMinimo')) $('inscMinimo').value = String(minimoSemana);
+    if (document.activeElement !== $('inscMinimoIds')) $('inscMinimoIds').value = String(minimoIdsSemana);
     const partes = [];
     if (Number(cfg.cupos) > 0) partes.push(`Última apertura: ${Number(cfg.usados) || 0} de ${cfg.cupos} cupos usados${cfg.abierta_desde ? ' (desde ' + fecha(cfg.abierta_desde) + ')' : ''}.`);
-    partes.push(`Mínimo: ${minimoSemana} ventas por semana para todos los creadores (también los que creas tú). La primera semana es de prueba.`);
+    partes.push(`Reglas: ${minimoSemana} ventas Y ${minimoIdsSemana} IDs distintos por semana (lunes a domingo). El que no cumple se ELIMINA solo cada lunes, aunque se le deba plata. La primera semana es de prueba. Si un ID concentra el ${Math.round(alertaConcentracion * 100)} % de las ventas, el código se marca ⚠️ Sospechoso.`);
     if (cfg.revisada) {
       const bajas = Array.isArray(cfg.bajas) ? cfg.bajas : [];
-      partes.push(`Semana del ${cfg.revisada.split('-').reverse().join('/')} revisada: ${bajas.length ? bajas.length + ' desactivado(s) (' + bajas.map((b) => `${b.codigo} ${b.ventas}`).join(', ') + ')' : 'nadie desactivado'}.`);
+      partes.push(`Semana del ${cfg.revisada.split('-').reverse().join('/')} revisada: ${bajas.length ? bajas.length + ' eliminado(s) (' + bajas.map((b) => `${b.codigo}: ${b.ventas} ventas, ${b.ids} IDs`).join(', ') + ')' : 'nadie eliminado'}.`);
     }
     $('notaInscripcion').textContent = partes.join(' ');
     // Ventas de la semana de cada creador: se muestran DENTRO de su tarjeta en la lista de Códigos
@@ -1695,12 +1792,15 @@
     pintarCodigos();
   }
 
-  // Estado de la semana de un creador: { texto, clase } para su etiqueta (o null si no aplica)
+  // Estado de la semana de un creador: { texto, clase } para su etiqueta (o null si no aplica).
+  // Desde 2026-12-16 cumple solo con las ventas Y los IDs distintos; si no, "En riesgo" (se elimina el lunes).
   function estadoSemana(c, s) {
     if (!s || !c.creador) return null;
-    if (!c.activo) return s.baja === 'ventas_semana' ? { texto: 'Fuera por ventas', clase: 'etiqueta--reembolsado' } : null;
+    if (!c.activo) return s.baja === 'ventas_semana' ? { texto: 'Fuera por reglas', clase: 'etiqueta--reembolsado' } : null;
     if (s.primera_semana) return { texto: 'Semana de prueba', clase: 'etiqueta--pendiente' };
-    return Number(s.ventas_semana) >= minimoSemana ? { texto: 'Cumple la semana', clase: 'etiqueta--completado' } : { texto: 'En riesgo', clase: 'etiqueta--en_revision' };
+    const cumpleVentas = Number(s.ventas_semana) >= minimoSemana;
+    const cumpleIds = Number(s.ids_semana ?? 0) >= minimoIdsSemana;
+    return cumpleVentas && cumpleIds ? { texto: 'Cumple la semana', clase: 'etiqueta--completado' } : { texto: 'En riesgo', clase: 'etiqueta--en_revision' };
   }
 
   async function accionInscripcion(rpc, args, boton, listo) {
@@ -1733,10 +1833,15 @@
     if (!(Number.isInteger(minimo) && minimo >= 1)) { $('mensajeInscripcion').textContent = 'Escribe el mínimo de ventas por semana.'; return; }
     accionInscripcion('admin_inscripcion_minimo', { p_minimo: minimo }, ev.currentTarget, (d) => `✅ Mínimo guardado: ${d.minimo} ventas por semana.`);
   });
+  $('btnGuardarMinimoIds').addEventListener('click', (ev) => {
+    const minimoIds = Number($('inscMinimoIds').value);
+    if (!(Number.isInteger(minimoIds) && minimoIds >= 1)) { $('mensajeInscripcion').textContent = 'Escribe el mínimo de IDs distintos por semana.'; return; }
+    accionInscripcion('admin_inscripcion_minimo_ids', { p_minimo_ids: minimoIds }, ev.currentTarget, () => `✅ Mínimo guardado: ${minimoIds} IDs distintos por semana.`);
+  });
   $('btnRevisarSemana').addEventListener('click', (ev) => {
-    if (!confirm(`¿Revisar la semana pasada ahora?\n\nSe desactivan los creadores (inscritos y los que creaste tú) con menos de ${minimoSemana} ventas de lunes a domingo (la semana de prueba no cuenta). Se hace sola cada lunes a las 12:15 a. m.; si ya se hizo, no cambia nada.`)) return;
+    if (!confirm(`¿Revisar la semana pasada ahora?\n\nSe ELIMINAN (con su saldo pendiente) los creadores con menos de ${minimoSemana} ventas o menos de ${minimoIdsSemana} IDs distintos de lunes a domingo (la semana de prueba no cuenta). Queda un registro en la base. Se hace sola cada lunes a las 12:15 a. m.; si ya se hizo, no cambia nada.`)) return;
     accionInscripcion('admin_limpieza_semanal', {}, ev.currentTarget, (d) => (d.hecho
-      ? `✅ Semana revisada: ${(d.bajas || []).length} desactivado(s).`
+      ? `✅ Semana revisada: ${(d.bajas || []).length} eliminado(s)${(d.bajas || []).length ? ' (' + d.bajas.map((b) => `${b.codigo}: ${b.ventas} ventas, ${b.ids} IDs`).join(', ') + ')' : ''}.`
       : `Esa semana ya se había revisado (${String(d.semana || '').split('-').reverse().join('/')}).`));
   });
   // "🗑️ Borrar los dados de baja": elimina los códigos desactivados por NO cumplir las reglas (baja
